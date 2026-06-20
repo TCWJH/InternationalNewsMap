@@ -1,0 +1,323 @@
+package com.mohong.newsmap.controller;
+
+import com.mohong.newsmap.config.OnlineUserListener;
+import com.mohong.newsmap.dto.ChangePasswordRequest;
+import com.mohong.newsmap.dto.UpdateProfileRequest;
+import com.mohong.newsmap.dto.UserProfileDTO;
+import com.mohong.newsmap.service.AdminUserDetailsService;
+import com.mohong.newsmap.service.AuthServiceImpl;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContext;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
+import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
+import org.springframework.security.web.csrf.CsrfToken;
+import org.springframework.web.bind.annotation.*;
+
+import jakarta.servlet.http.HttpServletRequest;
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+@RestController
+@RequestMapping("/api/auth")
+public class AuthController {
+
+    private final AuthServiceImpl authService;
+    private final AdminUserDetailsService userDetailsService;
+
+    public AuthController(AuthServiceImpl authService, AdminUserDetailsService userDetailsService) {
+        this.authService = authService;
+        this.userDetailsService = userDetailsService;
+    }
+
+    // ============ 认证状态 ============
+
+    /**
+     * GET /api/auth/status
+     * 返回当前认证状态（是否已登录、用户名、角色）。
+     */
+    @GetMapping("/status")
+    public ResponseEntity<Map<String, Object>> getAuthStatus() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        Map<String, Object> result = new LinkedHashMap<>();
+
+        if (auth != null && auth.isAuthenticated() && !"anonymousUser".equals(auth.getPrincipal())) {
+            result.put("authenticated", true);
+            result.put("username", auth.getName());
+            auth.getAuthorities().stream()
+                    .findFirst()
+                    .ifPresent(a -> result.put("role", a.getAuthority().replace("ROLE_", "")));
+        } else {
+            result.put("authenticated", false);
+        }
+
+        return ResponseEntity.ok(result);
+    }
+
+    /**
+     * GET /api/auth/csrf
+     * 返回 CSRF Token 信息，供前端在写请求中注入请求头。
+     */
+    @GetMapping("/csrf")
+    public ResponseEntity<Map<String, String>> getCsrfToken(HttpServletRequest request) {
+        CsrfToken csrfToken = (CsrfToken) request.getAttribute(CsrfToken.class.getName());
+        Map<String, String> result = new LinkedHashMap<>();
+        if (csrfToken != null) {
+            result.put("token", csrfToken.getToken());
+            result.put("headerName", csrfToken.getHeaderName());
+            result.put("parameterName", csrfToken.getParameterName());
+        }
+        return ResponseEntity.ok(result);
+    }
+
+    // ============ 登录 / 注册 ============
+
+    /**
+     * POST /api/auth/login
+     * 验证码登录接口。
+     * 请求体：{"username": "xxx", "password": "xxx", "captchaKey": "uuid", "captchaCode": "ABCD"}
+     */
+    @PostMapping("/login")
+    public ResponseEntity<Map<String, Object>> login(@RequestBody Map<String, String> payload, HttpServletRequest request) {
+        String username = payload.get("username");
+        String password = payload.get("password");
+        String captchaKey = payload.get("captchaKey");
+        String captchaCode = payload.get("captchaCode");
+
+        Map<String, Object> result = authService.login(username, password, captchaKey, captchaCode);
+
+        boolean success = Boolean.TRUE.equals(result.get("success"));
+        if (success) {
+            establishAuthenticatedSession(String.valueOf(result.get("username")), request);
+            result = new LinkedHashMap<>(result);
+            result.put("authenticated", true);
+        }
+        return success ? ResponseEntity.ok(result) : ResponseEntity.badRequest().body(result);
+    }
+
+    /**
+     * POST /api/auth/register
+     * 公开注册新用户（默认角色 USER）。
+     * 请求体：{"username": "xxx", "password": "xxx", "email": "xxx", "phone": "xxx"}
+     */
+    @PostMapping("/register")
+    public ResponseEntity<Map<String, Object>> register(@RequestBody Map<String, String> payload) {
+        String username = payload.get("username");
+        String password = payload.get("password");
+        String email = payload.getOrDefault("email", "");
+        String phone = payload.getOrDefault("phone", "");
+
+        Map<String, Object> result = authService.register(username, password, email, phone);
+
+        boolean success = Boolean.TRUE.equals(result.get("success"));
+        return success ? ResponseEntity.ok(result) : ResponseEntity.badRequest().body(result);
+    }
+
+    // ============ 验证码免密登录 ============
+
+    /**
+     * POST /api/auth/send-verify-code
+     * 发送验证码到邮箱或手机。
+     * 请求体：{"type": "email|phone", "identifier": "xxx"}
+     */
+    @PostMapping("/send-verify-code")
+    public ResponseEntity<Map<String, Object>> sendVerifyCode(@RequestBody Map<String, String> payload) {
+        String type = payload.getOrDefault("type", "email");
+        String identifier = payload.get("identifier");
+
+        Map<String, Object> result = authService.sendVerifyCode(type, identifier);
+
+        boolean success = Boolean.TRUE.equals(result.get("success"));
+        return success ? ResponseEntity.ok(result) : ResponseEntity.badRequest().body(result);
+    }
+
+    /**
+     * POST /api/auth/login-without-password
+     * 验证码免密登录。
+     * 请求体：{"type": "email|phone", "identifier": "xxx", "verifyCode": "123456"}
+     */
+    @PostMapping("/login-without-password")
+    public ResponseEntity<Map<String, Object>> loginWithoutPassword(@RequestBody Map<String, String> payload, HttpServletRequest request) {
+        String type = payload.getOrDefault("type", "email");
+        String identifier = payload.get("identifier");
+        String verifyCode = payload.get("verifyCode");
+
+        Map<String, Object> result = authService.loginWithoutPassword(type, identifier, verifyCode);
+
+        boolean success = Boolean.TRUE.equals(result.get("success"));
+        if (success) {
+            establishAuthenticatedSession(String.valueOf(result.get("username")), request);
+            result = new LinkedHashMap<>(result);
+            result.put("authenticated", true);
+        }
+        return success ? ResponseEntity.ok(result) : ResponseEntity.badRequest().body(result);
+    }
+
+    // ============ 用户信息 ============
+
+    /**
+     * GET /api/auth/profile
+     * 获取当前登录用户信息（不含密码）。
+     */
+    @GetMapping("/profile")
+    public ResponseEntity<UserProfileDTO> getProfile() {
+        String username = getCurrentUsername();
+        if (username == null) {
+            return ResponseEntity.status(401).build();
+        }
+        UserProfileDTO profile = authService.getUserProfile(username);
+        return ResponseEntity.ok(profile);
+    }
+
+    /**
+     * PUT /api/auth/profile
+     * 修改当前用户信息（邮箱、手机、地址）。
+     * 请求体：{"email": "xxx", "phone": "xxx", "address": "xxx"}
+     */
+    @PutMapping("/profile")
+    public ResponseEntity<Map<String, Object>> updateProfile(@RequestBody UpdateProfileRequest request) {
+        String username = getCurrentUsername();
+        if (username == null) {
+            Map<String, Object> error = new LinkedHashMap<>();
+            error.put("success", false);
+            error.put("message", "未登录");
+            return ResponseEntity.status(401).body(error);
+        }
+
+        Map<String, Object> result = authService.updateProfile(username, request);
+        boolean success = Boolean.TRUE.equals(result.get("success"));
+        return success ? ResponseEntity.ok(result) : ResponseEntity.badRequest().body(result);
+    }
+
+    /**
+     * PUT /api/auth/password
+     * 修改当前用户密码。
+     * 请求体：{"oldPassword": "xxx", "newPassword": "xxx", "confirmPassword": "xxx"}
+     */
+    @PutMapping("/password")
+    public ResponseEntity<Map<String, Object>> changePassword(@RequestBody ChangePasswordRequest request) {
+        String username = getCurrentUsername();
+        if (username == null) {
+            Map<String, Object> error = new LinkedHashMap<>();
+            error.put("success", false);
+            error.put("message", "未登录");
+            return ResponseEntity.status(401).body(error);
+        }
+
+        Map<String, Object> result = authService.changePassword(username, request);
+        boolean success = Boolean.TRUE.equals(result.get("success"));
+        return success ? ResponseEntity.ok(result) : ResponseEntity.badRequest().body(result);
+    }
+
+    // ============ 在线用户 ============
+
+    /**
+     * GET /api/auth/online
+     * 返回当前在线用户数量和会话信息。
+     */
+    @GetMapping("/online")
+    public ResponseEntity<Map<String, Object>> getOnlineUsers() {
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("onlineCount", OnlineUserListener.getOnlineCount());
+        result.put("onlineSessions", OnlineUserListener.getOnlineSessions().size());
+        return ResponseEntity.ok(result);
+    }
+
+    // ============ 唯一性检查 ============
+
+    /**
+     * GET /api/auth/check-username?username=xxx
+     */
+    @GetMapping("/check-username")
+    public ResponseEntity<Map<String, Object>> checkUsername(@RequestParam String username) {
+        Map<String, Object> result = new LinkedHashMap<>();
+        if (username == null || username.trim().isEmpty()) {
+            result.put("available", false);
+            result.put("message", "用户名不能为空");
+        } else if (username.trim().length() < 3) {
+            result.put("available", false);
+            result.put("message", "用户名至少 3 个字符");
+        } else {
+            boolean exists = authService.existsByUsername(username.trim());
+            result.put("available", !exists);
+            result.put("message", exists ? "该用户名已被占用" : "可用");
+        }
+        return ResponseEntity.ok(result);
+    }
+
+    /**
+     * GET /api/auth/check-email?email=xxx
+     */
+    @GetMapping("/check-email")
+    public ResponseEntity<Map<String, Object>> checkEmail(@RequestParam String email) {
+        Map<String, Object> result = new LinkedHashMap<>();
+        if (email == null || email.trim().isEmpty()) {
+            result.put("available", true);
+            result.put("message", "可选");
+        } else {
+            if (!email.trim().matches("^[\\w.-]+@[\\w.-]+\\.[a-zA-Z]{2,}$")) {
+                result.put("available", false);
+                result.put("message", "邮箱格式不正确");
+            } else {
+                boolean exists = authService.existsByEmail(email.trim());
+                result.put("available", !exists);
+                result.put("message", exists ? "该邮箱已被占用" : "可用");
+            }
+        }
+        return ResponseEntity.ok(result);
+    }
+
+    /**
+     * GET /api/auth/check-phone?phone=xxx
+     */
+    @GetMapping("/check-phone")
+    public ResponseEntity<Map<String, Object>> checkPhone(@RequestParam String phone) {
+        Map<String, Object> result = new LinkedHashMap<>();
+        if (phone == null || phone.trim().isEmpty()) {
+            result.put("available", true);
+            result.put("message", "可选");
+        } else {
+            if (!phone.trim().matches("^1[3-9]\\d{9}$")) {
+                result.put("available", false);
+                result.put("message", "手机号格式不正确");
+            } else {
+                boolean exists = authService.existsByPhone(phone.trim());
+                result.put("available", !exists);
+                result.put("message", exists ? "该手机号已被占用" : "可用");
+            }
+        }
+        return ResponseEntity.ok(result);
+    }
+
+    // ============ 工具方法 ============
+
+    private void establishAuthenticatedSession(String username, HttpServletRequest request) {
+        UserDetails userDetails = userDetailsService.loadUserByUsername(username);
+        UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
+                userDetails,
+                null,
+                userDetails.getAuthorities()
+        );
+        authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
+
+        SecurityContext context = SecurityContextHolder.createEmptyContext();
+        context.setAuthentication(authentication);
+        SecurityContextHolder.setContext(context);
+        request.getSession(true);
+        request.getSession().setAttribute(
+                HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY,
+                context
+        );
+    }
+
+    private String getCurrentUsername() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth != null && auth.isAuthenticated() && !"anonymousUser".equals(auth.getPrincipal())) {
+            return auth.getName();
+        }
+        return null;
+    }
+}

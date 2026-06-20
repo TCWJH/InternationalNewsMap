@@ -1,0 +1,83 @@
+:root {
+  /* ---- Core palette ---- */
+  --bg-primary: #0d1117;
+  --bg-secondary: #161b22;
+  --bg-tertiary: #1c2128;
+  --bg-elevated: #21262d;
+
+  /* ---- Accent ---- */
+  --accent-primary: #58a6ff;
+  --accent-secondary: #3b82f6;
+  --accent-tertiary: #1f6feb;
+
+  /* ---- Status colors ---- */
+  --color-success: #3fb950;
+  --color-warning: #d29922;
+  --color-danger: #f85149;
+  --color-info: #58a6ff;
+
+  /* ---- Tag colors ---- */
+  --tag-tech: #79c0ff;
+  --tag-economy: #ffa657;
+  --tag-energy: #56d364;
+
+  /* ---- Severity colors ---- */
+  --sev-crit: #f85149;
+  --sev-warn: #d29922;
+  --sev-stbl: #3fb950;
+
+  /* ---- Text ---- */
+  --text-primary: #e6edf3;
+  --text-secondary: #8b949e;
+  --text-muted: #484f58;
+  --text-inverse: #0d1117;
+
+  /* ---- Borders ---- */
+  --border-primary: #30363d;
+  --border-secondary: #21262d;
+  --border-accent: #58a6ff;
+
+  /* ---- Shadows ---- */
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.4);
+  --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.5);
+  --shadow-glow: 0 0 12px rgba(88, 166, 255, 0.15);
+
+  /* ---- Spacing scale ---- */
+  --space-xs: 4px;
+  --space-sm: 8px;
+  --space-md: 16px;
+  --space-lg: 24px;
+  --space-xl: 32px;
+  --space-2xl: 48px;
+
+  /* ---- Typography ---- */
+  --font-sans: 'Inter', 'Noto Sans SC', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', 'Fira Code', ui-monospace, monospace;
+
+  --text-xs: 0.75rem;
+  --text-sm: 0.8125rem;
+  --text-base: 0.875rem;
+  --text-lg: 1rem;
+  --text-xl: 1.25rem;
+  --text-2xl: 1.5rem;
+
+  /* ---- Border radius ---- */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+
+  /* ---- Transitions ---- */
+  --transition-fast: 150ms ease;
+  --transition-normal: 250ms ease;
+  --transition-slow: 400ms ease;
+
+  /* ---- Z-index scale ---- */
+  --z-map: 1;
+  --z-panel: 100;
+  --z-header: 200;
+  --z-overlay: 500;
+  --z-modal: 600;
+  --z-toast: 700;
+}

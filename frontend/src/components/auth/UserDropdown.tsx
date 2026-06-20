@@ -1,0 +1,92 @@
+import { useState, useRef, useEffect } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { useAuthStore } from '@/stores/authStore';
+import { useUiStore } from '@/stores/uiStore';
+import { useNewsStore } from '@/stores/newsStore';
+import styles from './UserDropdown.module.css';
+
+export function UserDropdown() {
+  const [visible, setVisible] = useState(false);
+  const dropdownRef = useRef<HTMLDivElement>(null);
+  const navigate = useNavigate();
+  const username = useAuthStore((s) => s.username);
+  const role = useAuthStore((s) => s.role);
+  const profile = useAuthStore((s) => s.profile);
+  const logout = useAuthStore((s) => s.logout);
+  const setBookmarkFilter = useNewsStore((s) => s.setBookmarkFilter);
+  const openNewsPanel = useUiStore((s) => s.openNewsPanel);
+
+  useEffect(() => {
+    function handleClickOutside(e: MouseEvent) {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
+        setVisible(false);
+      }
+    }
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  const handleLogout = async () => {
+    await logout();
+    setVisible(false);
+    navigate('/');
+  };
+
+  return (
+    <div ref={dropdownRef} className={styles.wrapper}>
+      <button
+        className={styles.trigger}
+        onClick={() => setVisible(!visible)}
+        title={username}
+      >
+        {profile?.avatarUrl ? (
+          <img
+            src={profile.avatarUrl}
+            alt={username}
+            className={styles.avatarImg}
+          />
+        ) : (
+          '👤'
+        )}
+      </button>
+      {visible && (
+        <div className={styles.dropdown}>
+          <div className={styles.item}>
+            <span className={styles.username}>{username}</span>
+            <span className={styles.role}> // {role}</span>
+          </div>
+          <div className={styles.itemDivider} />
+          <div
+            className={styles.item}
+            onClick={() => {
+              setBookmarkFilter(true);
+              openNewsPanel();
+              setVisible(false);
+            }}
+          >
+            ★ 收藏
+          </div>
+          <div className={styles.itemDivider} />
+          <Link
+            to="/admin"
+            className={styles.item}
+            onClick={() => setVisible(false)}
+          >
+            管理面板
+          </Link>
+          <Link
+            to="/profile"
+            className={styles.item}
+            onClick={() => setVisible(false)}
+          >
+            个人资料
+          </Link>
+          <div className={styles.itemDivider} />
+          <div className={styles.item} onClick={handleLogout}>
+            退出登录
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

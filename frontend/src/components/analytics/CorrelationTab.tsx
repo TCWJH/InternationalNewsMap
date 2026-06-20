@@ -1,0 +1,88 @@
+import { useRef, useEffect } from 'react';
+import { useNewsCorrelations } from '@/hooks/useNewsData';
+import { useMapStore } from '@/stores/mapStore';
+import { echarts } from '@/hooks/useECharts';
+import styles from './CorrelationTab.module.css';
+
+export function CorrelationTab() {
+  const chartRef = useRef<HTMLDivElement>(null);
+  const { data: correlations, isLoading } = useNewsCorrelations();
+  const countryToContinentMap = useMapStore((s) => s.countryToContinentMap);
+
+  useEffect(() => {
+    if (!correlations || !chartRef.current) return;
+
+    const chart = echarts.init(chartRef.current);
+
+    // 构建节点
+    const nodeSet: Record<string, string> = {};
+    correlations.forEach((link) => {
+      nodeSet[link.sourceCode] = link.sourceNameCn;
+      nodeSet[link.targetCode] = link.targetNameCn;
+    });
+
+    const contColors: Record<string, string> = {
+      asia: '#58a6ff',
+      europe: '#ffa657',
+      africa: '#56d364',
+      northamerica: '#d29922',
+      southamerica: '#f85149',
+      oceania: '#8b949e',
+    };
+
+    const nodes = Object.entries(nodeSet).map(([code]) => ({
+      name: code,
+      label: code,
+      itemStyle: { color: contColors[countryToContinentMap[code] || 'asia'] || '#58a6ff' },
+      symbolSize: 18,
+    }));
+
+    const links = correlations.map((link) => ({
+      source: link.sourceCode,
+      target: link.targetCode,
+      value: link.count,
+      lineStyle: {
+        width: Math.min(link.count * 1.2, 6),
+        color: 'rgba(88, 166, 255, 0.25)',
+        curveness: 0.2,
+      },
+    }));
+
+    chart.setOption({
+      backgroundColor: 'transparent',
+      tooltip: {
+        formatter: (params: unknown) => {
+          const p = params as { dataType?: string; data?: { source?: string; target?: string; value?: number; name?: string } };
+          if (p.dataType === 'edge') {
+            return `${p.data?.source} ↔ ${p.data?.target}<br/>共现: ${p.data?.value}`;
+          }
+          return p.data?.name || '';
+        },
+        backgroundColor: 'rgba(13,17,23,0.9)',
+        borderColor: 'rgba(88,166,255,0.2)',
+        textStyle: { color: '#8b949e' },
+      },
+      series: [{
+        type: 'graph',
+        layout: 'force',
+        data: nodes,
+        links,
+        roam: true,
+        draggable: true,
+        label: { show: true, fontSize: 9, color: '#e6edf3', fontFamily: 'monospace' },
+        force: { repulsion: 100, edgeLength: [50, 120], gravity: 0.1 },
+        emphasis: { focus: 'adjacency', lineStyle: { width: 4, color: '#58a6ff' } },
+      }],
+    });
+
+    const handleResize = () => chart.resize();
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, [correlations, countryToContinentMap]);
+
+  if (isLoading) {
+    return <div className={styles.loading}>Loading correlations...</div>;
+  }
+
+  return <div className={styles.container} ref={chartRef} />;
+}

@@ -1,0 +1,41 @@
+/**
+ * 国家名别名映射：将全称/旧称统一映射为后端系统所用的国家代码（大写）
+ */
+export const COUNTRY_ALIASES: Record<string, string> = {
+  'UNITED STATES': 'USA',
+  'UNITED STATES OF AMERICA': 'USA',
+  'UNITED KINGDOM': 'UK',
+  'GREAT BRITAIN': 'UK',
+  'REPUBLIC OF KOREA': 'SOUTHKOREA',
+  'SOUTH KOREA': 'SOUTHKOREA',
+  "PEOPLE'S REPUBLIC OF CHINA": 'CHINA',
+  'RUSSIAN FEDERATION': 'RUSSIA',
+  'FEDERAL REPUBLIC OF GERMANY': 'GERMANY',
+  'FRENCH REPUBLIC': 'FRANCE',
+  'ITALIAN REPUBLIC': 'ITALY',
+  'KINGDOM OF SPAIN': 'SPAIN',
+  'KINGDOM OF SAUDI ARABIA': 'SAUDI',
+  'SAUDI ARABIA': 'SAUDI',
+  'REPUBLIC OF INDONESIA': 'INDONESIA',
+  'REPUBLIC OF TURKEY': 'TURKEY',
+  'TÜRKIYE': 'TURKEY',
+  'REPUBLIC OF INDIA': 'INDIA',
+  'ARAB REPUBLIC OF EGYPT': 'EGYPT',
+  'REPUBLIC OF SOUTH AFRICA': 'SOUTHAFRICA',
+  'ARGENTINE REPUBLIC': 'ARGENTINA',
+  'UNITED MEXICAN STATES': 'MEXICO',
+  'FEDERATIVE REPUBLIC OF BRAZIL': 'BRAZIL',
+  'DEMOCRATIC REPUBLIC OF THE CONGO': 'DR CONGO',
+  'REPUBLIC OF THE CONGO': 'CONGO',
+};
+
+/**
+ * 标准化国家名称：大写 + 别名映射
+ */
+export function normalizeCountryName(name: string): string {
+  let normalized = name.toUpperCase();
+  if (COUNTRY_ALIASES[normalized]) {
+    normalized = COUNTRY_ALIASES[normalized];
+  }
+  return normalized;
+}

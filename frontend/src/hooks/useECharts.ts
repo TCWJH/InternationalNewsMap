@@ -1,0 +1,98 @@
+import { useEffect, useRef, useCallback, type RefObject, type DependencyList } from 'react';
+import * as echarts from 'echarts/core';
+import { MapChart, ScatterChart, PieChart, BarChart, LineChart, GraphChart } from 'echarts/charts';
+import {
+  GeoComponent,
+  TooltipComponent,
+  LegendComponent,
+  TitleComponent,
+  GridComponent,
+} from 'echarts/components';
+import { CanvasRenderer } from 'echarts/renderers';
+import type { EChartsOption } from 'echarts';
+
+// 注册必要的组件
+echarts.use([
+  MapChart,
+  ScatterChart,
+  PieChart,
+  BarChart,
+  LineChart,
+  GraphChart,
+  GeoComponent,
+  TooltipComponent,
+  LegendComponent,
+  TitleComponent,
+  GridComponent,
+  CanvasRenderer,
+]);
+
+export { echarts };
+
+interface UseEChartsReturn {
+  chartInstance: echarts.ECharts | null;
+  setOption: (option: EChartsOption, notMerge?: boolean) => void;
+  resize: () => void;
+}
+
+export function useECharts(
+  containerRef: RefObject<HTMLDivElement | null>,
+  options: EChartsOption | null,
+  deps: DependencyList = []
+): UseEChartsReturn {
+  const chartRef = useRef<echarts.ECharts | null>(null);
+
+  // 初始化
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+
+    const chart = echarts.init(container, undefined, { renderer: 'canvas' });
+    chartRef.current = chart;
+
+    return () => {
+      chart.dispose();
+      chartRef.current = null;
+    };
+  }, [containerRef.current]);
+
+  // 更新 options
+  useEffect(() => {
+    const chart = chartRef.current;
+    if (!chart || !options) return;
+    chart.setOption(options, false);
+  }, [options, ...deps]);
+
+  // 响应式 resize
+  useEffect(() => {
+    const handleResize = () => {
+      chartRef.current?.resize();
+    };
+
+    let timeout: ReturnType<typeof setTimeout>;
+    const debouncedResize = () => {
+      clearTimeout(timeout);
+      timeout = setTimeout(handleResize, 100);
+    };
+
+    window.addEventListener('resize', debouncedResize);
+    return () => {
+      window.removeEventListener('resize', debouncedResize);
+      clearTimeout(timeout);
+    };
+  }, []);
+
+  const setOption = useCallback((opt: EChartsOption, notMerge = false) => {
+    chartRef.current?.setOption(opt, notMerge);
+  }, []);
+
+  const resize = useCallback(() => {
+    chartRef.current?.resize();
+  }, []);
+
+  return {
+    chartInstance: chartRef.current,
+    setOption,
+    resize,
+  };
+}

@@ -1,0 +1,16 @@
+.layout {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-primary);
+}
+
+.main {
+  flex: 1;
+  margin-top: 48px;
+  margin-bottom: 32px;
+  margin-left: 80px;
+  position: relative;
+  overflow: hidden;
+}
