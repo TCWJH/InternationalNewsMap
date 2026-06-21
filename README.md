@@ -57,7 +57,7 @@ CSS 变量统一定义在 `frontend/src/styles/global.css` 的 `:root`，便于�
 - **CSS Modules** — 组件级样式隔离
 
 ### 部署
-- **Docker + Docker Compose** — 一键启动 MySQL + 应用
+- **Docker + Docker Compose** — 一键启动 MySQL + 应用 
 - 多阶段构建（Maven 编译 + Vite 构建 → JRE 运行镜像）
 
 ---

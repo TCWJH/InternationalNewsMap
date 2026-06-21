@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { useNewsStore } from './newsStore';
 
 type AnalyticsTab = 'overview' | 'trend' | 'correlation';
 
@@ -39,8 +40,16 @@ export const useUiStore = create<UiState>((set, get) => ({
   isPlaybackActive: false,
   isLoadingScreenVisible: true,
 
-  openNewsPanel: () => set({ isNewsPanelOpen: true }),
-  closeNewsPanel: () => set({ isNewsPanelOpen: false }),
+  openNewsPanel: () => {
+    // 打开新闻面板时自动关闭"只看收藏"过滤，确保显示当前选中国家/大洲的新闻
+    useNewsStore.getState().setBookmarkFilter(false);
+    set({ isNewsPanelOpen: true });
+  },
+  closeNewsPanel: () => {
+    // 关闭面板时同步关闭收藏过滤，避免下次打开时残留
+    useNewsStore.getState().setBookmarkFilter(false);
+    set({ isNewsPanelOpen: false });
+  },
 
   toggleAnalytics: () => {
     const isOpen = get().isAnalyticsOpen;
