@@ -8,15 +8,17 @@ import { normalizeCountryName } from '@/data/countryAliases';
 import type { EChartsOption } from 'echarts';
 import styles from './WorldMap.module.css';
 
+// 优先使用本地静态资源（最可靠），失败后回退到公网 CDN
 const MAP_DATA_URLS = [
+  '/InternationalNewsMap/data/world.json',
   'https://geo.datav.aliyun.com/areas_v3/bound/world.json',
   'https://cdn.jsdelivr.net/npm/echarts@4.9.0/map/json/world.json',
-  '/InternationalNewsMap/data/world.json',
 ];
 
 export function WorldMap() {
   const containerRef = useRef<HTMLDivElement>(null);
   const [geoJsonLoaded, setGeoJsonLoaded] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [popupPos, setPopupPos] = useState<{ x: number; y: number } | null>(null);
   const [popupData, setPopupData] = useState<{ name: string; count: number } | null>(null);
 
@@ -39,22 +41,37 @@ export function WorldMap() {
 
   // 加载 GeoJSON
   useEffect(() => {
+    let cancelled = false;
     let tryCount = 0;
     const load = async () => {
-      if (tryCount >= MAP_DATA_URLS.length) return;
-      try {
-        const res = await fetch(MAP_DATA_URLS[tryCount]);
-        if (!res.ok) throw new Error('Failed');
-        const data = await res.json();
-        setGeoJsonData(data);
-        echarts.registerMap('world', data);
-        setGeoJsonLoaded(true);
-      } catch {
-        tryCount++;
-        setTimeout(load, 300);
+      while (tryCount < MAP_DATA_URLS.length) {
+        if (cancelled) return;
+        const url = MAP_DATA_URLS[tryCount];
+        try {
+          const res = await fetch(url);
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const data = await res.json();
+          if (cancelled) return;
+          setGeoJsonData(data);
+          echarts.registerMap('world', data as Parameters<typeof echarts.registerMap>[1]);
+          setGeoJsonLoaded(true);
+          setLoadError(null);
+          console.info(`[WorldMap] GeoJSON loaded from: ${url}`);
+          return;
+        } catch (err) {
+          console.warn(`[WorldMap] Failed to load ${url}:`, err);
+          tryCount++;
+        }
+      }
+      if (!cancelled) {
+        setLoadError('地图数据加载失败，请检查网络或后端服务');
+        console.error('[WorldMap] All GeoJSON sources failed');
       }
     };
     load();
+    return () => {
+      cancelled = true;
+    };
   }, [setGeoJsonData]);
 
   // 同步风险地图数据到 store
@@ -220,40 +237,64 @@ export function WorldMap() {
     if (!chartInstance) return;
 
     const handleClick = (params: unknown) => {
-      const p = params as { seriesType?: string; componentType?: string; name?: string; data?: { key?: string } };
-      if (isGlobalView) {
-        if (p.seriesType === 'scatter' && p.data?.key) {
-          const key = p.data.key;
-          if (continents[key]) {
-            setViewport(continents[key]);
+      try {
+        const p = params as { seriesType?: string; componentType?: string; name?: string; data?: { key?: string } };
+        if (isGlobalView) {
+          if (p.seriesType === 'scatter' && p.data?.key) {
+            const key = p.data.key;
+            if (continents[key]) {
+              setViewport(continents[key]);
+            }
+          }
+        } else {
+          if (p.componentType === 'geo' && p.name) {
+            const normalized = normalizeCountryName(p.name);
+            selectCountry(normalized);
+            openNewsPanel();
           }
         }
-      } else {
-        if (p.componentType === 'geo' && p.name) {
-          const normalized = normalizeCountryName(p.name);
-          selectCountry(normalized);
-          openNewsPanel();
+      } catch (e) {
+        console.warn('[WorldMap] handleClick error:', e);
+      }
+    };
+
+    const handleZrClick = (params: { target?: unknown } | Event) => {
+      try {
+        // 仅当点击了空白区域（zr 画布本身，没命中任何图表元素）时才返回全球视图
+        // params.target 存在 = 命中了地图板块/散点等具体元素，不应触发背景逻辑
+        const evt = params as { target?: unknown };
+        if (evt.target) return;
+        if (!isGlobalView) {
+          resetToGlobal();
         }
+      } catch (e) {
+        console.warn('[WorldMap] handleZrClick error:', e);
       }
     };
 
-    const handleZrClick = () => {
-      if (!isGlobalView) {
-        resetToGlobal();
+    try {
+      chartInstance.on('click', handleClick);
+    } catch (e) {
+      console.warn('[WorldMap] Failed to register click:', e);
+    }
+    try {
+      const zr = chartInstance.getZr?.();
+      if (zr && typeof (zr as { on?: unknown }).on === 'function') {
+        zr.on('click', handleZrClick);
       }
-    };
-
-    chartInstance.on('click', handleClick);
-    chartInstance.getZr().on('click', handleZrClick);
+    } catch (e) {
+      console.warn('[WorldMap] Failed to register ZR click:', e);
+    }
 
     return () => {
-      if (chartInstance) {
-        chartInstance.off('click', handleClick);
-        try {
-          chartInstance.getZr().off('click', handleZrClick);
-        } catch (e) {
-          console.warn('Failed to remove ZR event listener:', e);
+      try {
+        if (chartInstance) {
+          chartInstance.off('click', handleClick);
+          const zr = chartInstance.getZr?.();
+          if (zr) zr.off('click', handleZrClick);
         }
+      } catch (e) {
+        console.warn('[WorldMap] Cleanup error:', e);
       }
     };
   }, [chartInstance, isGlobalView, setViewport, selectCountry, openNewsPanel, resetToGlobal]);
@@ -263,18 +304,22 @@ export function WorldMap() {
     if (!chartInstance || isGlobalView) return;
 
     const handleMouseMove = (params: unknown) => {
-      const p = params as { componentType?: string; name?: string };
-      if (p.componentType === 'geo' && p.name) {
-        const normalized = normalizeCountryName(p.name);
-        const center = countryCenters[normalized];
-        if (center) {
-          const pixel = chartInstance.convertToPixel('geo', center);
-          if (Array.isArray(pixel)) {
-            setPopupPos({ x: pixel[0], y: pixel[1] });
-            const riskData = riskMap?.find(item => item.code === normalized);
-            setPopupData({ name: normalized, count: riskData?.newsCount || 0 });
+      try {
+        const p = params as { componentType?: string; name?: string };
+        if (p.componentType === 'geo' && p.name) {
+          const normalized = normalizeCountryName(p.name);
+          const center = countryCenters[normalized];
+          if (center) {
+            const pixel = chartInstance.convertToPixel('geo', center);
+            if (Array.isArray(pixel)) {
+              setPopupPos({ x: pixel[0], y: pixel[1] });
+              const riskData = riskMap?.find(item => item.code === normalized);
+              setPopupData({ name: normalized, count: riskData?.newsCount || 0 });
+            }
           }
         }
+      } catch (e) {
+        console.warn('[WorldMap] handleMouseMove error:', e);
       }
     };
 
@@ -283,13 +328,21 @@ export function WorldMap() {
       setPopupData(null);
     };
 
-    chartInstance.on('mouseover', handleMouseMove);
-    chartInstance.on('mouseout', handleMouseOut);
+    try {
+      chartInstance.on('mouseover', handleMouseMove);
+      chartInstance.on('mouseout', handleMouseOut);
+    } catch (e) {
+      console.warn('[WorldMap] Failed to register hover:', e);
+    }
 
     return () => {
-      if (chartInstance) {
-        chartInstance.off('mouseover', handleMouseMove);
-        chartInstance.off('mouseout', handleMouseOut);
+      try {
+        if (chartInstance) {
+          chartInstance.off('mouseover', handleMouseMove);
+          chartInstance.off('mouseout', handleMouseOut);
+        }
+      } catch (e) {
+        console.warn('[WorldMap] Hover cleanup error:', e);
       }
     };
   }, [chartInstance, isGlobalView, countryCenters, riskMap]);
@@ -299,7 +352,25 @@ export function WorldMap() {
       <div ref={containerRef} className={styles.mapCanvas} />
       {!geoJsonLoaded && (
         <div className={styles.loadingOverlay}>
-          <span className={styles.loadingText}>Loading map data...</span>
+          {loadError ? (
+            <>
+              <span className={styles.loadingText} style={{ color: 'var(--color-danger)' }}>
+                ⚠ {loadError}
+              </span>
+              <button
+                onClick={() => window.location.reload()}
+                style={{
+                  marginTop: 12, padding: '6px 14px',
+                  background: 'var(--accent-primary)', color: 'var(--text-inverse)',
+                  border: 'none', borderRadius: 4, cursor: 'pointer', fontSize: 12,
+                }}
+              >
+                重试
+              </button>
+            </>
+          ) : (
+            <span className={styles.loadingText}>Loading map data...</span>
+          )}
         </div>
       )}
       <div

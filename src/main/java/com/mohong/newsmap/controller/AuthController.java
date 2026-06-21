@@ -12,12 +12,14 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.web.authentication.RememberMeServices;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.web.bind.annotation.*;
 
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -27,10 +29,14 @@ public class AuthController {
 
     private final AuthServiceImpl authService;
     private final AdminUserDetailsService userDetailsService;
+    private final RememberMeServices rememberMeServices;
 
-    public AuthController(AuthServiceImpl authService, AdminUserDetailsService userDetailsService) {
+    public AuthController(AuthServiceImpl authService,
+                          AdminUserDetailsService userDetailsService,
+                          RememberMeServices rememberMeServices) {
         this.authService = authService;
         this.userDetailsService = userDetailsService;
+        this.rememberMeServices = rememberMeServices;
     }
 
     // ============ 认证状态 ============
@@ -81,17 +87,28 @@ public class AuthController {
      * 请求体：{"username": "xxx", "password": "xxx", "captchaKey": "uuid", "captchaCode": "ABCD"}
      */
     @PostMapping("/login")
-    public ResponseEntity<Map<String, Object>> login(@RequestBody Map<String, String> payload, HttpServletRequest request) {
+    public ResponseEntity<Map<String, Object>> login(@RequestBody Map<String, String> payload,
+                                                     HttpServletRequest request,
+                                                     HttpServletResponse response) {
         String username = payload.get("username");
         String password = payload.get("password");
         String captchaKey = payload.get("captchaKey");
         String captchaCode = payload.get("captchaCode");
+        boolean rememberMe = Boolean.parseBoolean(payload.getOrDefault("rememberMe", "false"));
 
         Map<String, Object> result = authService.login(username, password, captchaKey, captchaCode);
 
         boolean success = Boolean.TRUE.equals(result.get("success"));
         if (success) {
-            establishAuthenticatedSession(String.valueOf(result.get("username")), request);
+            String uname = String.valueOf(result.get("username"));
+            establishAuthenticatedSession(uname, request);
+            // 记住我：在响应里写入 remember-me cookie（7 天有效）
+            if (rememberMe) {
+                UserDetails userDetails = userDetailsService.loadUserByUsername(uname);
+                Authentication auth = new UsernamePasswordAuthenticationToken(
+                        userDetails, null, userDetails.getAuthorities());
+                rememberMeServices.loginSuccess(request, response, auth);
+            }
             result = new LinkedHashMap<>(result);
             result.put("authenticated", true);
         }

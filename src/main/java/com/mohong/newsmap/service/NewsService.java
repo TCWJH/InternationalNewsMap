@@ -10,6 +10,7 @@ import com.mohong.newsmap.dto.UpdateNewsRequest;
 import com.mohong.newsmap.entity.Country;
 import com.mohong.newsmap.entity.NewsItem;
 import com.mohong.newsmap.repository.CountryRepository;
+import com.mohong.newsmap.util.ContinentInference;
 import com.mohong.newsmap.repository.NewsItemRepository;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
@@ -137,8 +138,7 @@ public class NewsService {
         // 大洲分布
         Map<String, Integer> contDist = new LinkedHashMap<>();
         allActive.forEach(n -> {
-            String cont = n.getCountry().getContinent() != null
-                    ? n.getCountry().getContinent().getCode().toUpperCase() : "UNKNOWN";
+            String cont = ContinentInference.continentOf(n.getCountry().getCode());
             contDist.merge(cont, 1, Integer::sum);
         });
         stats.setContinentDistribution(contDist);

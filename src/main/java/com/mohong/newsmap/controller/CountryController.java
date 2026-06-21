@@ -1,6 +1,5 @@
 package com.mohong.newsmap.controller;
 
-import com.mohong.newsmap.dto.ContinentDTO;
 import com.mohong.newsmap.dto.CountryDTO;
 import com.mohong.newsmap.dto.CountryLayerDTO;
 import com.mohong.newsmap.dto.CountryRiskDTO;
@@ -30,24 +29,6 @@ public class CountryController {
         CountryDTO dto = countryService.getCountryByCode(code);
         if (dto != null) {
             return ResponseEntity.ok(dto);
-        }
-        return ResponseEntity.notFound().build();
-    }
-
-    @GetMapping("/continents")
-    public ResponseEntity<List<ContinentDTO>> getAllContinents() {
-        return ResponseEntity.ok(countryService.getAllContinents());
-    }
-
-    /**
-     * GET /api/countries/resolve?name=United+States
-     * 解析国家名或别名为标准 code。
-     */
-    @GetMapping("/resolve")
-    public ResponseEntity<String> resolveCountryName(@RequestParam String name) {
-        String code = countryService.resolveCountryCode(name);
-        if (code != null) {
-            return ResponseEntity.ok(code);
         }
         return ResponseEntity.notFound().build();
     }

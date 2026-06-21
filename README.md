@@ -15,7 +15,8 @@
 - **实时数据流** — RSS 自动采集 + SSE 推送，无需手动刷新
 - **数据分析面板** — 标签分布、严重度统计、趋势折线、国家关联力导向图
 - **历史回放** — 滑动时间轴查看任意日期的全球新闻快照
-- **后台管理** — 新闻 CRUD、身份认证、角色权限控制
+- **后台管理** — 新闻 CRUD + 配图上传、用户管理、角色权限控制
+- **登录体验** — 实时校验用户名/邮箱/手机号唯一性、图形验证码、"记住我"7天免登
 
 ---
 
@@ -41,11 +42,10 @@ CSS 变量统一定义在 `frontend/src/styles/global.css` 的 `:root`，便于�
 ### 后端
 - **Spring Boot 3.4.5** / **Java 17**
 - **Spring Data JPA** — 数据持久化（Hibernate `ddl-auto: update`）
-- **Spring Security** — 管理后台身份认证与 CSRF 防护
+- **Spring Security 6** — 身份认证、CSRF 防护、Remember-Me（7 天免密登录）
 - **MySQL 8.0** — 主数据库（utf8mb4 全 Unicode 支持）
-- **Rome RSS** — RSS/Atom 订阅源解析
 - **SSE (Server-Sent Events)** — 实时新闻推送
-- **Multipart File Upload** — 文件上传（头像/图片），支持格式校验与安全路径生成
+- **Multipart File Upload** — 文件上传（头像/新闻配图），格式与路径安全校验
 
 ### 前端
 - **React 19** + **TypeScript 5.7** — UI 框架与类型系统
@@ -54,12 +54,11 @@ CSS 变量统一定义在 `frontend/src/styles/global.css` 的 `:root`，便于�
 - **TanStack Query (React Query)** — 服务端状态管理与缓存
 - **Zustand** — 客户端全局状态管理
 - **React Router 7** — 前端路由（Dashboard / Admin / Profile）
-- **Ant Design Charts** — 高级统计图表
 - **CSS Modules** — 组件级样式隔离
 
 ### 部署
 - **Docker + Docker Compose** — 一键启动 MySQL + 应用
-- 多阶段构建（Maven 编译 + Vite 构建 → JRE Alpine 运行镜像）
+- 多阶段构建（Maven 编译 + Vite 构建 → JRE 运行镜像）
 
 ---
 
@@ -70,6 +69,7 @@ InternationalNewsMap/
 ├── pom.xml                          # Maven 依赖与构建配置
 ├── Dockerfile                       # 多阶段容器构建
 ├── docker-compose.yml               # MySQL + 应用编排
+├── .env.example                     # 环境变量模板
 │
 ├── src/main/java/com/mohong/newsmap/
 │   ├── InternationalNewsMapApplication.java   # 启动入口
@@ -77,111 +77,107 @@ InternationalNewsMap/
 │   │   ├── SecurityConfig.java      # Spring Security 配置
 │   │   ├── WebConfig.java           # MVC / 静态资源配置
 │   │   ├── SseBroadcaster.java      # SSE 广播器
-│   │   └── GlobalExceptionHandler.java
+│   │   ├── GlobalExceptionHandler.java
+│   │   ├── EncodingFilter.java      # UTF-8 + 异步支持
+│   │   ├── OnlineUserListener.java  # 在线用户监听
+│   │   ├── RememberMeConfig.java    # 记住我 Bean 暴露
+│   │   └── SpaForwardController.java
 │   ├── controller/
 │   │   ├── NewsController.java      # 新闻查询 / 搜索 / 统计 / SSE
-│   │   ├── NewsAdminController.java # 后台 CRUD（需认证）
-│   │   ├── CountryController.java   # 国家/大洲/风险图数据
-│   │   ├── AuthController.java      # 登录 / 登出 / 认证状态
-│   │   └── FileUploadController.java # 文件上传（头像/图片）
+│   │   ├── NewsAdminController.java # 后台 CRUD（需 ADMIN）
+│   │   ├── CountryController.java   # 国家 / 风险图 / 图层
+│   │   ├── AuthController.java      # 登录 / 登出 / 验证码 / 记住我
+│   │   ├── AdminUserController.java # 用户管理
+│   │   ├── CaptchaController.java   # 图形验证码
+│   │   └── FileUploadController.java # 文件上传
 │   ├── service/
 │   │   ├── NewsFetchService.java    # RSS 定时采集（每 30 分钟）
 │   │   ├── NewsService.java         # 新闻业务逻辑
 │   │   ├── CountryService.java      # 国家与图层数据
-│   │   ├── AdminUserDetailsService.java
-│   │   └── FileStorageService.java  # 文件存储服务（格式校验/路径生成）
-│   ├── entity/                      # JPA 实体
-│   │   ├── NewsItem / Country / Continent
-│   │   ├── CountryAlias / AdminUser
+│   │   ├── AuthServiceImpl.java     # 认证与注册
+│   │   ├── FileStorageService.java  # 文件存储（格式校验/路径生成）
+│   │   ├── CaptchaService.java      # 图形验证码
+│   │   ├── VerifyCodeService.java   # 邮箱/手机验证码
+│   │   └── AdminUserDetailsService.java
+│   ├── util/
+│   │   └── ContinentInference.java  # 国家→大洲 推断工具
+│   ├── entity/                      # JPA 实体（精简后 3 个）
+│   │   ├── NewsItem
+│   │   ├── Country
+│   │   └── AdminUser
 │   ├── repository/                  # Spring Data JPA 接口
-│   └── dto/                         # 数据传输对象（10 个）
+│   └── dto/                         # 数据传输对象
 │
 ├── src/main/resources/
 │   ├── application.yml              # 应用配置
-│   └── data.sql                     # 初始化数据（国家/大洲）
+│   ├── data.sql                     # 初始化数据（21 国家 + 管理员账号）
+│   └── static/                      # Vite 构建产物（编译时自动生成）
 │
 ├── frontend/                        # React 前端工程
-│   ├── package.json                 # npm 依赖
-│   ├── vite.config.ts               # Vite 配置
-│   ├── tsconfig.json                # TypeScript 配置
-│   ├── index.html                   # HTML 模板
+│   ├── package.json
+│   ├── vite.config.ts
+│   ├── tsconfig.json / tsconfig.app.json / tsconfig.node.json
+│   ├── index.html
+│   ├── public/
+│   │   └── data/world.json          # 世界地图 GeoJSON
 │   └── src/
 │       ├── main.tsx                 # React 入口
 │       ├── App.tsx                  # 路由与全局布局
-│       ├── pages/
-│       │   ├── DashboardPage.tsx    # 情报终端主页面
-│       │   ├── AdminPage.tsx        # 管理后台
-│       │   └── ProfilePage.tsx      # 用户资料
+│       ├── pages/                   # DashboardPage / AdminPage / ProfilePage
 │       ├── components/
 │       │   ├── layout/              # Header / Sidebar / BottomTicker / AppLayout
 │       │   ├── map/                 # WorldMap（ECharts 地图核心）
 │       │   ├── news/                # NewsPanel / NewsDetail
 │       │   ├── analytics/           # AnalyticsPanel（统计图表）
 │       │   ├── playback/            # PlaybackControls（历史回放）
-│       │   ├── auth/                # LoginOverlay
+│       │   ├── auth/                # LoginOverlay / UserDropdown
 │       │   └── common/              # LoadingScreen / SearchOverlay
-│       ├── hooks/
-│       │   ├── useECharts.ts        # ECharts 封装
-│       │   ├── useCountryData.ts    # 国家/风险数据查询
-│       │   ├── useNewsData.ts       # 新闻数据查询
-│       │   └── useSSE.ts            # SSE 实时推送
-│       ├── stores/
-│       │   ├── mapStore.ts          # 地图状态（视图/选中/图层）
-│       │   ├── newsStore.ts         # 新闻筛选状态
-│       │   ├── uiStore.ts           # UI 覆盖层状态
-│       │   └── authStore.ts         # 认证状态
-│       ├── data/
-│       │   ├── continents.ts        # 大洲配置与散点数据
-│       │   ├── countryAliases.ts    # 国家名称标准化
-│       │   ├── mockCountryData.ts   # 模拟国家数据
-│       │   └── mockNewsData.ts      # 模拟新闻数据
-│       ├── types/
-│       │   └── index.ts             # TypeScript 类型定义
-│       └── styles/
-│           ├── global.css           # 全局样式 / CSS 变量
-│           └── variables.css        # 设计令牌
-│
-└── src/main/resources/static/       # Vite 构建产物（自动复制）
-    ├── index.html
-    └── assets/                      # JS / CSS / 媒体资源
+│       ├── hooks/                   # useAdminData / useCountryData / useNewsData / useECharts / useSSE
+│       ├── stores/                  # mapStore / newsStore / uiStore / authStore
+│       ├── api/                    # admin / client / country / news / upload
+│       ├── data/                   # continents / countryAliases / countryToContinent / mock*
+│       ├── styles/                 # global.css / theme.css
+│       ├── types/                  # TypeScript 类型定义
+│       └── utils/                  # geoCalculations（地图几何计算）
 ```
 
 ---
 
 ## 🔌 核心 API
 
-### 认证与用户（公开/需认证）
+### 认证与用户
 
-| 方法 | 路径 | 说明 |
-|------|------|------|
-| POST | `/api/auth/login` | 用户登录（用户名+密码+验证码） |
-| POST | `/api/auth/register` | 用户注册 |
-| POST | `/api/auth/send-verify-code` | 发送邮箱验证码 |
-| POST | `/api/auth/login-without-password` | 邮箱验证码登录 |
-| GET | `/api/auth/status` | 认证状态检查 |
-| GET | `/api/auth/csrf` | 获取CSRF Token |
-| GET | `/api/auth/profile` | 获取当前用户信息 |
-| PUT | `/api/auth/profile` | 更新用户信息 |
-| PUT | `/api/auth/password` | 修改密码 |
-| GET | `/api/auth/check-username` | 检查用户名唯一性 |
-| GET | `/api/auth/check-email` | 检查邮箱唯一性 |
-| GET | `/api/auth/check-phone` | 检查手机号唯一性 |
-| GET | `/api/auth/online` | 在线用户统计 |
+| 方法 | 路径 | 说明 | 权限 |
+|------|------|------|------|
+| POST | `/api/auth/login` | 用户登录（含图形验证码 + Remember-Me） | 公开 |
+| POST | `/api/auth/register` | 用户注册 | 公开 |
+| POST | `/api/auth/send-verify-code` | 发送邮箱/手机验证码 | 公开 |
+| POST | `/api/auth/login-without-password` | 邮箱/手机验证码免密登录 | 公开 |
+| GET | `/api/auth/status` | 当前认证状态 | 公开 |
+| GET | `/api/auth/csrf` | 获取 CSRF Token | 公开 |
+| GET | `/api/auth/profile` | 当前用户资料 | 登录 |
+| PUT | `/api/auth/profile` | 更新个人资料 | 登录 |
+| PUT | `/api/auth/password` | 修改密码 | 登录 |
+| GET | `/api/auth/check-username` | 检查用户名唯一性 | 公开 |
+| GET | `/api/auth/check-email` | 检查邮箱唯一性 | 公开 |
+| GET | `/api/auth/check-phone` | 检查手机号唯一性 | 公开 |
+| GET | `/api/auth/online` | 在线用户数 | 公开 |
+| POST | `/api/auth/logout` | 登出 | 登录 |
 
-### 新闻查询（公开）
+### 新闻查询（公开读取）
 
 | 方法 | 路径 | 说明 |
 |------|------|------|
 | GET | `/api/news` | 全部新闻列表 |
 | GET | `/api/news/paged` | 分页新闻列表 |
-| GET | `/api/news/{countryCode}` | 指定国家新闻 |
+| GET | `/api/news/{countryCode}` | 指定国家新闻（支持 tag/severity 过滤） |
 | GET | `/api/news/item/{id}` | 单条新闻详情 |
 | GET | `/api/news/search?keyword=xxx` | 关键词搜索 |
-| GET | `/api/news/statistics` | 统计数据 |
-| GET | `/api/news/trends` | 时间趋势 |
-| GET | `/api/news/correlations` | 国家关联 |
+| GET | `/api/news/statistics` | 统计数据（标签/严重度/大洲分布/Top 国家） |
+| GET | `/api/news/trends` | 时间趋势（按日期+标签聚合） |
+| GET | `/api/news/correlations` | 国家关联（同一日期出现 ≥2 次的国家对） |
 | GET | `/api/news/history?date=YYYY-MM-DD` | 历史快照 |
-| GET | `/api/news/stream` | **SSE实时推送** |
+| GET | `/api/news/stream` | **SSE 实时推送**（`text/event-stream`） |
 
 ### 国家与图层（公开）
 
@@ -189,40 +185,38 @@ InternationalNewsMap/
 |------|------|------|
 | GET | `/api/countries` | 国家列表 |
 | GET | `/api/countries/{code}` | 指定国家信息 |
-| GET | `/api/countries/continents` | 大洲列表 |
-| GET | `/api/countries/resolve` | 国家名解析 |
-| GET | `/api/countries/risk-map` | 风险热力图 |
-| GET | `/api/countries/layers` | 图层数据 |
+| GET | `/api/countries/risk-map` | 风险热力图（含新闻计数） |
+| GET | `/api/countries/layers` | 图层叠加数据（人口、GDP、风险评分） |
 
 ### 图片验证码
 
 | 方法 | 路径 | 说明 |
 |------|------|------|
-| GET | `/api/captcha` | 获取验证码图片 |
-| POST | `/api/captcha/verify` | 验证验证码 |
+| GET | `/api/auth/captcha` | 获取验证码图片（Base64） |
+| POST | `/api/auth/captcha/verify` | 验证验证码 |
 
-### 文件上传（需认证 + CSRF）
+### 文件上传（需登录 + CSRF）
 
 | 方法 | 路径 | 说明 | 权限 |
 |------|------|------|------|
 | POST | `/api/upload/image` | 通用图片上传 | 登录用户 |
 | POST | `/api/upload/image/avatar` | 头像上传 | 登录用户 |
-| POST | `/api/upload/image/news` | 新闻图片上传 | ADMIN |
+| POST | `/api/upload/image/news` | 新闻配图上传 | ADMIN |
 
-### 后台管理（需认证 + CSRF + ADMIN角色）
+### 后台管理（需登录 + CSRF + ADMIN 角色）
 
 | 方法 | 路径 | 说明 |
 |------|------|------|
 | GET | `/api/admin/users` | 用户列表 |
 | GET | `/api/admin/users/{id}` | 用户详情 |
-| PUT | `/api/admin/users/{id}` | 更新用户 |
+| PUT | `/api/admin/users/{id}` | 更新用户（邮箱/手机/地址/启用状态） |
 | PUT | `/api/admin/users/{id}/password` | 重置密码 |
 | GET | `/api/admin/users/stats` | 用户统计 |
 | GET | `/api/admin/news` | 后台新闻列表 |
 | GET | `/api/admin/news/paged` | 分页新闻 |
 | POST | `/api/admin/news` | 新增新闻 |
-| PUT | `/api/admin/news/{id}` | 编辑新闻 |
-| DELETE | `/api/admin/news/{id}` | 删除新闻 |
+| PUT | `/api/admin/news/{id}` | 编辑新闻（含配图） |
+| DELETE | `/api/admin/news/{id}` | 删除新闻（软删除） |
 
 ---
 
@@ -244,10 +238,14 @@ docker-compose up -d
 # 1. 创建数据库
 mysql -u root -p -e "CREATE DATABASE international_news_map CHARACTER SET utf8mb4;"
 
-# 2. 启动后端
+# 2. 复制环境变量模板并填入真实值
+cp .env.example .env
+# 编辑 .env：填入 DB_PASSWORD 和 REMEMBER_ME_KEY
+
+# 3. 启动后端
 mvn spring-boot:run
 
-# 3. 启动前端开发服务器（另开终端）
+# 4. 启动前端开发服务器（另开终端）
 cd frontend
 npm install
 npm run dev
@@ -269,7 +267,7 @@ npm run build
 ### 测试
 
 ```bash
-mvn test
+mvn test  # 运行后端单元测试
 ```
 
 ---
@@ -288,7 +286,7 @@ spring:
   datasource:
     url: jdbc:mysql://localhost:3306/international_news_map
     username: root
-    password: 123456
+    password: ${DB_PASSWORD}              # 读 .env
   jpa:
     hibernate:
       ddl-auto: update                     # 自动建表/更新
@@ -296,7 +294,11 @@ spring:
 rss:
   fetch-interval: 1800000                  # RSS 采集间隔（30 分钟）
   max-entries-per-feed: 10                 # 每国每次最多抓取条数
-  delay-between-feeds-ms: 2000            # 国家间请求间隔（防限速）
+  delay-between-feeds-ms: 2000            # 国家间请求间隔（防 rss2json 限速）
+
+security:
+  remember-me:
+    key: ${REMEMBER_ME_KEY}                # 7 天免密登录密钥
 ```
 
 ### Docker Compose
@@ -310,6 +312,12 @@ services:
       - "3307:3306"
 ```
 
+### 环境变量（`.env`）
+
+参考 `.env.example` 填入：
+- `DB_PASSWORD` — MySQL 密码
+- `REMEMBER_ME_KEY` — 32+ 字符的随机密钥
+
 ---
 
 ## 🔄 数据流
@@ -318,7 +326,7 @@ services:
 Google News RSS
        │
        ▼  (rss2json.com 代理，解决国内访问问题)
-NewsFetchService ──定时(30min)──▶ MySQL
+NewsFetchService ──定时(30min)──▶ MySQL (news_item)
        │                              │
        │                              ▼
        └──── SSE 推送 ──────▶  前端 TanStack Query + Zustand
@@ -333,13 +341,34 @@ NewsFetchService ──定时(30min)──▶ MySQL
 
 ## 🛡️ 安全说明
 
-- **Spring Security** 保护 `/api/admin/**`、`/api/upload/**` 与后台路由
+- **Spring Security 6** 保护 `/api/admin/**`、`/api/upload/**` 与后台路由
 - **CSRF Token** 贯穿所有写操作（POST/PUT/DELETE）
+- **Remember-Me**（7 天）通过显式 `RememberMeConfig` bean 注入到 `AuthController`，配合 `application.yml` 的 `REMEMBER_ME_KEY` 实现安全令牌
 - **Session Cookie** 配置 `http-only` + `same-site=lax`
 - **文件上传安全**：格式白名单校验（JPG/PNG/GIF）、文件大小限制（5MB）、安全路径生成（UUID 文件名）、路径遍历攻击防护
-- 软删除机制，误删可恢复
+- **密码加密**：BCrypt 存储
+- 软删除机制（`is_active` 字段），误删可恢复
 
 > ⚠️ 默认数据库密码 `123456` 仅供开发使用，生产环境务必修改。
+
+---
+
+## 🛠️ 维护笔记
+
+### 数据模型（精简后）
+
+经过冗余代码清理后，实体精简为 **3 个**：
+- `AdminUser`（用户）
+- `Country`（国家，含人口、GDP、风险评分）
+- `NewsItem`（新闻，含分类、严重度、来源）
+
+国家→大洲的归属关系通过 `util/ContinentInference` 工具类静态推断（替代原 `Continent` 实体 + `CountryAlias` 实体 + `/api/countries/resolve` 端点）。
+
+### 已知限制
+
+- **rss2json.com** 免费版有频率限制（429），日志中可见部分国家被跳过；如需更高频率建议自建 RSS 代理
+- **数据累积**：关联图（`/api/news/correlations`）需要至少 2 个国家在多个日期共同出现，新闻量 < 100 时通常为空
+- **Remember-Me**：当前为内存存储（`InMemoryTokenRepositoryImpl`），重启容器会失效；生产建议改用 JDBC 持久化
 
 ---
 

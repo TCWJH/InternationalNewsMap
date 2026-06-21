@@ -84,5 +84,19 @@ export function CorrelationTab() {
     return <div className={styles.loading}>Loading correlations...</div>;
   }
 
+  if (!correlations || correlations.length === 0) {
+    return (
+      <div className={styles.empty}>
+        <div className={styles.emptyIcon}>⊕</div>
+        <div className={styles.emptyTitle}>暂无关联数据</div>
+        <div className={styles.emptyHint}>
+          关联图需要至少 2 个国家在同一天出现 2 次以上的新闻
+          <br />
+          请等待数据采集（每 30 分钟一次）或添加更多新闻
+        </div>
+      </div>
+    );
+  }
+
   return <div className={styles.container} ref={chartRef} />;
 }

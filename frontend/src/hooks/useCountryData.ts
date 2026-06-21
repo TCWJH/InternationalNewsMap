@@ -25,17 +25,6 @@ export function useCountry(code: string | null) {
   });
 }
 
-export function useContinents() {
-  return useQuery({
-    queryKey: ['countries', 'continents'],
-    queryFn: async () => {
-      const res = await countryApi.getContinents();
-      return res.data;
-    },
-    staleTime: 60 * 60 * 1000,
-  });
-}
-
 export function useRiskMap() {
   return useQuery({
     queryKey: ['countries', 'risk-map'],

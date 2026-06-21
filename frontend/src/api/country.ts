@@ -2,7 +2,6 @@ import apiClient from './client';
 import {
   getMockCountry,
   getMockAllCountries,
-  getMockContinents,
   getMockRiskMap,
   getMockLayers,
 } from '@/data/mockCountryData';
@@ -10,7 +9,6 @@ import type {
   CountryDTO,
   CountryRiskDTO,
   CountryLayerDTO,
-  ContinentDTO,
 } from '@/types';
 
 // 是否使用模拟数据（后端不可用时）
@@ -50,18 +48,6 @@ export const countryApi = {
     }
     return apiClient.get<CountryDTO>(`/countries/${code}`);
   },
-
-  // 获取所有大洲
-  getContinents: async () => {
-    if (useMockData) {
-      return { data: getMockContinents() };
-    }
-    return apiClient.get<ContinentDTO[]>('/countries/continents');
-  },
-
-  // 解析国家别名
-  resolve: (name: string) =>
-    apiClient.get<string>('/countries/resolve', { params: { name } }),
 
   // 获取风险地图数据
   getRiskMap: async () => {

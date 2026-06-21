@@ -2,12 +2,14 @@ import { useState, useEffect } from 'react';
 import { useUiStore } from '@/stores/uiStore';
 import { useNewsStore } from '@/stores/newsStore';
 import { useAuthStore } from '@/stores/authStore';
+import { authApi } from '@/api/client';
 import { UserDropdown } from '@/components/auth/UserDropdown';
 import styles from './Header.module.css';
 
 export function Header() {
   const [clock, setClock] = useState('');
   const [searchInput, setSearchInput] = useState('');
+  const [onlineCount, setOnlineCount] = useState<number | null>(null);
   const openSearch = useUiStore((s) => s.openSearch);
   const setSearch = useNewsStore((s) => s.setSearch);
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
@@ -26,6 +28,25 @@ export function Header() {
     update();
     const timer = setInterval(update, 1000);
     return () => clearInterval(timer);
+  }, []);
+
+  // 轮询在线用户数（每 60 秒一次）
+  useEffect(() => {
+    let cancelled = false;
+    const fetchOnline = async () => {
+      try {
+        const res = await authApi.getOnline();
+        if (!cancelled) setOnlineCount(res.data.onlineCount);
+      } catch {
+        if (!cancelled) setOnlineCount(null);
+      }
+    };
+    fetchOnline();
+    const timer = setInterval(fetchOnline, 60000);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
   }, []);
 
   const handleSearch = () => {
@@ -54,6 +75,13 @@ export function Header() {
           onKeyDown={handleKeyDown}
         />
       </div>
+
+      {onlineCount !== null && (
+        <div className={styles.onlineBadge} title="当前在线用户数">
+          <span className={styles.onlineDot} />
+          <span className={styles.onlineText}>ONLINE {onlineCount}</span>
+        </div>
+      )}
 
       <button className={styles.playbackBtn} onClick={togglePlayback} title="历史回放">
         ⏪

@@ -19,17 +19,6 @@ export function useAllNews() {
   });
 }
 
-export function usePagedNews(page: number, size: number) {
-  return useQuery({
-    queryKey: ['news', 'paged', page, size],
-    queryFn: async () => {
-      const res = await newsApi.getPaged(page, size);
-      return res.data;
-    },
-    staleTime: 5 * 60 * 1000,
-  });
-}
-
 export function useCountryNews(countryCode: string | null, tag?: Tag, severity?: Severity) {
   return useQuery({
     queryKey: ['news', 'country', countryCode, tag, severity],
@@ -97,17 +86,5 @@ export function useNewsCorrelations() {
       return res.data;
     },
     staleTime: 10 * 60 * 1000,
-  });
-}
-
-export function useNewsHistory(date: string | null) {
-  return useQuery({
-    queryKey: ['news', 'history', date],
-    queryFn: async () => {
-      if (!date) return null;
-      const res = await newsApi.getHistory(date);
-      return res.data;
-    },
-    enabled: !!date,
   });
 }

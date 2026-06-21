@@ -11,16 +11,6 @@ export function useAdminPagedNews(page: number, size: number) {
   });
 }
 
-export function useAdminNews() {
-  return useQuery({
-    queryKey: ['admin', 'news', 'all'],
-    queryFn: async () => {
-      const res = await adminApi.getNews();
-      return res.data;
-    },
-  });
-}
-
 export function useAdminUsers() {
   return useQuery({
     queryKey: ['admin', 'users'],
@@ -28,5 +18,16 @@ export function useAdminUsers() {
       const res = await adminApi.getUsers();
       return res.data;
     },
+  });
+}
+
+export function useUserStats() {
+  return useQuery({
+    queryKey: ['admin', 'users', 'stats'],
+    queryFn: async () => {
+      const res = await adminApi.getUserStats();
+      return res.data;
+    },
+    refetchInterval: 30000,
   });
 }

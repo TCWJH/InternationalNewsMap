@@ -10,8 +10,6 @@ import type {
 
 export const adminApi = {
   // 新闻管理
-  getNews: () => apiClient.get<NewsItemDTO[]>('/admin/news'),
-
   getPagedNews: (page = 0, size = 20) =>
     apiClient.get<PagedNewsResponse>('/admin/news/paged', { params: { page, size } }),
 
@@ -24,8 +22,6 @@ export const adminApi = {
 
   // 用户管理
   getUsers: () => apiClient.get<AdminUserDTO[]>('/admin/users'),
-
-  getUser: (id: number) => apiClient.get<AdminUserDTO>(`/admin/users/${id}`),
 
   updateUser: (id: number, data: Partial<AdminUserDTO>) =>
     apiClient.put<AdminUserDTO>(`/admin/users/${id}`, data),

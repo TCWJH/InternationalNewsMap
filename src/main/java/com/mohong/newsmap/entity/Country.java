@@ -21,10 +21,6 @@ public class Country {
     @Column(name = "name_en", length = 100)
     private String nameEn;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "continent_id")
-    private Continent continent;
-
     @Column(name = "center_lng")
     private Double centerLng;
 
@@ -78,9 +74,6 @@ public class Country {
 
     public String getNameEn() { return nameEn; }
     public void setNameEn(String nameEn) { this.nameEn = nameEn; }
-
-    public Continent getContinent() { return continent; }
-    public void setContinent(Continent continent) { this.continent = continent; }
 
     public Double getCenterLng() { return centerLng; }
     public void setCenterLng(Double centerLng) { this.centerLng = centerLng; }

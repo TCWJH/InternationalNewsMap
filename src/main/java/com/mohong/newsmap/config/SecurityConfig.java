@@ -17,6 +17,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.AccessDeniedHandler;
+import org.springframework.security.web.authentication.RememberMeServices;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -32,13 +33,17 @@ public class SecurityConfig {
 
     private final AdminUserDetailsService userDetailsService;
     private final ObjectMapper objectMapper;
+    private final RememberMeServices rememberMeServices;
 
     @Value("${security.remember-me.key:PRTS_REMEMBER_CHANGE_THIS_IN_PRODUCTION}")
     private String rememberMeKey;
 
-    public SecurityConfig(AdminUserDetailsService userDetailsService, ObjectMapper objectMapper) {
+    public SecurityConfig(AdminUserDetailsService userDetailsService,
+                         ObjectMapper objectMapper,
+                         RememberMeServices rememberMeServices) {
         this.userDetailsService = userDetailsService;
         this.objectMapper = objectMapper;
+        this.rememberMeServices = rememberMeServices;
     }
 
     @Bean
@@ -88,11 +93,9 @@ public class SecurityConfig {
                 .permitAll()
             )
 
-            // Remember Me（免密登录）
+            // Remember Me（免密登录）：使用显式 bean 保证 Controller 也能注入
             .rememberMe(remember -> remember
-                .key(rememberMeKey)
-                .rememberMeParameter("remember-me")
-                .tokenValiditySeconds(7 * 24 * 60 * 60) // 7 天
+                .rememberMeServices(rememberMeServices)
             )
 
             // 退出登录
@@ -100,7 +103,7 @@ public class SecurityConfig {
                 .logoutUrl("/logout")
                 .logoutSuccessUrl("/admin?logout=true")
                 .invalidateHttpSession(true)
-                .deleteCookies("JSESSIONID", "PRTS_SESSION", "PRTS_REMEMBER")
+                .deleteCookies("JSESSIONID", "PRTS_SESSION", "remember-me")
                 .permitAll()
             )
 

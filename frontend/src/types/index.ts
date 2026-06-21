@@ -2,12 +2,6 @@
 // 通用类型
 // ==================
 
-export interface ApiResponse<T = unknown> {
-  success: boolean;
-  message?: string;
-  data?: T;
-}
-
 // ==================
 // 认证相关
 // ==================
@@ -92,11 +86,6 @@ export interface AuthStatus {
 
 export interface CsrfResponse {
   token: string;
-}
-
-export interface CaptchaResponse {
-  captchaKey: string;
-  captchaImage: string; // base64
 }
 
 // ==================
@@ -286,15 +275,6 @@ export interface UserStatsDTO {
 // ==================
 // 系统相关
 // ==================
-
-export interface OnlineUsersDTO {
-  onlineCount: number;
-  onlineSessions: number;
-}
-
-export interface AreaData {
-  [province: string]: string[];
-}
 
 // ==================
 // 图表辅助类型

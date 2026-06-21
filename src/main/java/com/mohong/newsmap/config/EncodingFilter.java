@@ -17,7 +17,7 @@ import java.io.IOException;
  * 仅设置字符编码，不覆盖 Content-Type，以免影响 JSON 等非 HTML 响应。
  */
 @Component
-@WebFilter("/*")
+@WebFilter(value = "/*", asyncSupported = true)
 @Order(1)
 public class EncodingFilter implements Filter {
 

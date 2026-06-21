@@ -19,10 +19,6 @@ public interface AdminUserRepository extends JpaRepository<AdminUser, Long> {
     Optional<AdminUser> findByPhone(String phone);
     boolean existsByPhone(String phone);
 
-    List<AdminUser> findByRole(String role);
-
     @Query("SELECT u.role, COUNT(u) FROM AdminUser u GROUP BY u.role")
     List<Object[]> countByRole();
-
-    List<AdminUser> findAllByOrderByCreatedAtDesc();
 }

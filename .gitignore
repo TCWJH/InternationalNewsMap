@@ -4,6 +4,7 @@ out/
 !**/src/main/**/out/
 !**/src/test/**/out/
 .kotlin
+*.iml
 
 ### Eclipse ###
 .apt_generated
@@ -29,3 +30,30 @@ bin/
 
 ### Mac OS ###
 .DS_Store
+
+### Maven 构建产物 ###
+target/
+**/target/
+
+### npm / Node.js ###
+node_modules/
+frontend/node_modules/
+frontend/dist/
+
+### 环境变量（敏感！绝不能提交真实值）###
+.env
+.env.local
+.env.*.local
+
+### 日志文件 ###
+*.log
+logs/
+
+### Claude Code 本地配置 ###
+.claude/
+
+### 学术材料 / 文档（不应进代码库）###
+课程设计报告*.md
+docs/
+README.md
+stop

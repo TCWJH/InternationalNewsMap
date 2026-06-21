@@ -37,6 +37,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         username: data.username || '',
         role: data.role || '',
       });
+      // 如果已登录（通过 cookie 自动恢复会话），主动拉取 profile 以便显示头像
+      if (data.authenticated) {
+        await get().fetchProfile();
+      }
     } catch {
       set({ isAuthenticated: false, username: '', role: '' });
     }
@@ -65,6 +69,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       if (data.success) {
         await get().loadCsrf();
         await get().checkStatus();
+        // checkStatus() 内部已会 fetchProfile，无需重复
         set({ loading: false });
         return true;
       }

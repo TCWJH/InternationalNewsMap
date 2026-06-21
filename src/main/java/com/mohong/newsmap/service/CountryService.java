@@ -1,16 +1,13 @@
 package com.mohong.newsmap.service;
 
-import com.mohong.newsmap.dto.ContinentDTO;
 import com.mohong.newsmap.dto.CountryDTO;
 import com.mohong.newsmap.dto.CountryLayerDTO;
 import com.mohong.newsmap.dto.CountryRiskDTO;
-import com.mohong.newsmap.entity.Continent;
 import com.mohong.newsmap.entity.Country;
 import com.mohong.newsmap.entity.NewsItem;
-import com.mohong.newsmap.repository.ContinentRepository;
-import com.mohong.newsmap.repository.CountryAliasRepository;
 import com.mohong.newsmap.repository.CountryRepository;
 import com.mohong.newsmap.repository.NewsItemRepository;
+import com.mohong.newsmap.util.ContinentInference;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -23,17 +20,11 @@ import java.util.stream.Collectors;
 public class CountryService {
 
     private final CountryRepository countryRepository;
-    private final ContinentRepository continentRepository;
-    private final CountryAliasRepository countryAliasRepository;
     private final NewsItemRepository newsItemRepository;
 
     public CountryService(CountryRepository countryRepository,
-                          ContinentRepository continentRepository,
-                          CountryAliasRepository countryAliasRepository,
                           NewsItemRepository newsItemRepository) {
         this.countryRepository = countryRepository;
-        this.continentRepository = continentRepository;
-        this.countryAliasRepository = countryAliasRepository;
         this.newsItemRepository = newsItemRepository;
     }
 
@@ -41,27 +32,6 @@ public class CountryService {
         return countryRepository.findAll().stream()
                 .map(this::toDTO)
                 .collect(Collectors.toList());
-    }
-
-    public List<ContinentDTO> getAllContinents() {
-        return continentRepository.findAllByOrderBySortOrderAsc().stream()
-                .map(this::toContinentDTO)
-                .collect(Collectors.toList());
-    }
-
-    /**
-     * 解析国家名（可能是别名）为标准 code。
-     * 对应前端 api.js 中的 COUNTRY_ALIASES 逻辑。
-     */
-    public String resolveCountryCode(String name) {
-        String upper = name.toUpperCase();
-        return countryRepository.findByCode(upper)
-                .map(Country::getCode)
-                .orElseGet(() ->
-                        countryAliasRepository.findByAliasName(upper)
-                                .map(alias -> alias.getCountry().getCode())
-                                .orElse(null)
-                );
     }
 
     public CountryDTO getCountryByCode(String code) {
@@ -85,7 +55,7 @@ public class CountryService {
             dto.setNameCn(country.getNameCn());
             dto.setNameEn(country.getNameEn());
             dto.setRiskScore(country.getRiskScore());
-            dto.setContinentCode(country.getContinent() != null ? country.getContinent().getCode() : null);
+            dto.setContinentCode(ContinentInference.continentOf(country.getCode()));
 
             List<NewsItem> countryNews = byCountry.getOrDefault(country.getCode(), List.of());
             dto.setNewsCount(countryNews.size());
@@ -101,25 +71,12 @@ public class CountryService {
         dto.setCode(country.getCode());
         dto.setNameCn(country.getNameCn());
         dto.setNameEn(country.getNameEn());
-        if (country.getContinent() != null) {
-            dto.setContinentCode(country.getContinent().getCode());
-        }
+        dto.setContinentCode(ContinentInference.continentOf(country.getCode()));
         dto.setCapitalCity(country.getCapitalCity());
         dto.setPopulation(country.getPopulation());
         dto.setGdpBillions(country.getGdpBillions());
         dto.setFlagEmoji(country.getFlagEmoji());
         dto.setRiskScore(country.getRiskScore());
-        return dto;
-    }
-
-    private ContinentDTO toContinentDTO(Continent continent) {
-        ContinentDTO dto = new ContinentDTO();
-        dto.setCode(continent.getCode());
-        dto.setNameCn(continent.getNameCn());
-        dto.setNameEn(continent.getNameEn());
-        dto.setCenterLng(continent.getCenterLng());
-        dto.setCenterLat(continent.getCenterLat());
-        dto.setZoomLevel(continent.getZoomLevel());
         return dto;
     }
 

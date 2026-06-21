@@ -1,9 +1,11 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { useUiStore } from '@/stores/uiStore';
 import { useAuthStore } from '@/stores/authStore';
-import { captchaApi, fetchAndSaveCsrf } from '@/api/client';
-import { authApi } from '@/api/client';
+import { captchaApi, fetchAndSaveCsrf, authApi } from '@/api/client';
 import styles from './LoginOverlay.module.css';
+
+type CheckState = { status: 'idle' | 'checking' | 'ok' | 'taken' | 'invalid'; message?: string };
+type Tab = 'login' | 'register' | 'code';
 
 export function LoginOverlay() {
   const isOpen = useUiStore((s) => s.isLoginOpen);
@@ -12,9 +14,12 @@ export function LoginOverlay() {
   const register = useAuthStore((s) => s.register);
   const loading = useAuthStore((s) => s.loading);
 
-  const [tab, setTab] = useState<'login' | 'register' | 'code'>('login');
+  const modalRef = useRef<HTMLDivElement>(null);
+
+  const [tab, setTab] = useState<Tab>('login');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [captchaCode, setCaptchaCode] = useState('');
@@ -23,11 +28,56 @@ export function LoginOverlay() {
   const [rememberMe, setRememberMe] = useState(false);
   const [error, setError] = useState('');
 
+  // 实时校验状态
+  const [usernameCheck, setUsernameCheck] = useState<CheckState>({ status: 'idle' });
+  const [emailCheck, setEmailCheck] = useState<CheckState>({ status: 'idle' });
+  const [phoneCheck, setPhoneCheck] = useState<CheckState>({ status: 'idle' });
+
   // 免密登录
   const [codeType, setCodeType] = useState<'email' | 'phone'>('email');
   const [codeIdentifier, setCodeIdentifier] = useState('');
   const [verifyCode, setVerifyCode] = useState('');
   const [codeCountdown, setCodeCountdown] = useState(0);
+
+  // 重置整个表单到初始状态
+  const resetForm = useCallback(() => {
+    setTab('login');
+    setUsername('');
+    setPassword('');
+    setConfirmPassword('');
+    setEmail('');
+    setPhone('');
+    setCaptchaCode('');
+    setCaptchaKey('');
+    setCaptchaImg('');
+    setRememberMe(false);
+    setError('');
+    setUsernameCheck({ status: 'idle' });
+    setEmailCheck({ status: 'idle' });
+    setPhoneCheck({ status: 'idle' });
+    setCodeType('email');
+    setCodeIdentifier('');
+    setVerifyCode('');
+    setCodeCountdown(0);
+  }, []);
+
+  // 切换 tab 时清空表单（保留验证码）
+  const switchTab = (newTab: Tab) => {
+    setTab(newTab);
+    setUsername('');
+    setPassword('');
+    setConfirmPassword('');
+    setEmail('');
+    setPhone('');
+    setCaptchaCode('');
+    setError('');
+    setUsernameCheck({ status: 'idle' });
+    setEmailCheck({ status: 'idle' });
+    setPhoneCheck({ status: 'idle' });
+    setCodeIdentifier('');
+    setVerifyCode('');
+    setCodeCountdown(0);
+  };
 
   // 验证码倒计时
   useEffect(() => {
@@ -49,11 +99,101 @@ export function LoginOverlay() {
 
   useEffect(() => {
     if (isOpen) {
+      // 打开时彻底重置表单
+      resetForm();
       loadCaptcha();
       fetchAndSaveCsrf();
-      setError('');
     }
-  }, [isOpen]);
+  }, [isOpen, resetForm]);
+
+  // 点击 backdrop 关闭：使用"死区"判断
+  // 距离模态框 60px 以内的点击不关闭（避免误触），只有关闭更远区域才关闭
+  const handleOverlayClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (!modalRef.current) return;
+    const rect = modalRef.current.getBoundingClientRect();
+    const buffer = 60; // 死区大小（像素）
+    const isInDeadZone =
+      e.clientX >= rect.left - buffer &&
+      e.clientX <= rect.right + buffer &&
+      e.clientY >= rect.top - buffer &&
+      e.clientY <= rect.bottom + buffer;
+    // 死区外（真正空旷处）的点击才关闭
+    if (!isInDeadZone) {
+      closeLogin();
+    }
+  };
+
+  // 实时校验用户名
+  const checkUsernameAvailability = async (value: string) => {
+    const trimmed = value.trim();
+    if (!trimmed) {
+      setUsernameCheck({ status: 'idle' });
+      return;
+    }
+    if (trimmed.length < 3) {
+      setUsernameCheck({ status: 'invalid', message: '用户名至少 3 个字符' });
+      return;
+    }
+    setUsernameCheck({ status: 'checking' });
+    try {
+      const res = await authApi.checkUsername(trimmed);
+      setUsernameCheck(
+        res.data.available
+          ? { status: 'ok', message: '✓ 可用' }
+          : { status: 'taken', message: res.data.message || '已被占用' }
+      );
+    } catch {
+      setUsernameCheck({ status: 'idle' });
+    }
+  };
+
+  // 实时校验邮箱
+  const checkEmailAvailability = async (value: string) => {
+    const trimmed = value.trim();
+    if (!trimmed) {
+      setEmailCheck({ status: 'idle' });
+      return;
+    }
+    if (!trimmed.match(/^[\w.-]+@[\w.-]+\.[a-zA-Z]{2,}$/)) {
+      setEmailCheck({ status: 'invalid', message: '邮箱格式不正确' });
+      return;
+    }
+    setEmailCheck({ status: 'checking' });
+    try {
+      const res = await authApi.checkEmail(trimmed);
+      setEmailCheck(
+        res.data.available
+          ? { status: 'ok', message: '✓ 可用' }
+          : { status: 'taken', message: res.data.message || '已被占用' }
+      );
+    } catch {
+      setEmailCheck({ status: 'idle' });
+    }
+  };
+
+  // 实时校验手机号
+  const checkPhoneAvailability = async (value: string) => {
+    const trimmed = value.trim();
+    if (!trimmed) {
+      setPhoneCheck({ status: 'idle' });
+      return;
+    }
+    if (!trimmed.match(/^1[3-9]\d{9}$/)) {
+      setPhoneCheck({ status: 'invalid', message: '手机号格式不正确' });
+      return;
+    }
+    setPhoneCheck({ status: 'checking' });
+    try {
+      const res = await authApi.checkPhone(trimmed);
+      setPhoneCheck(
+        res.data.available
+          ? { status: 'ok', message: '✓ 可用' }
+          : { status: 'taken', message: res.data.message || '已被占用' }
+      );
+    } catch {
+      setPhoneCheck({ status: 'idle' });
+    }
+  };
 
   // 登录
   const handleLogin = async (e: React.FormEvent) => {
@@ -72,6 +212,26 @@ export function LoginOverlay() {
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    if (password.length < 6) {
+      setError('密码至少 6 个字符');
+      return;
+    }
+    if (password !== confirmPassword) {
+      setError('两次输入的密码不一致');
+      return;
+    }
+    if (usernameCheck.status === 'taken') {
+      setError('该用户名已被占用');
+      return;
+    }
+    if (emailCheck.status === 'taken') {
+      setError('该邮箱已被占用');
+      return;
+    }
+    if (phoneCheck.status === 'taken') {
+      setError('该手机号已被占用');
+      return;
+    }
     const errMsg = await register(username, password, email || undefined, phone || undefined);
     if (errMsg) {
       setError(errMsg);
@@ -122,17 +282,17 @@ export function LoginOverlay() {
   };
 
   return (
-    <div className={`${styles.overlay} ${isOpen ? styles.open : ''}`} onClick={closeLogin}>
-      <div className={styles.modal} onClick={(e) => e.stopPropagation()}>
+    <div className={`${styles.overlay} ${isOpen ? styles.open : ''}`} onClick={handleOverlayClick}>
+      <div className={styles.modal} ref={modalRef}>
         <div className={styles.header}>
           <span className={styles.title}>用户认证</span>
           <span className={styles.closeBtn} onClick={closeLogin}>✕</span>
         </div>
 
         <div className={styles.tabs}>
-          <button className={`${styles.tab} ${tab === 'login' ? styles.active : ''}`} onClick={() => { setTab('login'); setError(''); }}>登录</button>
-          <button className={`${styles.tab} ${tab === 'register' ? styles.active : ''}`} onClick={() => { setTab('register'); setError(''); }}>注册</button>
-          <button className={`${styles.tab} ${tab === 'code' ? styles.active : ''}`} onClick={() => { setTab('code'); setError(''); }}>免密登录</button>
+          <button className={`${styles.tab} ${tab === 'login' ? styles.active : ''}`} onClick={() => switchTab('login')}>登录</button>
+          <button className={`${styles.tab} ${tab === 'register' ? styles.active : ''}`} onClick={() => switchTab('register')}>注册</button>
+          <button className={`${styles.tab} ${tab === 'code' ? styles.active : ''}`} onClick={() => switchTab('code')}>免密登录</button>
         </div>
 
         {tab === 'login' && (
@@ -166,20 +326,65 @@ export function LoginOverlay() {
         {tab === 'register' && (
           <form className={styles.form} onSubmit={handleRegister}>
             <div className={styles.inputGroup}>
-              <label className={styles.label}>用户名</label>
-              <input className={styles.input} value={username} onChange={(e) => setUsername(e.target.value)} required />
+              <label className={styles.label}>用户名 *</label>
+              <input
+                className={styles.input}
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                onBlur={(e) => checkUsernameAvailability(e.target.value)}
+                required
+              />
+              {usernameCheck.status !== 'idle' && (
+                <div style={checkStyle(usernameCheck.status)}>
+                  {usernameCheck.status === 'checking' ? '校验中...' : usernameCheck.message}
+                </div>
+              )}
             </div>
             <div className={styles.inputGroup}>
-              <label className={styles.label}>密码</label>
-              <input className={styles.input} type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+              <label className={styles.label}>密码 * (至少 6 位)</label>
+              <input className={styles.input} type="password" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={6} />
+            </div>
+            <div className={styles.inputGroup}>
+              <label className={styles.label}>确认密码 *</label>
+              <input
+                className={styles.input}
+                type="password"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                required
+              />
+              {confirmPassword && password !== confirmPassword && (
+                <div style={checkStyle('invalid')}>两次输入的密码不一致</div>
+              )}
             </div>
             <div className={styles.inputGroup}>
               <label className={styles.label}>邮箱 (选填)</label>
-              <input className={styles.input} type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+              <input
+                className={styles.input}
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                onBlur={(e) => checkEmailAvailability(e.target.value)}
+              />
+              {emailCheck.status !== 'idle' && (
+                <div style={checkStyle(emailCheck.status)}>
+                  {emailCheck.status === 'checking' ? '校验中...' : emailCheck.message}
+                </div>
+              )}
             </div>
             <div className={styles.inputGroup}>
               <label className={styles.label}>电话 (选填)</label>
-              <input className={styles.input} value={phone} onChange={(e) => setPhone(e.target.value)} />
+              <input
+                className={styles.input}
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                onBlur={(e) => checkPhoneAvailability(e.target.value)}
+              />
+              {phoneCheck.status !== 'idle' && (
+                <div style={checkStyle(phoneCheck.status)}>
+                  {phoneCheck.status === 'checking' ? '校验中...' : phoneCheck.message}
+                </div>
+              )}
             </div>
             <div className={styles.inputGroup}>
               <label className={styles.label}>验证码</label>
@@ -244,4 +449,19 @@ export function LoginOverlay() {
       </div>
     </div>
   );
+}
+
+function checkStyle(status: CheckState['status']): React.CSSProperties {
+  const colors: Record<CheckState['status'], string> = {
+    idle: 'var(--text-muted)',
+    checking: 'var(--text-muted)',
+    ok: 'var(--color-success)',
+    taken: 'var(--color-danger)',
+    invalid: 'var(--color-warning)',
+  };
+  return {
+    fontSize: 'var(--text-xs)',
+    color: colors[status],
+    marginTop: 2,
+  };
 }

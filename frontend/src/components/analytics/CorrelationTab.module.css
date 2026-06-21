@@ -1,5 +1,6 @@
 .container {
   height: 300px;
+  width: 100%;
   background: var(--bg-tertiary);
   border: 1px solid var(--border-secondary);
   border-radius: var(--radius-md);
@@ -10,4 +11,36 @@
   font-size: var(--text-sm);
   text-align: center;
   padding: var(--space-lg);
+}
+
+.empty {
+  height: 300px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border-secondary);
+  border-radius: var(--radius-md);
+  text-align: center;
+  padding: var(--space-lg);
+}
+
+.emptyIcon {
+  font-size: 48px;
+  color: var(--text-muted);
+  margin-bottom: var(--space-md);
+  opacity: 0.5;
+}
+
+.emptyTitle {
+  font-size: var(--text-lg);
+  color: var(--text-secondary);
+  margin-bottom: var(--space-sm);
+}
+
+.emptyHint {
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+  line-height: 1.6;
 }

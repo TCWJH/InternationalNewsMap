@@ -78,13 +78,13 @@ export const authApi = {
   getOnline: () => apiClient.get<{ onlineCount: number; onlineSessions: number }>('/auth/online'),
 
   checkUsername: (username: string) =>
-    apiClient.get<boolean>('/auth/check-username', { params: { username } }),
+    apiClient.get<{ available: boolean; message: string }>('/auth/check-username', { params: { username } }),
 
   checkEmail: (email: string) =>
-    apiClient.get<boolean>('/auth/check-email', { params: { email } }),
+    apiClient.get<{ available: boolean; message: string }>('/auth/check-email', { params: { email } }),
 
   checkPhone: (phone: string) =>
-    apiClient.get<boolean>('/auth/check-phone', { params: { phone } }),
+    apiClient.get<{ available: boolean; message: string }>('/auth/check-phone', { params: { phone } }),
 };
 
 // ==================

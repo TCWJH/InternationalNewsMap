@@ -1,98 +1,37 @@
--- ==============================================
--- 种子数据：大洲配置
--- ==============================================
-INSERT INTO continent (code, name_cn, name_en, center_lng, center_lat, zoom_level, sort_order, created_at, updated_at) VALUES
-('asia',         '亚洲',   'Asia',          100,  30, 2.5, 1, NOW(), NOW()),
-('europe',       '欧洲',   'Europe',         15,  50, 3.5, 2, NOW(), NOW()),
-('africa',       '非洲',   'Africa',         20,  10, 2.2, 3, NOW(), NOW()),
-('northamerica', '北美洲', 'North America', -100,  40, 2.0, 4, NOW(), NOW()),
-('southamerica', '南美洲', 'South America',  -60, -15, 2.2, 5, NOW(), NOW()),
-('oceania',      '大洋洲', 'Oceania',        135, -25, 2.5, 6, NOW(), NOW()),
-('antarctica',   '南极洲', 'Antarctica',       0, -70, 2.0, 7, NOW(), NOW())
-ON DUPLICATE KEY UPDATE name_cn=VALUES(name_cn), name_en=VALUES(name_en), updated_at=NOW();
 
 -- ==============================================
 -- 种子数据：国家（20 个）
 -- ==============================================
-INSERT INTO country (code, name_cn, name_en, continent_id, sort_order, capital_city, population, gdp_billions, flag_emoji, risk_score, created_at, updated_at) VALUES
+INSERT INTO country (code, name_cn, name_en, sort_order, capital_city, population, gdp_billions, flag_emoji, risk_score, created_at, updated_at) VALUES
 -- 亚洲
-('CHINA',      '中国',       'China',          (SELECT id FROM continent WHERE code='asia'),         0, '北京',          1412000000, 17963.0, '🇨🇳', 25, NOW(), NOW()),
-('JAPAN',      '日本',       'Japan',          (SELECT id FROM continent WHERE code='asia'),         0, '东京',          125700000,  4231.0, '🇯🇵', 15, NOW(), NOW()),
-('INDIA',      '印度',       'India',          (SELECT id FROM continent WHERE code='asia'),         0, '新德里',        1408000000, 3385.0, '🇮🇳', 30, NOW(), NOW()),
-('SOUTHKOREA', '韩国',       'South Korea',    (SELECT id FROM continent WHERE code='asia'),         0, '首尔',          51700000,   1665.0, '🇰🇷', 20, NOW(), NOW()),
-('INDONESIA',  '印度尼西亚', 'Indonesia',      (SELECT id FROM continent WHERE code='asia'),         0, '雅加达',        275500000,  1319.0, '🇮🇩', 25, NOW(), NOW()),
-('SAUDI',      '沙特阿拉伯', 'Saudi Arabia',   (SELECT id FROM continent WHERE code='asia'),         0, '利雅得',        36400000,   1108.0, '🇸🇦', 30, NOW(), NOW()),
+('CHINA',      '中国',       'China', 0, '北京',          1412000000, 17963.0, '🇨🇳', 25, NOW(), NOW()),
+('JAPAN',      '日本',       'Japan', 0, '东京',          125700000,  4231.0, '🇯🇵', 15, NOW(), NOW()),
+('INDIA',      '印度',       'India', 0, '新德里',        1408000000, 3385.0, '🇮🇳', 30, NOW(), NOW()),
+('SOUTHKOREA', '韩国',       'South Korea', 0, '首尔',          51700000,   1665.0, '🇰🇷', 20, NOW(), NOW()),
+('INDONESIA',  '印度尼西亚', 'Indonesia', 0, '雅加达',        275500000,  1319.0, '🇮🇩', 25, NOW(), NOW()),
+('SAUDI',      '沙特阿拉伯', 'Saudi Arabia', 0, '利雅得',        36400000,   1108.0, '🇸🇦', 30, NOW(), NOW()),
 -- 欧洲
-('RUSSIA',     '俄罗斯',     'Russia',         (SELECT id FROM continent WHERE code='europe'),       0, '莫斯科',        144100000,  2240.0, '🇷🇺', 40, NOW(), NOW()),
-('GERMANY',    '德国',       'Germany',        (SELECT id FROM continent WHERE code='europe'),       0, '柏林',          83800000,   4072.0, '🇩🇪', 10, NOW(), NOW()),
-('FRANCE',     '法国',       'France',         (SELECT id FROM continent WHERE code='europe'),       0, '巴黎',          67800000,   2778.0, '🇫🇷', 15, NOW(), NOW()),
-('UK',         '英国',       'United Kingdom', (SELECT id FROM continent WHERE code='europe'),       0, '伦敦',          67300000,   3070.0, '🇬🇧', 15, NOW(), NOW()),
-('ITALY',      '意大利',     'Italy',          (SELECT id FROM continent WHERE code='europe'),       0, '罗马',          59100000,   2010.0, '🇮🇹', 15, NOW(), NOW()),
-('SPAIN',      '西班牙',     'Spain',          (SELECT id FROM continent WHERE code='europe'),       0, '马德里',        47400000,   1398.0, '🇪🇸', 15, NOW(), NOW()),
-('TURKEY',     '土耳其',     'Turkey',         (SELECT id FROM continent WHERE code='europe'),       0, '安卡拉',        85300000,   906.0,  '🇹🇷', 35, NOW(), NOW()),
+('RUSSIA',     '俄罗斯',     'Russia', 0, '莫斯科',        144100000,  2240.0, '🇷🇺', 40, NOW(), NOW()),
+('GERMANY',    '德国',       'Germany', 0, '柏林',          83800000,   4072.0, '🇩🇪', 10, NOW(), NOW()),
+('FRANCE',     '法国',       'France', 0, '巴黎',          67800000,   2778.0, '🇫🇷', 15, NOW(), NOW()),
+('UK',         '英国',       'United Kingdom', 0, '伦敦',          67300000,   3070.0, '🇬🇧', 15, NOW(), NOW()),
+('ITALY',      '意大利',     'Italy', 0, '罗马',          59100000,   2010.0, '🇮🇹', 15, NOW(), NOW()),
+('SPAIN',      '西班牙',     'Spain', 0, '马德里',        47400000,   1398.0, '🇪🇸', 15, NOW(), NOW()),
+('TURKEY',     '土耳其',     'Turkey', 0, '安卡拉',        85300000,   906.0,  '🇹🇷', 35, NOW(), NOW()),
 -- 北美洲
-('USA',        '美国',       'United States',  (SELECT id FROM continent WHERE code='northamerica'), 0, '华盛顿',        331900000,  25460.0,'🇺🇸', 20, NOW(), NOW()),
-('CANADA',     '加拿大',     'Canada',         (SELECT id FROM continent WHERE code='northamerica'), 0, '渥太华',        38200000,   2140.0, '🇨🇦', 10, NOW(), NOW()),
-('MEXICO',     '墨西哥',     'Mexico',         (SELECT id FROM continent WHERE code='northamerica'), 0, '墨西哥城',      129000000,  1322.0, '🇲🇽', 30, NOW(), NOW()),
+('USA',        '美国',       'United States', 0, '华盛顿',        331900000,  25460.0,'🇺🇸', 20, NOW(), NOW()),
+('CANADA',     '加拿大',     'Canada', 0, '渥太华',        38200000,   2140.0, '🇨🇦', 10, NOW(), NOW()),
+('MEXICO',     '墨西哥',     'Mexico', 0, '墨西哥城',      129000000,  1322.0, '🇲🇽', 30, NOW(), NOW()),
 -- 南美洲
-('BRAZIL',     '巴西',       'Brazil',         (SELECT id FROM continent WHERE code='southamerica'), 0, '巴西利亚',      214000000,  1920.0, '🇧🇷', 25, NOW(), NOW()),
-('ARGENTINA',  '阿根廷',     'Argentina',      (SELECT id FROM continent WHERE code='southamerica'), 0, '布宜诺斯艾利斯',45800000,  632.0,  '🇦🇷', 30, NOW(), NOW()),
+('BRAZIL',     '巴西',       'Brazil', 0, '巴西利亚',      214000000,  1920.0, '🇧🇷', 25, NOW(), NOW()),
+('ARGENTINA',  '阿根廷',     'Argentina', 0, '布宜诺斯艾利斯',45800000,  632.0,  '🇦🇷', 30, NOW(), NOW()),
 -- 非洲
-('EGYPT',      '埃及',       'Egypt',          (SELECT id FROM continent WHERE code='africa'),       0, '开罗',          104000000,  404.0,  '🇪🇬', 35, NOW(), NOW()),
-('SOUTHAFRICA','南非',       'South Africa',   (SELECT id FROM continent WHERE code='africa'),       0, '比勒陀利亚',    60000000,   405.0,  '🇿🇦', 30, NOW(), NOW()),
+('EGYPT',      '埃及',       'Egypt', 0, '开罗',          104000000,  404.0,  '🇪🇬', 35, NOW(), NOW()),
+('SOUTHAFRICA','南非',       'South Africa', 0, '比勒陀利亚',    60000000,   405.0,  '🇿🇦', 30, NOW(), NOW()),
 -- 大洋洲
-('AUSTRALIA',  '澳大利亚',   'Australia',      (SELECT id FROM continent WHERE code='oceania'),      0, '堪培拉',        26000000,   1675.0, '🇦🇺', 10, NOW(), NOW())
+('AUSTRALIA',  '澳大利亚',   'Australia', 0, '堪培拉',        26000000,   1675.0, '🇦🇺', 10, NOW(), NOW())
 ON DUPLICATE KEY UPDATE name_cn=VALUES(name_cn), name_en=VALUES(name_en), updated_at=NOW();
 
--- ==============================================
--- 种子数据：国家别名
--- ==============================================
-INSERT INTO country_alias (alias_name, country_id, created_at) VALUES
--- USA
-('UNITED STATES',              (SELECT id FROM country WHERE code='USA'),         NOW()),
-('UNITED STATES OF AMERICA',   (SELECT id FROM country WHERE code='USA'),         NOW()),
--- CHINA
-('PEOPLE''S REPUBLIC OF CHINA',(SELECT id FROM country WHERE code='CHINA'),       NOW()),
--- UK
-('UNITED KINGDOM',             (SELECT id FROM country WHERE code='UK'),          NOW()),
-('GREAT BRITAIN',              (SELECT id FROM country WHERE code='UK'),          NOW()),
--- SOUTHKOREA
-('REPUBLIC OF KOREA',          (SELECT id FROM country WHERE code='SOUTHKOREA'),  NOW()),
-('SOUTH KOREA',                (SELECT id FROM country WHERE code='SOUTHKOREA'),  NOW()),
-('KOREA',                      (SELECT id FROM country WHERE code='SOUTHKOREA'),  NOW()),
--- RUSSIA
-('RUSSIAN FEDERATION',         (SELECT id FROM country WHERE code='RUSSIA'),      NOW()),
--- GERMANY
-('FEDERAL REPUBLIC OF GERMANY',(SELECT id FROM country WHERE code='GERMANY'),     NOW()),
--- FRANCE
-('FRENCH REPUBLIC',            (SELECT id FROM country WHERE code='FRANCE'),      NOW()),
--- ITALY
-('ITALIAN REPUBLIC',           (SELECT id FROM country WHERE code='ITALY'),       NOW()),
--- SPAIN
-('KINGDOM OF SPAIN',           (SELECT id FROM country WHERE code='SPAIN'),       NOW()),
--- SAUDI
-('KINGDOM OF SAUDI ARABIA',    (SELECT id FROM country WHERE code='SAUDI'),       NOW()),
-('SAUDI ARABIA',               (SELECT id FROM country WHERE code='SAUDI'),       NOW()),
--- INDONESIA
-('REPUBLIC OF INDONESIA',      (SELECT id FROM country WHERE code='INDONESIA'),   NOW()),
--- TURKEY
-('REPUBLIC OF TURKEY',         (SELECT id FROM country WHERE code='TURKEY'),      NOW()),
-('TÜRKIYE',                    (SELECT id FROM country WHERE code='TURKEY'),      NOW()),
--- INDIA
-('REPUBLIC OF INDIA',          (SELECT id FROM country WHERE code='INDIA'),       NOW()),
--- EGYPT
-('ARAB REPUBLIC OF EGYPT',     (SELECT id FROM country WHERE code='EGYPT'),       NOW()),
--- SOUTHAFRICA
-('REPUBLIC OF SOUTH AFRICA',   (SELECT id FROM country WHERE code='SOUTHAFRICA'), NOW()),
--- ARGENTINA
-('ARGENTINE REPUBLIC',         (SELECT id FROM country WHERE code='ARGENTINA'),   NOW()),
--- MEXICO
-('UNITED MEXICAN STATES',      (SELECT id FROM country WHERE code='MEXICO'),      NOW()),
--- BRAZIL
-('FEDERATIVE REPUBLIC OF BRAZIL',(SELECT id FROM country WHERE code='BRAZIL'),    NOW()),
--- CANADA
-('CANADA',                     (SELECT id FROM country WHERE code='CANADA'),       NOW())
-ON DUPLICATE KEY UPDATE country_id=VALUES(country_id);
 
 -- ==============================================
 -- 种子数据：新闻条目（每个国家 1-2 条，确保首次启动地图有数据）

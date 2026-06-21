@@ -86,43 +86,6 @@ public class FileStorageService {
     }
 
     /**
-     * 删除文件
-     * @param fileUrl 相对访问路径
-     * @return 是否删除成功
-     */
-    public boolean deleteFile(String fileUrl) {
-        try {
-            if (fileUrl == null || fileUrl.isEmpty()) {
-                return false;
-            }
-
-            // 去除前导斜杠和静态资源前缀
-            String normalized = fileUrl.startsWith("/") ? fileUrl.substring(1) : fileUrl;
-            if (normalized.startsWith("uploads/")) {
-                normalized = normalized.substring("uploads/".length());
-            }
-
-            // 防止路径遍历攻击：拒绝包含..或:的路径
-            if (normalized.contains("..") || normalized.contains(":")) {
-                return false;
-            }
-
-            // 构建路径并规范化
-            Path filePath = Paths.get(uploadDir, normalized).normalize().toAbsolutePath();
-            Path uploadRoot = Paths.get(uploadDir).normalize().toAbsolutePath();
-
-            // 验证最终路径仍在上传目录内
-            if (!filePath.startsWith(uploadRoot)) {
-                return false;
-            }
-
-            return Files.deleteIfExists(filePath);
-        } catch (IOException e) {
-            return false;
-        }
-    }
-
-    /**
      * 校验文件
      */
     private void validateFile(MultipartFile file) {
@@ -168,12 +131,5 @@ public class FileStorageService {
         if (filename == null || filename.isEmpty()) return "";
         int lastDot = filename.lastIndexOf('.');
         return lastDot > 0 ? filename.substring(lastDot) : "";
-    }
-
-    /**
-     * 获取上传根目录的绝对路径
-     */
-    public Path getUploadRootPath() {
-        return Paths.get(uploadDir).toAbsolutePath();
     }
 }
