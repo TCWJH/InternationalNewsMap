@@ -8,21 +8,31 @@ export function NewsDetail() {
   const newsDetailId = useUiStore((s) => s.newsDetailId);
   const closeDetail = useUiStore((s) => s.closeNewsDetail);
   const toggleBookmark = useNewsStore((s) => s.toggleBookmark);
-  const isBookmarked = useNewsStore((s) => s.isBookmarked);
+  // 直接订阅 bookmarkedIds：isBookmarked 是稳定函数引用，订阅它收藏星标不会重渲染
+  const bookmarked = useNewsStore((s) => (newsDetailId != null ? s.bookmarkedIds.has(newsDetailId) : false));
 
   const { data: item } = useNewsItem(isOpen ? newsDetailId : null);
 
   if (!isOpen || !item) return null;
 
-  const tagClass =
-    item.tag === 'TECH' ? styles.tagTech :
-    item.tag === 'ECONOMY' ? styles.tagEconomy : styles.tagEnergy;
+  const tagClasses: Record<string, string> = {
+    TECH: styles.tagTech,
+    ECONOMY: styles.tagEconomy,
+    ENERGY: styles.tagEnergy,
+    POLITICS: styles.tagPolitics,
+    HEALTH: styles.tagHealth,
+    DEFENSE: styles.tagDefense,
+    DISASTER: styles.tagDisaster,
+    JUSTICE: styles.tagJustice,
+    SPORTS: styles.tagSports,
+    ENTERTAINMENT: styles.tagEntertainment,
+    GENERAL: styles.tagGeneral,
+  };
+  const tagClass = tagClasses[item.tag] ?? styles.tagGeneral;
 
   const sevClass =
     item.severity === 'CRIT' ? styles.sevCrit :
     item.severity === 'WARN' ? styles.sevWarn : styles.sevStbl;
-
-  const bookmarked = isBookmarked(item.id);
 
   return (
     <div className={`${styles.overlay} ${isOpen ? styles.open : ''}`} onClick={closeDetail}>
@@ -39,6 +49,7 @@ export function NewsDetail() {
           <span className={styles.closeBtn} onClick={closeDetail}>✕</span>
         </div>
         <div className={styles.detailTitle}>{item.title}</div>
+        {item.summary && <div className={styles.detailSummary}>{item.summary}</div>}
         <div className={styles.detailMeta}>
           <span>{item.countryCode}</span>
           <span>{item.time}</span>

@@ -3,7 +3,7 @@
   top: 0;
   left: 0;
   right: 0;
-  height: 48px;
+  height: var(--header-h);
   background: var(--bg-secondary);
   border-bottom: 1px solid var(--border-primary);
   display: flex;
@@ -52,7 +52,7 @@
 
 .searchBox:focus-within {
   border-color: var(--accent-primary);
-  box-shadow: 0 0 0 3px rgba(88, 166, 255, 0.1);
+  box-shadow: 0 0 0 3px var(--accent-bg-10);
 }
 
 .searchBox input {
@@ -93,7 +93,7 @@
 .playbackBtn:hover {
   border-color: var(--accent-primary);
   color: var(--accent-primary);
-  background: rgba(88, 166, 255, 0.08);
+  background: var(--accent-bg-08);
 }
 
 .userSection {
@@ -153,4 +153,48 @@
 @keyframes onlinePulse {
   0%, 100% { opacity: 1; transform: scale(1); }
   50% { opacity: 0.5; transform: scale(0.85); }
+}
+
+/* 每日简报入口：带未读计数 */
+.briefBtn {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--border-accent);
+  border-radius: var(--radius-sm);
+  background: var(--accent-bg-06);
+  color: var(--accent-primary);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  transition: all var(--transition-fast);
+}
+
+.briefBtn:hover {
+  background: var(--accent-bg-14);
+  box-shadow: var(--shadow-glow);
+}
+
+.briefIcon {
+  font-size: 12px;
+  line-height: 1;
+}
+
+.briefText {
+  letter-spacing: 0.04em;
+}
+
+.briefDot {
+  min-width: 15px;
+  height: 15px;
+  padding: 0 3px;
+  border-radius: 8px;
+  background: var(--accent-primary);
+  color: var(--text-inverse);
+  font-size: 9px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }

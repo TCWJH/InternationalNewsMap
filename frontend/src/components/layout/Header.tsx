@@ -1,9 +1,11 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useUiStore } from '@/stores/uiStore';
 import { useNewsStore } from '@/stores/newsStore';
 import { useAuthStore } from '@/stores/authStore';
 import { authApi } from '@/api/client';
 import { UserDropdown } from '@/components/auth/UserDropdown';
+import { useBriefing } from '@/hooks/useBriefing';
+import { useReadStore } from '@/stores/readStore';
 import styles from './Header.module.css';
 
 export function Header() {
@@ -15,6 +17,18 @@ export function Header() {
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const openLogin = useUiStore((s) => s.openLogin);
   const togglePlayback = useUiStore((s) => s.togglePlayback);
+  const toggleBriefing = useUiStore((s) => s.toggleBriefing);
+  const { data: briefing } = useBriefing();
+  const readNews = useReadStore((s) => s.readNews);
+
+  // 简报里尚未读过的条数（点过详情即算已读；计数逻辑收敛在 readStore.unreadCount）
+  const briefingUnread = useMemo(() => {
+    if (!briefing || briefing.empty) return 0;
+    const ids = new Set<number>();
+    briefing.highlights.forEach((h) => h.newsIds.forEach((id) => ids.add(id)));
+    briefing.sections.forEach((s) => s.events.forEach((e) => e.newsIds.forEach((id) => ids.add(id))));
+    return useReadStore.getState().unreadCount([...ids]);
+  }, [briefing, readNews]);
 
   useEffect(() => {
     const update = () => {
@@ -82,6 +96,12 @@ export function Header() {
           <span className={styles.onlineText}>ONLINE {onlineCount}</span>
         </div>
       )}
+
+      <button className={styles.briefBtn} onClick={toggleBriefing} title="每日简报">
+        <span className={styles.briefIcon}>▤</span>
+        <span className={styles.briefText}>简报</span>
+        {briefingUnread > 0 && <span className={styles.briefDot}>{briefingUnread}</span>}
+      </button>
 
       <button className={styles.playbackBtn} onClick={togglePlayback} title="历史回放">
         ⏪

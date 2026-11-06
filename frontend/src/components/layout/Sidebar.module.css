@@ -1,9 +1,9 @@
 .sidebar {
   position: fixed;
-  top: 48px;
+  top: var(--header-h);
   left: 0;
-  bottom: 32px;
-  width: 80px;
+  bottom: var(--ticker-h);
+  width: var(--sidebar-w);
   background: var(--bg-secondary);
   border-right: 1px solid var(--border-primary);
   display: flex;
@@ -17,7 +17,7 @@
 
 .filterBtn {
   width: 64px;
-  height: 40px;
+  height: 34px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -32,6 +32,7 @@
   transition: all var(--transition-fast);
   border: 1px solid transparent;
   position: relative;
+  flex-shrink: 0;
 }
 
 .filterBtn:hover {
@@ -40,7 +41,7 @@
 }
 
 .filterBtn.active {
-  background: rgba(88, 166, 255, 0.1);
+  background: var(--accent-bg-10);
   color: var(--accent-primary);
   border-color: var(--accent-primary);
 }
@@ -54,7 +55,7 @@
   border-radius: 7px;
   background: var(--bg-elevated);
   color: var(--text-secondary);
-  font-size: 8px;
+  font-size: 9px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -146,4 +147,42 @@
 .resetBtn:hover {
   color: var(--accent-primary);
   border-color: var(--accent-primary);
+}
+
+/* 每日简报：整宽强调入口，与工具类按钮区分 */
+.briefBtn {
+  width: 64px;
+  padding: 6px 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-accent);
+  background: var(--accent-bg-06);
+  color: var(--accent-primary);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  transition: all var(--transition-fast);
+}
+
+.briefBtn:hover {
+  background: var(--accent-bg-14);
+  box-shadow: var(--shadow-glow);
+}
+
+.briefIcon {
+  font-size: 14px;
+  line-height: 1;
+}
+
+.briefLabel {
+  line-height: 1.2;
+}
+
+.briefActive {
+  background: var(--accent-bg-18);
+  box-shadow: var(--shadow-glow);
 }

@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuthStore } from '@/stores/authStore';
 import { useAdminPagedNews, useAdminUsers, useUserStats } from '@/hooks/useAdminData';
 import { adminApi } from '@/api/admin';
+import type { ClusterAuditEvent } from '@/api/admin';
 import { uploadApi } from '@/api/upload';
 import type { CreateNewsRequest, UpdateNewsRequest, NewsItemDTO, AdminUserDTO } from '@/types';
 import styles from './AdminPage.module.css';
@@ -11,7 +12,7 @@ import styles from './AdminPage.module.css';
 export function AdminPage() {
   const navigate = useNavigate();
   const role = useAuthStore((s) => s.role);
-  const [tab, setTab] = useState<'news' | 'users'>('news');
+  const [tab, setTab] = useState<'news' | 'users' | 'cluster'>('news');
   const [page, setPage] = useState(0);
 
   if (role !== 'ADMIN') {
@@ -30,6 +31,7 @@ export function AdminPage() {
           <div className={styles.tabs}>
             <button className={`${styles.tab} ${tab === 'news' ? styles.active : ''}`} onClick={() => setTab('news')}>新闻管理</button>
             <button className={`${styles.tab} ${tab === 'users' ? styles.active : ''}`} onClick={() => setTab('users')}>用户管理</button>
+            <button className={`${styles.tab} ${tab === 'cluster' ? styles.active : ''}`} onClick={() => setTab('cluster')}>聚类质检</button>
           </div>
           <button className={styles.backBtn} onClick={handleBack}>返回</button>
         </div>
@@ -37,6 +39,7 @@ export function AdminPage() {
       <div className={styles.content}>
         {tab === 'news' && <NewsAdminTab page={page} setPage={setPage} />}
         {tab === 'users' && <UsersAdminTab />}
+        {tab === 'cluster' && <ClusterAuditTab />}
       </div>
     </div>
   );
@@ -166,6 +169,14 @@ function NewsAdminTab({ page, setPage }: { page: number; setPage: (p: number) =>
               <option value="TECH">科技</option>
               <option value="ECONOMY">经济</option>
               <option value="ENERGY">能源</option>
+              <option value="POLITICS">政治</option>
+              <option value="HEALTH">卫生</option>
+              <option value="DEFENSE">防务</option>
+              <option value="DISASTER">灾害</option>
+              <option value="JUSTICE">司法</option>
+              <option value="SPORTS">体育</option>
+              <option value="ENTERTAINMENT">娱乐</option>
+              <option value="GENERAL">综合</option>
             </select>
           </div>
           <div className={styles.formGroup}>
@@ -212,7 +223,7 @@ function NewsAdminTab({ page, setPage }: { page: number; setPage: (p: number) =>
               <td>{item.id}</td>
               <td className={styles.truncate}>{item.title}</td>
               <td>{item.countryCode}</td>
-              <td>{item.tag === 'TECH' ? '科技' : item.tag === 'ECONOMY' ? '经济' : '能源'}</td>
+              <td>{TAG_LABELS[item.tag] ?? item.tag}</td>
               <td>{item.severity === 'STBL' ? '稳定' : item.severity === 'WARN' ? '警告' : '危急'}</td>
               <td style={{ display: 'flex', gap: 6 }}>
                 <button className={styles.actionBtn} onClick={() => openEdit(item)}>编辑</button>
@@ -232,6 +243,20 @@ function NewsAdminTab({ page, setPage }: { page: number; setPage: (p: number) =>
     </div>
   );
 }
+
+const TAG_LABELS: Record<string, string> = {
+  TECH: '科技',
+  ECONOMY: '经济',
+  ENERGY: '能源',
+  POLITICS: '政治',
+  HEALTH: '卫生',
+  DEFENSE: '防务',
+  DISASTER: '灾害',
+  JUSTICE: '司法',
+  SPORTS: '体育',
+  ENTERTAINMENT: '娱乐',
+  GENERAL: '综合',
+};
 
 function emptyNewsForm(): CreateNewsRequest {
   return { countryCode: '', title: '', timeDesc: '', tag: 'TECH', severity: 'STBL', sourceUrl: '' };
@@ -392,6 +417,59 @@ function UserEditDialog({
           <button className={styles.actionBtn} onClick={onClose}>取消</button>
         </div>
       </div>
+    </div>
+  );
+}
+
+// =======================================================
+// 聚类质检：随机抽活跃事件，人工评估归并质量
+// =======================================================
+
+const AUDIT_THRESHOLD = 0.28;
+
+function scoreClass(score: number): string {
+  if (score >= AUDIT_THRESHOLD + 0.15) return styles.scoreHigh;
+  if (score >= AUDIT_THRESHOLD) return styles.scoreMid;
+  return styles.scoreLow;
+}
+
+function ClusterAuditTab() {
+  const [seed, setSeed] = useState(0);
+  const { data, isLoading } = useQuery({
+    queryKey: ['admin', 'clusterAudit', seed],
+    queryFn: async () => (await adminApi.getClusterAudit(8)).data,
+  });
+
+  if (isLoading) return <div className={styles.loading}>加载中...</div>;
+
+  return (
+    <div>
+      <div className={styles.auditToolbar}>
+        <span className={styles.auditHint}>
+          每个事件列出成员标题与归并得分（阈值 {AUDIT_THRESHOLD}）。得分压着阈值 → 关键词稀释或疑似误归；
+          全部远超阈值 → 凝聚良好。判断依据：同一事件内的标题应描述同一件事。
+        </span>
+        <button className={styles.actionBtn} onClick={() => setSeed((s) => s + 1)}>换一批</button>
+      </div>
+      {(data || []).map((ev: ClusterAuditEvent) => (
+        <div key={ev.eventId} className={styles.auditCard}>
+          <div className={styles.auditHeader}>
+            <span className={styles.auditTitle}>{ev.title}</span>
+            <span className={styles.auditMeta}>
+              #{ev.eventId} · {TAG_LABELS[ev.tag] || ev.tag} · {ev.newsCount} 条报道 · {ev.keywordCount} 个关键词
+            </span>
+          </div>
+          <div className={styles.auditMembers}>
+            {ev.members.map((m, i) => (
+              <div key={i} className={styles.memberRow}>
+                <span className={`${styles.memberScore} ${scoreClass(m.score)}`}>{m.score.toFixed(2)}</span>
+                <span className={styles.memberTitle}>{m.title}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      ))}
+      {data && data.length === 0 && <div className={styles.loading}>没有符合条件的活跃事件</div>}
     </div>
   );
 }

@@ -13,10 +13,14 @@ server:
       max-request-size: 10MB
 
 spring:
+  task:
+    scheduling:
+      pool:
+        size: 4   # 默认单线程：RSS 采集最坏 10-15 分钟，会推迟简报预热/周报生成/事件关闭等 cron 任务
   datasource:
     url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:international_news_map}?useSSL=${DB_SSL:false}&requireSSL=${REQUIRE_SSL:false}&serverTimezone=Asia/Shanghai&characterEncoding=UTF-8&allowPublicKeyRetrieval=true
     username: ${DB_USERNAME:root}
-    password: ${DB_PASSWORD:}
+    password: ${DB_PASSWORD:123456}
     driver-class-name: com.mysql.cj.jdbc.Driver
   jpa:
     hibernate:
@@ -25,7 +29,6 @@ spring:
     defer-datasource-initialization: true
     properties:
       hibernate:
-        dialect: org.hibernate.dialect.MySQLDialect
         format_sql: true
   sql:
     init:
@@ -37,17 +40,28 @@ logging:
     com.mohong.newsmap: ${LOG_LEVEL:INFO}
     org.hibernate.SQL: ${HIBERNATE_LOG_LEVEL:WARN}
 
-# RSS Feed 配置（通过 rss2json.com 代理获取 Google News）
+# RSS Feed 配置（直连 Google News RSS，失败自动降级到 rss2json.com 代理）
 rss:
   fetch-interval: 1800000         # 30 分钟采集一次
-  max-entries-per-feed: 10        # 每个国家每次最多抓取条数
-  request-timeout-ms: 15000       # HTTP 请求超时 (ms)，代理请求可能较慢
-  delay-between-feeds-ms: 2000     # 不同国家请求间隔 (ms)，避免 rss2json 429 限速
+  max-entries-per-feed: 10        # 每个源每次最多抓取条数
+  request-timeout-ms: 15000       # HTTP 请求超时 (ms)
+  delay-between-feeds-ms: 4000    # 源之间请求间隔 (ms)：太密会触发 rss2json 突发限流
+  direct-enabled: true            # 直连 RSS 开关；连续失败 2 次会自动熔断 30 分钟改用代理
+  global-feeds-enabled: true      # 媒体源（NPR/France24）开关：这是真实新闻摘要的来源
+  proxy-api-key: ${RSS2JSON_API_KEY:}  # rss2json API Key，配置后不再触发免费额度限流
+  rate-limit-pause-ms: 90000      # 命中限流后的退避时长 (ms)
 
 # 文件上传配置
 file:
   upload-dir: uploads              # 上传文件存储目录
   max-size: 5242880               # 最大文件大小 (5MB)
+
+# 验证码配置
+app:
+  verify-code:
+    # 开发模式：免密登录验证码回传给前端（未接入邮件/短信服务时的联调开关）。
+    # 生产环境必须通过环境变量 VERIFY_CODE_DEBUG=false 关闭，否则可被用于登录任意账号
+    debug: ${VERIFY_CODE_DEBUG:true}
 
 # Security 配置
 security:

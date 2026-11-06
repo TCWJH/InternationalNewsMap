@@ -1,6 +1,8 @@
 package com.mohong.newsmap.service;
 
 import jakarta.annotation.PreDestroy;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import java.security.SecureRandom;
@@ -18,6 +20,8 @@ import java.util.concurrent.atomic.AtomicInteger;
  */
 @Service
 public class VerifyCodeService {
+
+    private static final Logger log = LoggerFactory.getLogger(VerifyCodeService.class);
 
     /** 验证码长度（6 位数字） */
     private static final int CODE_LENGTH = 6;
@@ -45,6 +49,11 @@ public class VerifyCodeService {
 
     /**
      * 生成验证码（不发送，仅返回 code）
+     *
+     * 当前项目未接入真实邮件/短信通道，验证码会打印到应用日志，
+     * 由 AuthServiceImpl 根据开发模式开关决定是否回传给前端。
+     * 接入真实通道后，应在此处（或调用方）触发 sendMail/sendSms 并移除日志打印。
+     *
      * @param identifier 邮箱或手机号
      * @return 6 位数字验证码
      */
@@ -53,6 +62,9 @@ public class VerifyCodeService {
         long expireTime = System.currentTimeMillis() + EXPIRE_MINUTES * 60 * 1000L;
         // 覆盖旧的验证码
         verifyCodeCache.put(normalize(identifier), new VerifyCodeEntry(code, expireTime, 0));
+        // debug 级别且默认日志配置不输出 debug，避免生产环境把验证码写进日志
+        log.debug("[开发模式] 免密登录验证码已生成: identifier={}, code={}",
+                identifier, code);
         return code;
     }
 

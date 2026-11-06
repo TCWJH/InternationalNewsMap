@@ -6,14 +6,16 @@ interface NewsState {
   activeSeverity: Severity | 'ALL';
   bookmarkedIds: Set<number>;
   bookmarkFilterActive: boolean;
+  /** 只看未读（配合 readStore 的本地已读状态） */
+  unreadOnly: boolean;
   searchKeyword: string;
   playbackDate: string | null;
 
   setTag: (tag: Tag) => void;
   setSeverity: (severity: Severity | 'ALL') => void;
   toggleBookmark: (id: number) => void;
-  isBookmarked: (id: number) => boolean;
   setBookmarkFilter: (active: boolean) => void;
+  toggleUnreadOnly: () => void;
   setSearch: (keyword: string) => void;
   setPlaybackDate: (date: string | null) => void;
 }
@@ -37,6 +39,7 @@ export const useNewsStore = create<NewsState>((set, get) => ({
   activeSeverity: 'ALL',
   bookmarkedIds: loadBookmarks(),
   bookmarkFilterActive: false,
+  unreadOnly: false,
   searchKeyword: '',
   playbackDate: null,
 
@@ -55,9 +58,9 @@ export const useNewsStore = create<NewsState>((set, get) => ({
     set({ bookmarkedIds: ids });
   },
 
-  isBookmarked: (id) => get().bookmarkedIds.has(id),
-
   setBookmarkFilter: (active) => set({ bookmarkFilterActive: active }),
+
+  toggleUnreadOnly: () => set((s) => ({ unreadOnly: !s.unreadOnly })),
 
   setSearch: (keyword) => set({ searchKeyword: keyword }),
 

@@ -2,7 +2,6 @@ package com.mohong.newsmap.config;
 
 import jakarta.servlet.ServletContextEvent;
 import jakarta.servlet.ServletContextListener;
-import jakarta.servlet.annotation.WebListener;
 import jakarta.servlet.http.HttpSessionEvent;
 import jakarta.servlet.http.HttpSessionListener;
 import org.slf4j.Logger;
@@ -21,9 +20,11 @@ import java.util.concurrent.atomic.AtomicInteger;
  * - sessionCreated: 新会话创建时在线数 +1
  * - sessionDestroyed: 会话销毁时在线数 -1
  * - 提供 getOnlineCount / getOnlineSessions 供其他组件查询
+ *
+ * 注意：只以 Spring @Component 注册，不要同时加 @WebListener——
+ * @ServletComponentScan 与 bean 自动注册会各挂一份监听器，在线数翻倍。
  */
 @Component
-@WebListener
 public class OnlineUserListener implements HttpSessionListener, ServletContextListener {
 
     private static final Logger log = LoggerFactory.getLogger(OnlineUserListener.class);

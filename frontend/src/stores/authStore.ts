@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import type { UserProfileDTO } from '@/types';
 import { authApi, fetchAndSaveCsrf } from '@/api/client';
+import { queryClient } from '@/api/queryClient';
 import axios from 'axios';
 
 interface AuthState {
@@ -10,12 +11,14 @@ interface AuthState {
   profile: UserProfileDTO | null;
   csrfToken: string;
   loading: boolean;
+  /** 会话状态是否已校验过（异步 checkStatus 完成前路由守卫不得重定向） */
+  initialized: boolean;
 
   checkStatus: () => Promise<void>;
   loadCsrf: () => Promise<void>;
   login: (username: string, password: string, captchaKey: string, captchaCode: string, rememberMe?: boolean) => Promise<boolean>;
   logout: () => Promise<void>;
-  register: (username: string, password: string, email?: string, phone?: string) => Promise<string | null>;
+  register: (username: string, password: string, captchaKey: string, captchaCode: string, email?: string, phone?: string) => Promise<string | null>;
   fetchProfile: () => Promise<void>;
   updateProfile: (data: Partial<UserProfileDTO>) => Promise<boolean>;
 }
@@ -27,6 +30,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   profile: null,
   csrfToken: '',
   loading: false,
+  initialized: false,
 
   checkStatus: async () => {
     try {
@@ -43,6 +47,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       }
     } catch {
       set({ isAuthenticated: false, username: '', role: '' });
+    } finally {
+      set({ initialized: true });
     }
   },
 
@@ -84,7 +90,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   logout: async () => {
     try {
       const csrf = get().csrfToken || localStorage.getItem('csrfToken') || '';
-      await axios.post('/InternationalNewsMap/logout', null, {
+      await axios.post('/InternationalNewsMap/api/auth/logout', null, {
         headers: { 'X-CSRF-TOKEN': csrf },
         withCredentials: true,
       });
@@ -99,12 +105,14 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       profile: null,
       csrfToken: '',
     });
+    // 清掉 React Query 缓存：否则换账号登录后 30s 内会看到上一个用户的关注列表等私有数据
+    queryClient.clear();
   },
 
-  register: async (username, password, email, phone) => {
+  register: async (username, password, captchaKey, captchaCode, email, phone) => {
     set({ loading: true });
     try {
-      const res = await authApi.register({ username, password, email, phone });
+      const res = await authApi.register({ username, password, captchaKey, captchaCode, email, phone });
       set({ loading: false });
       return res.data.success ? null : res.data.message;
     } catch (err) {

@@ -24,6 +24,8 @@ export interface LoginResponse {
 export interface RegisterRequest {
   username: string;
   password: string;
+  captchaKey: string;
+  captchaCode: string;
   email?: string;
   phone?: string;
 }
@@ -92,12 +94,14 @@ export interface CsrfResponse {
 // 新闻相关
 // ==================
 
-export type Tag = 'ALL' | 'TECH' | 'ECONOMY' | 'ENERGY';
+export type Tag = 'ALL' | 'TECH' | 'ECONOMY' | 'ENERGY' | 'POLITICS' | 'HEALTH' | 'DEFENSE' | 'DISASTER' | 'JUSTICE' | 'SPORTS' | 'ENTERTAINMENT' | 'GENERAL';
 export type Severity = 'CRIT' | 'WARN' | 'STBL';
 
 export interface NewsItemDTO {
   id: number;
   title: string;
+  /** 摘要：RSS 正文首段（媒体源才有；Google News 源没有真实摘要，为空） */
+  summary?: string;
   time: string;
   tag: Tag;
   severity: Severity;
@@ -107,9 +111,85 @@ export interface NewsItemDTO {
   publishedAt?: string;
 }
 
+/** 事件脉络：同一事件的后续报道聚合为一个事件节点 */
+export interface EventSummary {
+  id: number;
+  title: string;
+  latestTitle?: string;
+  tag: Tag;
+  severity: Severity;
+  countryCode: string;
+  countryName?: string;
+  newsCount: number;
+  firstSeen?: string;
+  lastSeen?: string;
+  trackedDays?: number;
+  /** 详情接口返回：事件链（按时间升序） */
+  news?: NewsItemDTO[];
+}
+
 export interface CountryNewsCount {
   code: string;
   nameCn: string;
+  count: number;
+}
+
+/** 每日简报中的一条事件 */
+export interface BriefingHighlight {
+  eventId: number;
+  title: string;
+  latestTitle?: string;
+  tag: Tag;
+  severity: Severity;
+  countryCode?: string;
+  countryName?: string;
+  /** 当日报道数 */
+  todayReports: number;
+  /** 事件累计报道数 */
+  totalReports: number;
+  trackedDays: number;
+  /** NEW 今日新起 / UPDATE 有新进展 / ONGOING 延续 */
+  badge: 'NEW' | 'UPDATE' | 'ONGOING' | string;
+  score: number;
+  /** 当日报道 id（升序），用于已读判定 */
+  newsIds: number[];
+  lastSeen?: string;
+  /** 一句话摘要：当日最新 3 条标题拼接（单条报道时为空） */
+  summary?: string;
+  /** 排序理由标注（危急/当日多条/追踪天数/新事件） */
+  reasons?: string[];
+}
+
+export interface BriefingSection {
+  tag: Tag;
+  eventCount: number;
+  newsCount: number;
+  events: BriefingHighlight[];
+}
+
+export interface BriefingStats {
+  newsCount: number;
+  eventCount: number;
+  newEventCount: number;
+  updatedEventCount: number;
+  critCount: number;
+  countryCount: number;
+}
+
+export interface BriefingDTO {
+  date: string;
+  generatedAt: string;
+  frozen: boolean;
+  empty: boolean;
+  stats: BriefingStats;
+  signals: string[];
+  highlights: BriefingHighlight[];
+  sections: BriefingSection[];
+  countries: CountryNewsCount[];
+}
+
+export interface BriefingDateOption {
+  date: string;
   count: number;
 }
 
@@ -128,6 +208,14 @@ export interface TrendPoint {
   techCount: number;
   economyCount: number;
   energyCount: number;
+  politicsCount: number;
+  healthCount: number;
+  defenseCount: number;
+  disasterCount: number;
+  justiceCount: number;
+  sportsCount: number;
+  entertainmentCount: number;
+  generalCount: number;
 }
 
 export interface NewsTrendDTO {
@@ -201,15 +289,6 @@ export interface CountryLayerDTO {
   population?: number;
   gdpBillions?: number;
   riskScore?: number;
-}
-
-export interface ContinentDTO {
-  code: string;
-  nameCn: string;
-  nameEn: string;
-  centerLng: number;
-  centerLat: number;
-  zoomLevel: number;
 }
 
 export interface GeoJson {
@@ -287,4 +366,81 @@ export interface FontSizeRegion {
 
 export interface CountryCenterMap {
   [countryName: string]: [number, number];
+}
+
+// ==================
+// 关注订阅
+// ==================
+
+export type FollowType = 'COUNTRY' | 'TAG' | 'EVENT';
+
+export interface FollowItem {
+  id: number;
+  type: FollowType;
+  targetValue: string;
+  label: string;
+  newCount: number;
+  newsIds: number[];
+  createdAt: string;
+  lastSeenAt: string;
+}
+
+// ==================
+// 周报
+// ==================
+
+export interface WeeklyStats {
+  newsCount: number;
+  eventCount: number;
+  newEventCount: number;
+  critCount: number;
+  warnCount: number;
+  countryCount: number;
+  prevNewsCount: number;
+  prevCritCount: number;
+}
+
+export interface WeeklyDayPoint {
+  date: string;
+  count: number;
+}
+
+export interface WeeklyTagCount {
+  tag: string;
+  label: string;
+  count: number;
+}
+
+export interface WeeklyTopEvent {
+  eventId: number;
+  /** 事件内最新报道的 news id（点击跳详情；eventId 是事件 id，不能当 newsId 用） */
+  latestNewsId?: number | null;
+  title: string;
+  tag: string;
+  severity: string;
+  countryName: string;
+  newsCount: number;
+  days: number;
+  lastSeen: string;
+}
+
+export interface WeeklyCountryCount {
+  code: string;
+  nameCn: string;
+  count: number;
+  prevCount: number;
+}
+
+export interface WeeklyData {
+  weekStart: string;
+  weekEnd: string;
+  generatedAt: string;
+  frozen: boolean;
+  empty: boolean;
+  stats: WeeklyStats;
+  signals: string[];
+  dailyTrend: WeeklyDayPoint[];
+  tagDistribution: WeeklyTagCount[];
+  topEvents: WeeklyTopEvent[];
+  topCountries: WeeklyCountryCount[];
 }

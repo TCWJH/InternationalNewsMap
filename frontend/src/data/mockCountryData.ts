@@ -1,4 +1,4 @@
-import type { CountryDTO, CountryRiskDTO, CountryLayerDTO, ContinentDTO } from '@/types';
+import type { CountryDTO, CountryRiskDTO, CountryLayerDTO } from '@/types';
 
 export const mockCountries: CountryDTO[] = [
   { code: 'CHINA', nameCn: '中国', nameEn: 'China', continentCode: 'asia', capitalCity: '北京', population: 1412000000, gdpBillions: 17963.0, flagEmoji: '🇨🇳', riskScore: 25 },
@@ -22,16 +22,6 @@ export const mockCountries: CountryDTO[] = [
   { code: 'EGYPT', nameCn: '埃及', nameEn: 'Egypt', continentCode: 'africa', capitalCity: '开罗', population: 104000000, gdpBillions: 404.0, flagEmoji: '🇪🇬', riskScore: 35 },
   { code: 'SOUTHAFRICA', nameCn: '南非', nameEn: 'South Africa', continentCode: 'africa', capitalCity: '比勒陀利亚', population: 60000000, gdpBillions: 405.0, flagEmoji: '🇿🇦', riskScore: 30 },
   { code: 'AUSTRALIA', nameCn: '澳大利亚', nameEn: 'Australia', continentCode: 'oceania', capitalCity: '堪培拉', population: 26000000, gdpBillions: 1675.0, flagEmoji: '🇦🇺', riskScore: 10 },
-];
-
-export const mockContinents: ContinentDTO[] = [
-  { code: 'asia', nameCn: '亚洲', nameEn: 'Asia', centerLng: 100, centerLat: 30, zoomLevel: 2.5 },
-  { code: 'europe', nameCn: '欧洲', nameEn: 'Europe', centerLng: 15, centerLat: 50, zoomLevel: 3.5 },
-  { code: 'africa', nameCn: '非洲', nameEn: 'Africa', centerLng: 20, centerLat: 10, zoomLevel: 2.2 },
-  { code: 'northamerica', nameCn: '北美洲', nameEn: 'North America', centerLng: -100, centerLat: 40, zoomLevel: 2.0 },
-  { code: 'southamerica', nameCn: '南美洲', nameEn: 'South America', centerLng: -60, centerLat: -15, zoomLevel: 2.2 },
-  { code: 'oceania', nameCn: '大洋洲', nameEn: 'Oceania', centerLng: 135, centerLat: -25, zoomLevel: 2.5 },
-  { code: 'antarctica', nameCn: '南极洲', nameEn: 'Antarctica', centerLng: 0, centerLat: -70, zoomLevel: 2.0 },
 ];
 
 export const mockRiskMap: Record<string, CountryRiskDTO> = {
@@ -88,10 +78,6 @@ export function getMockCountry(code: string): CountryDTO | null {
 
 export function getMockAllCountries(): CountryDTO[] {
   return mockCountries;
-}
-
-export function getMockContinents(): ContinentDTO[] {
-  return mockContinents;
 }
 
 export function getMockRiskMap(): Record<string, CountryRiskDTO> {

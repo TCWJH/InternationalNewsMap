@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { useUiStore } from '@/stores/uiStore';
 import { useNewsStore } from '@/stores/newsStore';
 import { useNewsSearch } from '@/hooks/useNewsData';
@@ -16,6 +17,9 @@ export function SearchOverlay() {
   const openNewsPanel = useUiStore((s) => s.openNewsPanel);
 
   const { data: results } = useNewsSearch(keyword);
+  // 组件卸载/重开时清掉未执行的跳转，避免路由已切换后仍在后台打开面板
+  const timerRef = useRef<ReturnType<typeof setTimeout>>(null);
+  useEffect(() => () => clearTimeout(timerRef.current ?? undefined), []);
 
   const handleResultClick = (countryCode: string) => {
     closeSearch();
@@ -24,7 +28,7 @@ export function SearchOverlay() {
     if (continentKey && continents[continentKey]) {
       setViewport(continents[continentKey]);
     }
-    setTimeout(() => {
+    timerRef.current = setTimeout(() => {
       selectCountry(normalized);
       openNewsPanel();
     }, 450);

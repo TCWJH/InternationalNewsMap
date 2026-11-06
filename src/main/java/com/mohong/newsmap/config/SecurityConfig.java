@@ -4,7 +4,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.mohong.newsmap.service.AdminUserDetailsService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -35,9 +34,6 @@ public class SecurityConfig {
     private final ObjectMapper objectMapper;
     private final RememberMeServices rememberMeServices;
 
-    @Value("${security.remember-me.key:PRTS_REMEMBER_CHANGE_THIS_IN_PRODUCTION}")
-    private String rememberMeKey;
-
     public SecurityConfig(AdminUserDetailsService userDetailsService,
                          ObjectMapper objectMapper,
                          RememberMeServices rememberMeServices) {
@@ -61,18 +57,22 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 // 公开 API（读取）
                 .requestMatchers(HttpMethod.GET, "/api/news/**").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/events/**").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/briefing/**").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/weekly/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/countries/**").permitAll()
                 // SSE 端点（EventSource 不能带 Header）
                 .requestMatchers("/api/news/stream").permitAll()
                 // 认证相关
                 .requestMatchers("/api/auth/**").permitAll()
-                .requestMatchers("/login", "/logout").permitAll()
-                // 管理页面需要认证（仅对已登录用户可见）
-                .requestMatchers("/admin").authenticated()
-                .requestMatchers("/profile").authenticated()
+                .requestMatchers("/logout").permitAll()
+                // SPA 前端路由：/admin /profile 要求已登录（与文档一致）。
+                // 未认证时入口点重定向到 "/"（index.html），由前端 LoginOverlay
+                // 弹出登录框——不会形成重定向循环（此前重定向回 /admin 自身才会）
+                .requestMatchers("/admin", "/profile").authenticated()
                 // 静态资源
                 .requestMatchers("/css/**", "/js/**", "/audio/**", "/data/**", "/lib/**", "/uploads/**", "/static/**", "/assets/**").permitAll()
-                .requestMatchers("/index.html", "/", "/*.ico", "/*.png").permitAll()
+                .requestMatchers("/index.html", "/", "/*.ico", "/*.png", "/*.svg").permitAll()
                 // Admin API 需要管理员角色
                 .requestMatchers("/api/admin/**").hasRole("ADMIN")
                 // 新闻图片上传需要管理员
@@ -84,14 +84,8 @@ public class SecurityConfig {
                 .anyRequest().authenticated()
             )
 
-            // 表单登录
-            .formLogin(form -> form
-                .loginPage("/admin")
-                .loginProcessingUrl("/login")
-                .defaultSuccessUrl("/admin", true)
-                .failureUrl("/admin?error=true")
-                .permitAll()
-            )
+            // 登录由前端 AJAX 调用 /api/auth/login 完成（见 AuthController），
+            // 不再使用 Spring Security 表单登录（此前 formLogin 指向 /admin 属于死配置）
 
             // Remember Me（免密登录）：使用显式 bean 保证 Controller 也能注入
             .rememberMe(remember -> remember
@@ -101,7 +95,7 @@ public class SecurityConfig {
             // 退出登录
             .logout(logout -> logout
                 .logoutUrl("/logout")
-                .logoutSuccessUrl("/admin?logout=true")
+                .logoutSuccessUrl("/")
                 .invalidateHttpSession(true)
                 .deleteCookies("JSESSIONID", "PRTS_SESSION", "remember-me")
                 .permitAll()
@@ -130,6 +124,15 @@ public class SecurityConfig {
         return http.build();
     }
 
+    /**
+     * 会话事件发布器：把 HttpSession 创建/销毁事件通知给 Spring Security 的
+     * SessionRegistry，否则 maximumSessions(1) 的并发登录限制不会生效。
+     */
+    @Bean
+    public org.springframework.security.web.session.HttpSessionEventPublisher httpSessionEventPublisher() {
+        return new org.springframework.security.web.session.HttpSessionEventPublisher();
+    }
+
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration config = new CorsConfiguration();
@@ -155,7 +158,8 @@ public class SecurityConfig {
                 sendJsonError(response, HttpServletResponse.SC_UNAUTHORIZED,
                         "Unauthorized", "未登录或会话已过期");
             } else {
-                response.sendRedirect(request.getContextPath() + "/admin?error=true");
+                // 重定向到主页，由前端 LoginOverlay 弹出登录框
+                response.sendRedirect(request.getContextPath() + "/");
             }
         };
     }
@@ -171,7 +175,7 @@ public class SecurityConfig {
                 sendJsonError(response, HttpServletResponse.SC_FORBIDDEN,
                         "Forbidden", "权限不足，需要管理员角色");
             } else {
-                response.sendRedirect(request.getContextPath() + "/admin?forbidden=true");
+                response.sendRedirect(request.getContextPath() + "/");
             }
         };
     }

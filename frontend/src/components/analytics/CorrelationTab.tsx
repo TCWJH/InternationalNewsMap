@@ -12,7 +12,7 @@ export function CorrelationTab() {
   useEffect(() => {
     if (!correlations || !chartRef.current) return;
 
-    const chart = echarts.init(chartRef.current);
+    const chart = echarts.getInstanceByDom(chartRef.current) ?? echarts.init(chartRef.current);
 
     // 构建节点
     const nodeSet: Record<string, string> = {};
@@ -22,7 +22,7 @@ export function CorrelationTab() {
     });
 
     const contColors: Record<string, string> = {
-      asia: '#58a6ff',
+      asia: '#00D1FF',
       europe: '#ffa657',
       africa: '#56d364',
       northamerica: '#d29922',
@@ -33,7 +33,7 @@ export function CorrelationTab() {
     const nodes = Object.entries(nodeSet).map(([code]) => ({
       name: code,
       label: code,
-      itemStyle: { color: contColors[countryToContinentMap[code] || 'asia'] || '#58a6ff' },
+      itemStyle: { color: contColors[countryToContinentMap[code] || 'asia'] || '#00D1FF' },
       symbolSize: 18,
     }));
 
@@ -71,13 +71,16 @@ export function CorrelationTab() {
         draggable: true,
         label: { show: true, fontSize: 9, color: '#e6edf3', fontFamily: 'monospace' },
         force: { repulsion: 100, edgeLength: [50, 120], gravity: 0.1 },
-        emphasis: { focus: 'adjacency', lineStyle: { width: 4, color: '#58a6ff' } },
+        emphasis: { focus: 'adjacency', lineStyle: { width: 4, color: '#00D1FF' } },
       }],
     });
 
     const handleResize = () => chart.resize();
     window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
+    return () => {
+      window.removeEventListener('resize', handleResize);
+      if (chartRef.current) echarts.getInstanceByDom(chartRef.current)?.dispose();
+    };
   }, [correlations, countryToContinentMap]);
 
   if (isLoading) {

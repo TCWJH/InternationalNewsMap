@@ -5,7 +5,6 @@ import type {
   NewsStatisticsDTO,
   NewsTrendDTO,
   CountryCorrelationDTO,
-  PagedNewsResponse,
 } from '@/types';
 
 // 是否使用模拟数据（后端不可用时）
@@ -37,10 +36,6 @@ export const newsApi = {
     }
     return apiClient.get<Record<string, NewsItemDTO[]>>('/news');
   },
-
-  // 分页获取新闻
-  getPaged: (page = 0, size = 20) =>
-    apiClient.get<PagedNewsResponse>('/news/paged', { params: { page, size } }),
 
   // 获取指定国家新闻
   getByCountry: async (countryCode: string, tag?: string, severity?: string) => {

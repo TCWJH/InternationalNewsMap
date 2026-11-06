@@ -5,21 +5,43 @@
   --bg-tertiary: #1c2128;
   --bg-elevated: #21262d;
 
-  /* ---- Accent ---- */
-  --accent-primary: #58a6ff;
-  --accent-secondary: #3b82f6;
-  --accent-tertiary: #1f6feb;
+  /* ---- Accent（PRTS 冰蓝青） ---- */
+  --accent-primary: #00D1FF;
+  --accent-secondary: #00A8D2;
+  --accent-tertiary: #0085AB;
+
+  /* 强调色底色梯度：统一激活态/悬停态的高亮底，禁止散落硬编码 */
+  --accent-bg-06: rgba(0, 209, 255, 0.06);
+  --accent-bg-08: rgba(0, 209, 255, 0.08);
+  --accent-bg-10: rgba(0, 209, 255, 0.1);
+  --accent-bg-12: rgba(0, 209, 255, 0.12);
+  --accent-bg-14: rgba(0, 209, 255, 0.14);
+  --accent-bg-18: rgba(0, 209, 255, 0.18);
+  --accent-ring: rgba(0, 209, 255, 0.15);
+
+  /* ---- Layout chrome（全局框架尺寸：改这里即可全站生效） ---- */
+  --header-h: 48px;
+  --ticker-h: 32px;
+  --sidebar-w: 80px;
 
   /* ---- Status colors ---- */
   --color-success: #3fb950;
   --color-warning: #d29922;
   --color-danger: #f85149;
-  --color-info: #58a6ff;
+  --color-info: #00D1FF;
 
   /* ---- Tag colors ---- */
   --tag-tech: #79c0ff;
   --tag-economy: #ffa657;
   --tag-energy: #56d364;
+  --tag-politics: #d2a8ff;
+  --tag-health: #f778ba;
+  --tag-defense: #e3b341;
+  --tag-sports: #86efac;
+  --tag-entertainment: #f9a8d4;
+  --tag-disaster: #fdba74;
+  --tag-justice: #7dd3fc;
+  --tag-general: #8b949e;
 
   /* ---- Severity colors ---- */
   --sev-crit: #f85149;
@@ -35,13 +57,13 @@
   /* ---- Borders ---- */
   --border-primary: #30363d;
   --border-secondary: #21262d;
-  --border-accent: #58a6ff;
+  --border-accent: #00D1FF;
 
   /* ---- Shadows ---- */
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
   --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.4);
   --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.5);
-  --shadow-glow: 0 0 12px rgba(88, 166, 255, 0.15);
+  --shadow-glow: 0 0 12px rgba(0, 209, 255, 0.22);
 
   /* ---- Spacing scale ---- */
   --space-xs: 4px;

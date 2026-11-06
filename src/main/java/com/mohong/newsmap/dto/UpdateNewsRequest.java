@@ -18,7 +18,8 @@ public class UpdateNewsRequest {
     @Size(max = 100, message = "时间描述长度不能超过100")
     private String timeDesc;
 
-    @Pattern(regexp = "(?i)TECH|ECONOMY|ENERGY", message = "标签必须是 TECH/ECONOMY/ENERGY 之一")
+    @Pattern(regexp = "(?i)TECH|ECONOMY|ENERGY|POLITICS|HEALTH|DEFENSE|DISASTER|JUSTICE|SPORTS|ENTERTAINMENT|GENERAL",
+             message = "标签必须是 TECH/ECONOMY/ENERGY/POLITICS/HEALTH/DEFENSE/DISASTER/JUSTICE/SPORTS/ENTERTAINMENT/GENERAL 之一")
     private String tag;
 
     @Pattern(regexp = "(?i)CRIT|WARN|STBL", message = "严重度必须是 CRIT/WARN/STBL 之一")

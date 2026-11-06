@@ -30,4 +30,25 @@ export const adminApi = {
     apiClient.put(`/admin/users/${id}/password`, { newPassword }),
 
   getUserStats: () => apiClient.get<UserStatsDTO>('/admin/users/stats'),
+
+  // 聚类质检：随机抽活跃事件，含成员标题与归并得分
+  getClusterAudit: (limit = 8) =>
+    apiClient.get<ClusterAuditEvent[]>('/admin/cluster/audit', { params: { limit } }),
 };
+
+export interface ClusterAuditMember {
+  title: string;
+  publishedAt: string;
+  severity: string;
+  score: number;
+}
+
+export interface ClusterAuditEvent {
+  eventId: number;
+  title: string;
+  latestTitle: string;
+  tag: string;
+  newsCount: number;
+  keywordCount: number;
+  members: ClusterAuditMember[];
+}

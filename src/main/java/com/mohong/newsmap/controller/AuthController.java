@@ -6,6 +6,8 @@ import com.mohong.newsmap.dto.UpdateProfileRequest;
 import com.mohong.newsmap.dto.UserProfileDTO;
 import com.mohong.newsmap.service.AdminUserDetailsService;
 import com.mohong.newsmap.service.AuthServiceImpl;
+import com.mohong.newsmap.service.CaptchaService;
+import com.mohong.newsmap.service.RateLimitService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
@@ -18,8 +20,10 @@ import org.springframework.security.web.context.HttpSessionSecurityContextReposi
 import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.web.bind.annotation.*;
 
+import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpSession;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -30,13 +34,19 @@ public class AuthController {
     private final AuthServiceImpl authService;
     private final AdminUserDetailsService userDetailsService;
     private final RememberMeServices rememberMeServices;
+    private final RateLimitService rateLimitService;
+    private final CaptchaService captchaService;
 
     public AuthController(AuthServiceImpl authService,
                           AdminUserDetailsService userDetailsService,
-                          RememberMeServices rememberMeServices) {
+                          RememberMeServices rememberMeServices,
+                          RateLimitService rateLimitService,
+                          CaptchaService captchaService) {
         this.authService = authService;
         this.userDetailsService = userDetailsService;
         this.rememberMeServices = rememberMeServices;
+        this.rateLimitService = rateLimitService;
+        this.captchaService = captchaService;
     }
 
     // ============ 认证状态 ============
@@ -90,6 +100,9 @@ public class AuthController {
     public ResponseEntity<Map<String, Object>> login(@RequestBody Map<String, String> payload,
                                                      HttpServletRequest request,
                                                      HttpServletResponse response) {
+        ResponseEntity<Map<String, Object>> limited = checkRateLimit("login", request);
+        if (limited != null) return limited;
+
         String username = payload.get("username");
         String password = payload.get("password");
         String captchaKey = payload.get("captchaKey");
@@ -118,14 +131,27 @@ public class AuthController {
     /**
      * POST /api/auth/register
      * 公开注册新用户（默认角色 USER）。
-     * 请求体：{"username": "xxx", "password": "xxx", "email": "xxx", "phone": "xxx"}
+     * 需图形验证码 + IP 限流，防止脚本批量注册。
+     * 请求体：{"username": "xxx", "password": "xxx", "captchaKey": "xxx", "captchaCode": "ABCD", "email": "xxx", "phone": "xxx"}
      */
     @PostMapping("/register")
-    public ResponseEntity<Map<String, Object>> register(@RequestBody Map<String, String> payload) {
+    public ResponseEntity<Map<String, Object>> register(@RequestBody Map<String, String> payload,
+                                                        HttpServletRequest request) {
+        ResponseEntity<Map<String, Object>> limited = checkRateLimit("register", request);
+        if (limited != null) return limited;
+
         String username = payload.get("username");
         String password = payload.get("password");
         String email = payload.getOrDefault("email", "");
         String phone = payload.getOrDefault("phone", "");
+
+        // 图形验证码校验（一次性，失败即消费，前端会自动刷新）
+        if (!captchaService.validateCaptcha(payload.get("captchaKey"), payload.get("captchaCode"))) {
+            Map<String, Object> captchaError = new LinkedHashMap<>();
+            captchaError.put("success", false);
+            captchaError.put("message", "验证码错误或已过期");
+            return ResponseEntity.badRequest().body(captchaError);
+        }
 
         Map<String, Object> result = authService.register(username, password, email, phone);
 
@@ -141,7 +167,11 @@ public class AuthController {
      * 请求体：{"type": "email|phone", "identifier": "xxx"}
      */
     @PostMapping("/send-verify-code")
-    public ResponseEntity<Map<String, Object>> sendVerifyCode(@RequestBody Map<String, String> payload) {
+    public ResponseEntity<Map<String, Object>> sendVerifyCode(@RequestBody Map<String, String> payload,
+                                                              HttpServletRequest request) {
+        ResponseEntity<Map<String, Object>> limited = checkRateLimit("send-verify-code", request);
+        if (limited != null) return limited;
+
         String type = payload.getOrDefault("type", "email");
         String identifier = payload.get("identifier");
 
@@ -247,9 +277,14 @@ public class AuthController {
 
     /**
      * GET /api/auth/check-username?username=xxx
+     * 带 IP 限流，防止批量探测已注册用户名（用户枚举）。
      */
     @GetMapping("/check-username")
-    public ResponseEntity<Map<String, Object>> checkUsername(@RequestParam String username) {
+    public ResponseEntity<Map<String, Object>> checkUsername(@RequestParam String username,
+                                                             HttpServletRequest request) {
+        ResponseEntity<Map<String, Object>> limited = checkRateLimit("check-username", request);
+        if (limited != null) return limited;
+
         Map<String, Object> result = new LinkedHashMap<>();
         if (username == null || username.trim().isEmpty()) {
             result.put("available", false);
@@ -269,7 +304,11 @@ public class AuthController {
      * GET /api/auth/check-email?email=xxx
      */
     @GetMapping("/check-email")
-    public ResponseEntity<Map<String, Object>> checkEmail(@RequestParam String email) {
+    public ResponseEntity<Map<String, Object>> checkEmail(@RequestParam String email,
+                                                          HttpServletRequest request) {
+        ResponseEntity<Map<String, Object>> limited = checkRateLimit("check-email", request);
+        if (limited != null) return limited;
+
         Map<String, Object> result = new LinkedHashMap<>();
         if (email == null || email.trim().isEmpty()) {
             result.put("available", true);
@@ -291,7 +330,11 @@ public class AuthController {
      * GET /api/auth/check-phone?phone=xxx
      */
     @GetMapping("/check-phone")
-    public ResponseEntity<Map<String, Object>> checkPhone(@RequestParam String phone) {
+    public ResponseEntity<Map<String, Object>> checkPhone(@RequestParam String phone,
+                                                          HttpServletRequest request) {
+        ResponseEntity<Map<String, Object>> limited = checkRateLimit("check-phone", request);
+        if (limited != null) return limited;
+
         Map<String, Object> result = new LinkedHashMap<>();
         if (phone == null || phone.trim().isEmpty()) {
             result.put("available", true);
@@ -311,7 +354,64 @@ public class AuthController {
 
     // ============ 工具方法 ============
 
+    /**
+     * IP 限流检查，超过限制返回 429。
+     * @return null=放行；否则返回 429 响应
+     */
+    private ResponseEntity<Map<String, Object>> checkRateLimit(String action, HttpServletRequest request) {
+        if (rateLimitService.tryAcquire(action, clientIp(request))) {
+            return null;
+        }
+        Map<String, Object> error = new LinkedHashMap<>();
+        error.put("success", false);
+        error.put("message", "请求过于频繁，请稍后再试");
+        return ResponseEntity.status(429).body(error);
+    }
+
+    /** 提取客户端真实 IP（兼容反向代理 X-Forwarded-For） */
+    private String clientIp(HttpServletRequest request) {
+        String xff = request.getHeader("X-Forwarded-For");
+        if (xff != null && !xff.isBlank()) {
+            return xff.split(",")[0].trim();
+        }
+        return request.getRemoteAddr();
+    }
+
+    /**
+     * POST /api/auth/logout
+     * 登出：销毁会话、清除安全上下文、删除 remember-me cookie。
+     * 会话销毁事件会经 HttpSessionEventPublisher 通知 SessionRegistry 与在线用户监听器。
+     */
+    @PostMapping("/logout")
+    public ResponseEntity<Map<String, Object>> logout(HttpServletRequest request,
+                                                      HttpServletResponse response) {
+        // 清除 remember-me cookie（7 天免登令牌）
+        Cookie rememberMeCookie = new Cookie("remember-me", null);
+        rememberMeCookie.setPath("/");
+        rememberMeCookie.setHttpOnly(true);
+        rememberMeCookie.setMaxAge(0);
+        response.addCookie(rememberMeCookie);
+
+        // 销毁会话并清除安全上下文
+        HttpSession session = request.getSession(false);
+        if (session != null) {
+            session.invalidate();
+        }
+        SecurityContextHolder.clearContext();
+
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("success", true);
+        result.put("message", "已退出登录");
+        return ResponseEntity.ok(result);
+    }
+
     private void establishAuthenticatedSession(String username, HttpServletRequest request) {
+        // 会话固定攻击防护：登录成功前销毁旧会话，强制分配全新会话 ID
+        HttpSession oldSession = request.getSession(false);
+        if (oldSession != null) {
+            oldSession.invalidate();
+        }
+
         UserDetails userDetails = userDetailsService.loadUserByUsername(username);
         UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
                 userDetails,
@@ -323,8 +423,8 @@ public class AuthController {
         SecurityContext context = SecurityContextHolder.createEmptyContext();
         context.setAuthentication(authentication);
         SecurityContextHolder.setContext(context);
-        request.getSession(true);
-        request.getSession().setAttribute(
+        HttpSession session = request.getSession(true);
+        session.setAttribute(
                 HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY,
                 context
         );

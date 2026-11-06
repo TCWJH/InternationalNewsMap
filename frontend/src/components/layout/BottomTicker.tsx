@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { useAllNews } from '@/hooks/useNewsData';
 import { useMapStore } from '@/stores/mapStore';
 import { useUiStore } from '@/stores/uiStore';
@@ -11,6 +12,9 @@ export function BottomTicker() {
   const selectCountry = useMapStore((s) => s.selectCountry);
   const countryToContinentMap = useMapStore((s) => s.countryToContinentMap);
   const openNewsPanel = useUiStore((s) => s.openNewsPanel);
+  // 组件卸载时清掉未执行的跳转，避免路由已切换后仍在后台打开面板
+  const timerRef = useRef<ReturnType<typeof setTimeout>>(null);
+  useEffect(() => () => clearTimeout(timerRef.current ?? undefined), []);
 
   if (!newsMap) return <div className={styles.ticker} />;
 
@@ -30,7 +34,7 @@ export function BottomTicker() {
     if (continentKey && continents[continentKey]) {
       setViewport(continents[continentKey]);
     }
-    setTimeout(() => {
+    timerRef.current = setTimeout(() => {
       selectCountry(normalized);
       openNewsPanel();
     }, 450);

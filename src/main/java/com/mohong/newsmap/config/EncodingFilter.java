@@ -1,7 +1,6 @@
 package com.mohong.newsmap.config;
 
 import jakarta.servlet.*;
-import jakarta.servlet.annotation.WebFilter;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.Logger;
@@ -15,9 +14,10 @@ import java.io.IOException;
  * 统一字符编码过滤器
  * 确保所有请求和响应都使用 UTF-8 编码。
  * 仅设置字符编码，不覆盖 Content-Type，以免影响 JSON 等非 HTML 响应。
+ *
+ * 注意：只以 Spring @Component 注册，不要同时加 @WebFilter——会双重注册导致链式执行两遍。
  */
 @Component
-@WebFilter(value = "/*", asyncSupported = true)
 @Order(1)
 public class EncodingFilter implements Filter {
 

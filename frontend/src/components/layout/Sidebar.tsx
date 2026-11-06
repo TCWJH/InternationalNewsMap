@@ -16,9 +16,17 @@ export function Sidebar() {
   const { data: newsMap } = useAllNews();
   const isAnalyticsOpen = useUiStore((s) => s.isAnalyticsOpen);
   const toggleAnalytics = useUiStore((s) => s.toggleAnalytics);
+  const isEventPanelOpen = useUiStore((s) => s.isEventPanelOpen);
+  const toggleEventPanel = useUiStore((s) => s.toggleEventPanel);
+  const isBriefingOpen = useUiStore((s) => s.isBriefingOpen);
+  const toggleBriefing = useUiStore((s) => s.toggleBriefing);
+  const isFollowsOpen = useUiStore((s) => s.isFollowsOpen);
+  const toggleFollows = useUiStore((s) => s.toggleFollows);
+  const isWeeklyOpen = useUiStore((s) => s.isWeeklyOpen);
+  const toggleWeekly = useUiStore((s) => s.toggleWeekly);
 
   // 计算各标签计数
-  const counts = { ALL: 0, TECH: 0, ECONOMY: 0, ENERGY: 0 };
+  const counts: Record<string, number> = { ALL: 0, TECH: 0, ECONOMY: 0, ENERGY: 0, POLITICS: 0, HEALTH: 0, DEFENSE: 0, DISASTER: 0, JUSTICE: 0, SPORTS: 0, ENTERTAINMENT: 0, GENERAL: 0 };
   const sevCounts = { CRIT: 0, WARN: 0, STBL: 0 };
   if (newsMap) {
     Object.values(newsMap).forEach((items) => {
@@ -42,6 +50,14 @@ export function Sidebar() {
         { key: 'TECH' as const, label: '科技' },
         { key: 'ECONOMY' as const, label: '经济' },
         { key: 'ENERGY' as const, label: '能源' },
+        { key: 'POLITICS' as const, label: '政治' },
+        { key: 'HEALTH' as const, label: '卫生' },
+        { key: 'DEFENSE' as const, label: '防务' },
+        { key: 'DISASTER' as const, label: '灾害' },
+        { key: 'JUSTICE' as const, label: '司法' },
+        { key: 'SPORTS' as const, label: '体育' },
+        { key: 'ENTERTAINMENT' as const, label: '娱乐' },
+        { key: 'GENERAL' as const, label: '综合' },
       ]).map(({ key, label }) => (
         <button
           key={key}
@@ -100,6 +116,36 @@ export function Sidebar() {
 
       <div className={styles.divider} />
 
+      {/* 每日简报按钮 */}
+      <button
+        className={`${styles.briefBtn} ${isBriefingOpen ? styles.briefActive : ''}`}
+        onClick={toggleBriefing}
+        title="今日简报 DAILY BRIEF"
+      >
+        <span className={styles.briefIcon}>▤</span>
+        <span className={styles.briefLabel}>BRIEF</span>
+      </button>
+
+      {/* 周报入口 */}
+      <button
+        className={`${styles.briefBtn} ${isWeeklyOpen ? styles.briefActive : ''}`}
+        onClick={toggleWeekly}
+        title="每周简报 WEEKLY"
+      >
+        <span className={styles.briefIcon}>▥</span>
+        <span className={styles.briefLabel}>WEEK</span>
+      </button>
+
+      {/* 关注订阅入口 */}
+      <button
+        className={`${styles.briefBtn} ${isFollowsOpen ? styles.briefActive : ''}`}
+        onClick={toggleFollows}
+        title="关注订阅 FOLLOW"
+      >
+        <span className={styles.briefIcon}>✦</span>
+        <span className={styles.briefLabel}>FOLLOW</span>
+      </button>
+
       {/* 分析面板按钮 */}
       <button
         className={`${styles.filterBtn} ${isAnalyticsOpen ? styles.active : ''}`}
@@ -107,6 +153,15 @@ export function Sidebar() {
         title="ANALYTICS"
       >
         ANALYTICS
+      </button>
+
+      {/* 事件脉络按钮 */}
+      <button
+        className={`${styles.filterBtn} ${isEventPanelOpen ? styles.active : ''}`}
+        onClick={toggleEventPanel}
+        title="EVENT CHAIN"
+      >
+        EVENTS
       </button>
     </aside>
   );

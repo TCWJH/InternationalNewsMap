@@ -40,8 +40,12 @@ apiClient.interceptors.response.use(
   (error) => {
     const status = error.response?.status;
     if (status === 401) {
-      // 未登录 - 由 authStore 处理
       localStorage.removeItem('csrfToken');
+      // 广播会话过期事件（App.tsx 监听后清缓存 + 重新校验状态），
+      // 避免登出/过期后 UI 停留在「假登录」态。不能直接 import authStore，会循环依赖
+      if (error.config?.url !== '/auth/status') {
+        window.dispatchEvent(new Event('auth:expired'));
+      }
     }
     return Promise.reject(error);
   }

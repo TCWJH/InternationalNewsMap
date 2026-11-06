@@ -1,6 +1,8 @@
 
 -- ==============================================
--- 种子数据：国家（20 个）
+-- 种子数据：国家（21 个）
+-- 说明：sql.init.mode=always 会导致本文件每次启动都执行，
+--       因此所有 INSERT 必须幂等（NOT EXISTS 守卫或唯一键冲突保护）。
 -- ==============================================
 INSERT INTO country (code, name_cn, name_en, sort_order, capital_city, population, gdp_billions, flag_emoji, risk_score, created_at, updated_at) VALUES
 -- 亚洲
@@ -35,54 +37,103 @@ ON DUPLICATE KEY UPDATE name_cn=VALUES(name_cn), name_en=VALUES(name_en), update
 
 -- ==============================================
 -- 种子数据：新闻条目（每个国家 1-2 条，确保首次启动地图有数据）
+-- 幂等保护：title 无唯一索引，改用 NOT EXISTS 守卫防止每次启动重复插入
 -- ==============================================
-INSERT INTO news_item (country_id, title, time_desc, tag, severity, published_at, created_at, updated_at) VALUES
--- CHINA
-((SELECT id FROM country WHERE code='CHINA'), '前沿技术产业带全线升级，数智化转型取得突破性进展', '10分钟前', 'ECONOMY', 'WARN', NOW(), NOW(), NOW()),
-((SELECT id FROM country WHERE code='CHINA'), '国际科技创新博览会在京隆重开幕，全球巨头联合参展', '1小时前', 'TECH', 'STBL', DATE_SUB(NOW(), INTERVAL 1 HOUR), NOW(), NOW()),
--- RUSSIA
-((SELECT id FROM country WHERE code='RUSSIA'), '跨境极地物流大通道货运量创历史新高，北极航道全面提速', '25分钟前', 'ECONOMY', 'STBL', DATE_SUB(NOW(), INTERVAL 25 MINUTE), NOW(), NOW()),
-((SELECT id FROM country WHERE code='RUSSIA'), '远东跨国经济合作区正式挂牌，多国联合投资全面落地', '2小时前', 'ECONOMY', 'WARN', DATE_SUB(NOW(), INTERVAL 2 HOUR), NOW(), NOW()),
--- USA
-((SELECT id FROM country WHERE code='USA'), '会议纪要流出，市场对下季度核心流动性预期持平', '5分钟前', 'ECONOMY', 'STBL', DATE_SUB(NOW(), INTERVAL 5 MINUTE), NOW(), NOW()),
-((SELECT id FROM country WHERE code='USA'), '东海岸核心枢纽遭遇强对流气候，部分跨国航班与供应链调配受阻', '45分钟前', 'ENERGY', 'WARN', DATE_SUB(NOW(), INTERVAL 45 MINUTE), NOW(), NOW()),
--- JAPAN
-((SELECT id FROM country WHERE code='JAPAN'), 'Japan unveils next-gen semiconductor research hub to boost chip self-sufficiency', '30分钟前', 'TECH', 'STBL', DATE_SUB(NOW(), INTERVAL 30 MINUTE), NOW(), NOW()),
--- INDIA
-((SELECT id FROM country WHERE code='INDIA'), 'India records record-high renewable energy installations in Q1 fiscal year', '1小时前', 'ENERGY', 'STBL', DATE_SUB(NOW(), INTERVAL 1 HOUR), NOW(), NOW()),
--- SOUTHKOREA
-((SELECT id FROM country WHERE code='SOUTHKOREA'), 'South Korea announces major investment in AI infrastructure and digital transformation', '20分钟前', 'TECH', 'STBL', DATE_SUB(NOW(), INTERVAL 20 MINUTE), NOW(), NOW()),
--- GERMANY
-((SELECT id FROM country WHERE code='GERMANY'), 'German industrial output rises as manufacturing sector shows signs of recovery', '2小时前', 'ECONOMY', 'STBL', DATE_SUB(NOW(), INTERVAL 2 HOUR), NOW(), NOW()),
--- FRANCE
-((SELECT id FROM country WHERE code='FRANCE'), 'France launches new nuclear energy roadmap to strengthen energy independence', '3小时前', 'ENERGY', 'STBL', DATE_SUB(NOW(), INTERVAL 3 HOUR), NOW(), NOW()),
--- UK
-((SELECT id FROM country WHERE code='UK'), 'UK trade delegation secures landmark deals with Indo-Pacific partners', '1小时前', 'ECONOMY', 'STBL', DATE_SUB(NOW(), INTERVAL 1 HOUR), NOW(), NOW()),
--- ITALY
-((SELECT id FROM country WHERE code='ITALY'), 'Italy ramps up investment in Mediterranean energy corridor project', '4小时前', 'ENERGY', 'STBL', DATE_SUB(NOW(), INTERVAL 4 HOUR), NOW(), NOW()),
--- SPAIN
-((SELECT id FROM country WHERE code='SPAIN'), 'Spain leads EU renewable energy push with record solar capacity additions', '2小时前', 'ENERGY', 'STBL', DATE_SUB(NOW(), INTERVAL 2 HOUR), NOW(), NOW()),
--- BRAZIL
-((SELECT id FROM country WHERE code='BRAZIL'), 'Brazil trade surplus widens as agricultural exports reach new highs', '3小时前', 'ECONOMY', 'STBL', DATE_SUB(NOW(), INTERVAL 3 HOUR), NOW(), NOW()),
--- CANADA
-((SELECT id FROM country WHERE code='CANADA'), 'Canada unveils critical minerals strategy to strengthen supply chain resilience', '1小时前', 'ECONOMY', 'STBL', DATE_SUB(NOW(), INTERVAL 1 HOUR), NOW(), NOW()),
--- MEXICO
-((SELECT id FROM country WHERE code='MEXICO'), 'Mexico nearshoring boom drives record foreign direct investment inflows', '5小时前', 'ECONOMY', 'STBL', DATE_SUB(NOW(), INTERVAL 5 HOUR), NOW(), NOW()),
--- AUSTRALIA
-((SELECT id FROM country WHERE code='AUSTRALIA'), 'Australia secures major critical minerals supply agreements with global partners', '2小时前', 'ECONOMY', 'STBL', DATE_SUB(NOW(), INTERVAL 2 HOUR), NOW(), NOW()),
--- SAUDI
-((SELECT id FROM country WHERE code='SAUDI'), 'Saudi Arabia accelerates renewable energy projects under Vision 2030 framework', '3小时前', 'ENERGY', 'STBL', DATE_SUB(NOW(), INTERVAL 3 HOUR), NOW(), NOW()),
--- TURKEY
-((SELECT id FROM country WHERE code='TURKEY'), 'Turkey boosts defense industry exports with new international partnerships', '1小时前', 'TECH', 'STBL', DATE_SUB(NOW(), INTERVAL 1 HOUR), NOW(), NOW()),
--- EGYPT
-((SELECT id FROM country WHERE code='EGYPT'), 'Egypt expands Suez Canal economic zone to attract global manufacturing investment', '4小时前', 'ECONOMY', 'STBL', DATE_SUB(NOW(), INTERVAL 4 HOUR), NOW(), NOW()),
--- SOUTHAFRICA
-((SELECT id FROM country WHERE code='SOUTHAFRICA'), 'South Africa announces comprehensive energy reform plan to address power challenges', '2小时前', 'ENERGY', 'WARN', DATE_SUB(NOW(), INTERVAL 2 HOUR), NOW(), NOW()),
--- ARGENTINA
-((SELECT id FROM country WHERE code='ARGENTINA'), 'Argentina economic reform measures show early signs of stabilizing inflation trend', '6小时前', 'ECONOMY', 'STBL', DATE_SUB(NOW(), INTERVAL 6 HOUR), NOW(), NOW()),
--- INDONESIA
-((SELECT id FROM country WHERE code='INDONESIA'), 'Indonesia accelerates nickel processing capacity to dominate EV battery supply chain', '3小时前', 'TECH', 'STBL', DATE_SUB(NOW(), INTERVAL 3 HOUR), NOW(), NOW())
-ON DUPLICATE KEY UPDATE title=VALUES(title);
+INSERT INTO news_item (country_id, title, time_desc, tag, severity, published_at, created_at, updated_at)
+SELECT (SELECT id FROM country WHERE code='CHINA'), '前沿技术产业带全线升级，数智化转型取得突破性进展', '10分钟前', 'ECONOMY', 'WARN', DATE_SUB(NOW(), INTERVAL 10 MINUTE), NOW(), NOW()
+FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM news_item WHERE title = '前沿技术产业带全线升级，数智化转型取得突破性进展');
+
+INSERT INTO news_item (country_id, title, time_desc, tag, severity, published_at, created_at, updated_at)
+SELECT (SELECT id FROM country WHERE code='CHINA'), '国际科技创新博览会在京隆重开幕，全球巨头联合参展', '1小时前', 'TECH', 'STBL', DATE_SUB(NOW(), INTERVAL 1 HOUR), NOW(), NOW()
+FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM news_item WHERE title = '国际科技创新博览会在京隆重开幕，全球巨头联合参展');
+
+INSERT INTO news_item (country_id, title, time_desc, tag, severity, published_at, created_at, updated_at)
+SELECT (SELECT id FROM country WHERE code='RUSSIA'), '跨境极地物流大通道货运量创历史新高，北极航道全面提速', '25分钟前', 'ECONOMY', 'STBL', DATE_SUB(NOW(), INTERVAL 25 MINUTE), NOW(), NOW()
+FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM news_item WHERE title = '跨境极地物流大通道货运量创历史新高，北极航道全面提速');
+
+INSERT INTO news_item (country_id, title, time_desc, tag, severity, published_at, created_at, updated_at)
+SELECT (SELECT id FROM country WHERE code='RUSSIA'), '远东跨国经济合作区正式挂牌，多国联合投资全面落地', '2小时前', 'ECONOMY', 'WARN', DATE_SUB(NOW(), INTERVAL 2 HOUR), NOW(), NOW()
+FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM news_item WHERE title = '远东跨国经济合作区正式挂牌，多国联合投资全面落地');
+
+INSERT INTO news_item (country_id, title, time_desc, tag, severity, published_at, created_at, updated_at)
+SELECT (SELECT id FROM country WHERE code='USA'), '会议纪要流出，市场对下季度核心流动性预期持平', '5分钟前', 'ECONOMY', 'STBL', DATE_SUB(NOW(), INTERVAL 5 MINUTE), NOW(), NOW()
+FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM news_item WHERE title = '会议纪要流出，市场对下季度核心流动性预期持平');
+
+INSERT INTO news_item (country_id, title, time_desc, tag, severity, published_at, created_at, updated_at)
+SELECT (SELECT id FROM country WHERE code='USA'), '东海岸核心枢纽遭遇强对流气候，部分跨国航班与供应链调配受阻', '45分钟前', 'ENERGY', 'WARN', DATE_SUB(NOW(), INTERVAL 45 MINUTE), NOW(), NOW()
+FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM news_item WHERE title = '东海岸核心枢纽遭遇强对流气候，部分跨国航班与供应链调配受阻');
+
+INSERT INTO news_item (country_id, title, time_desc, tag, severity, published_at, created_at, updated_at)
+SELECT (SELECT id FROM country WHERE code='JAPAN'), 'Japan unveils next-gen semiconductor research hub to boost chip self-sufficiency', '30分钟前', 'TECH', 'STBL', DATE_SUB(NOW(), INTERVAL 30 MINUTE), NOW(), NOW()
+FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM news_item WHERE title = 'Japan unveils next-gen semiconductor research hub to boost chip self-sufficiency');
+
+INSERT INTO news_item (country_id, title, time_desc, tag, severity, published_at, created_at, updated_at)
+SELECT (SELECT id FROM country WHERE code='INDIA'), 'India records record-high renewable energy installations in Q1 fiscal year', '1小时前', 'ENERGY', 'STBL', DATE_SUB(NOW(), INTERVAL 1 HOUR), NOW(), NOW()
+FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM news_item WHERE title = 'India records record-high renewable energy installations in Q1 fiscal year');
+
+INSERT INTO news_item (country_id, title, time_desc, tag, severity, published_at, created_at, updated_at)
+SELECT (SELECT id FROM country WHERE code='SOUTHKOREA'), 'South Korea announces major investment in AI infrastructure and digital transformation', '20分钟前', 'TECH', 'STBL', DATE_SUB(NOW(), INTERVAL 20 MINUTE), NOW(), NOW()
+FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM news_item WHERE title = 'South Korea announces major investment in AI infrastructure and digital transformation');
+
+INSERT INTO news_item (country_id, title, time_desc, tag, severity, published_at, created_at, updated_at)
+SELECT (SELECT id FROM country WHERE code='GERMANY'), 'German industrial output rises as manufacturing sector shows signs of recovery', '2小时前', 'ECONOMY', 'STBL', DATE_SUB(NOW(), INTERVAL 2 HOUR), NOW(), NOW()
+FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM news_item WHERE title = 'German industrial output rises as manufacturing sector shows signs of recovery');
+
+INSERT INTO news_item (country_id, title, time_desc, tag, severity, published_at, created_at, updated_at)
+SELECT (SELECT id FROM country WHERE code='FRANCE'), 'France launches new nuclear energy roadmap to strengthen energy independence', '3小时前', 'ENERGY', 'STBL', DATE_SUB(NOW(), INTERVAL 3 HOUR), NOW(), NOW()
+FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM news_item WHERE title = 'France launches new nuclear energy roadmap to strengthen energy independence');
+
+INSERT INTO news_item (country_id, title, time_desc, tag, severity, published_at, created_at, updated_at)
+SELECT (SELECT id FROM country WHERE code='UK'), 'UK trade delegation secures landmark deals with Indo-Pacific partners', '1小时前', 'ECONOMY', 'STBL', DATE_SUB(NOW(), INTERVAL 1 HOUR), NOW(), NOW()
+FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM news_item WHERE title = 'UK trade delegation secures landmark deals with Indo-Pacific partners');
+
+INSERT INTO news_item (country_id, title, time_desc, tag, severity, published_at, created_at, updated_at)
+SELECT (SELECT id FROM country WHERE code='ITALY'), 'Italy ramps up investment in Mediterranean energy corridor project', '4小时前', 'ENERGY', 'STBL', DATE_SUB(NOW(), INTERVAL 4 HOUR), NOW(), NOW()
+FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM news_item WHERE title = 'Italy ramps up investment in Mediterranean energy corridor project');
+
+INSERT INTO news_item (country_id, title, time_desc, tag, severity, published_at, created_at, updated_at)
+SELECT (SELECT id FROM country WHERE code='SPAIN'), 'Spain leads EU renewable energy push with record solar capacity additions', '2小时前', 'ENERGY', 'STBL', DATE_SUB(NOW(), INTERVAL 2 HOUR), NOW(), NOW()
+FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM news_item WHERE title = 'Spain leads EU renewable energy push with record solar capacity additions');
+
+INSERT INTO news_item (country_id, title, time_desc, tag, severity, published_at, created_at, updated_at)
+SELECT (SELECT id FROM country WHERE code='BRAZIL'), 'Brazil trade surplus widens as agricultural exports reach new highs', '3小时前', 'ECONOMY', 'STBL', DATE_SUB(NOW(), INTERVAL 3 HOUR), NOW(), NOW()
+FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM news_item WHERE title = 'Brazil trade surplus widens as agricultural exports reach new highs');
+
+INSERT INTO news_item (country_id, title, time_desc, tag, severity, published_at, created_at, updated_at)
+SELECT (SELECT id FROM country WHERE code='CANADA'), 'Canada unveils critical minerals strategy to strengthen supply chain resilience', '1小时前', 'ECONOMY', 'STBL', DATE_SUB(NOW(), INTERVAL 1 HOUR), NOW(), NOW()
+FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM news_item WHERE title = 'Canada unveils critical minerals strategy to strengthen supply chain resilience');
+
+INSERT INTO news_item (country_id, title, time_desc, tag, severity, published_at, created_at, updated_at)
+SELECT (SELECT id FROM country WHERE code='MEXICO'), 'Mexico nearshoring boom drives record foreign direct investment inflows', '5小时前', 'ECONOMY', 'STBL', DATE_SUB(NOW(), INTERVAL 5 HOUR), NOW(), NOW()
+FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM news_item WHERE title = 'Mexico nearshoring boom drives record foreign direct investment inflows');
+
+INSERT INTO news_item (country_id, title, time_desc, tag, severity, published_at, created_at, updated_at)
+SELECT (SELECT id FROM country WHERE code='AUSTRALIA'), 'Australia secures major critical minerals supply agreements with global partners', '2小时前', 'ECONOMY', 'STBL', DATE_SUB(NOW(), INTERVAL 2 HOUR), NOW(), NOW()
+FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM news_item WHERE title = 'Australia secures major critical minerals supply agreements with global partners');
+
+INSERT INTO news_item (country_id, title, time_desc, tag, severity, published_at, created_at, updated_at)
+SELECT (SELECT id FROM country WHERE code='SAUDI'), 'Saudi Arabia accelerates renewable energy projects under Vision 2030 framework', '3小时前', 'ENERGY', 'STBL', DATE_SUB(NOW(), INTERVAL 3 HOUR), NOW(), NOW()
+FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM news_item WHERE title = 'Saudi Arabia accelerates renewable energy projects under Vision 2030 framework');
+
+INSERT INTO news_item (country_id, title, time_desc, tag, severity, published_at, created_at, updated_at)
+SELECT (SELECT id FROM country WHERE code='TURKEY'), 'Turkey boosts defense industry exports with new international partnerships', '1小时前', 'TECH', 'STBL', DATE_SUB(NOW(), INTERVAL 1 HOUR), NOW(), NOW()
+FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM news_item WHERE title = 'Turkey boosts defense industry exports with new international partnerships');
+
+INSERT INTO news_item (country_id, title, time_desc, tag, severity, published_at, created_at, updated_at)
+SELECT (SELECT id FROM country WHERE code='EGYPT'), 'Egypt expands Suez Canal economic zone to attract global manufacturing investment', '4小时前', 'ECONOMY', 'STBL', DATE_SUB(NOW(), INTERVAL 4 HOUR), NOW(), NOW()
+FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM news_item WHERE title = 'Egypt expands Suez Canal economic zone to attract global manufacturing investment');
+
+INSERT INTO news_item (country_id, title, time_desc, tag, severity, published_at, created_at, updated_at)
+SELECT (SELECT id FROM country WHERE code='SOUTHAFRICA'), 'South Africa announces comprehensive energy reform plan to address power challenges', '2小时前', 'ENERGY', 'WARN', DATE_SUB(NOW(), INTERVAL 2 HOUR), NOW(), NOW()
+FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM news_item WHERE title = 'South Africa announces comprehensive energy reform plan to address power challenges');
+
+INSERT INTO news_item (country_id, title, time_desc, tag, severity, published_at, created_at, updated_at)
+SELECT (SELECT id FROM country WHERE code='ARGENTINA'), 'Argentina economic reform measures show early signs of stabilizing inflation trend', '6小时前', 'ECONOMY', 'STBL', DATE_SUB(NOW(), INTERVAL 6 HOUR), NOW(), NOW()
+FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM news_item WHERE title = 'Argentina economic reform measures show early signs of stabilizing inflation trend');
+
+INSERT INTO news_item (country_id, title, time_desc, tag, severity, published_at, created_at, updated_at)
+SELECT (SELECT id FROM country WHERE code='INDONESIA'), 'Indonesia accelerates nickel processing capacity to dominate EV battery supply chain', '3小时前', 'TECH', 'STBL', DATE_SUB(NOW(), INTERVAL 3 HOUR), NOW(), NOW()
+FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM news_item WHERE title = 'Indonesia accelerates nickel processing capacity to dominate EV battery supply chain');
 
 -- ==============================================
 -- 种子数据：管理员账户

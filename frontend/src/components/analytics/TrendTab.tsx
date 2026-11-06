@@ -14,7 +14,7 @@ export function TrendTab() {
   useEffect(() => {
     if (!trend || !chartRef.current) return;
 
-    const chart = echarts.init(chartRef.current);
+    const chart = echarts.getInstanceByDom(chartRef.current) ?? echarts.init(chartRef.current);
     const points = trend.trendPoints;
     // 按日期排序（从早到晚）
     const sortedPoints = [...points].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
@@ -22,6 +22,14 @@ export function TrendTab() {
     const techData = sortedPoints.map(p => p.techCount);
     const economyData = sortedPoints.map(p => p.economyCount);
     const energyData = sortedPoints.map(p => p.energyCount);
+    const politicsData = sortedPoints.map(p => p.politicsCount);
+    const healthData = sortedPoints.map(p => p.healthCount);
+    const defenseData = sortedPoints.map(p => p.defenseCount);
+    const disasterData = sortedPoints.map(p => p.disasterCount);
+    const justiceData = sortedPoints.map(p => p.justiceCount);
+    const sportsData = sortedPoints.map(p => p.sportsCount);
+    const entertainmentData = sortedPoints.map(p => p.entertainmentCount);
+    const generalData = sortedPoints.map(p => p.generalCount);
 
     chart.setOption({
       backgroundColor: 'transparent',
@@ -32,7 +40,7 @@ export function TrendTab() {
         textStyle: { color: '#8b949e' },
       },
       legend: {
-        data: ['科技', '经济', '能源'],
+        data: ['科技', '经济', '能源', '政治', '卫生', '防务', '灾害', '司法', '体育', '娱乐', '综合'],
         top: 0,
         textStyle: { color: '#8b949e', fontSize: 9 },
       },
@@ -50,15 +58,26 @@ export function TrendTab() {
         axisLabel: { color: '#484f58', fontSize: 8 },
       },
       series: [
-        { name: '科技', type: 'line', data: techData, lineStyle: { color: '#79c0ff' }, itemStyle: { color: '#79c0ff' }, areaStyle: { color: 'rgba(121,192,255,0.1)' } },
-        { name: '经济', type: 'line', data: economyData, lineStyle: { color: '#ffa657' }, itemStyle: { color: '#ffa657' }, areaStyle: { color: 'rgba(255,165,87,0.1)' } },
-        { name: '能源', type: 'line', data: energyData, lineStyle: { color: '#56d364' }, itemStyle: { color: '#56d364' }, areaStyle: { color: 'rgba(86,211,100,0.1)' } },
+        { name: '科技', type: 'line', data: techData, lineStyle: { color: '#79c0ff' }, itemStyle: { color: '#79c0ff' } },
+        { name: '经济', type: 'line', data: economyData, lineStyle: { color: '#ffa657' }, itemStyle: { color: '#ffa657' } },
+        { name: '能源', type: 'line', data: energyData, lineStyle: { color: '#56d364' }, itemStyle: { color: '#56d364' } },
+        { name: '政治', type: 'line', data: politicsData, lineStyle: { color: '#d2a8ff' }, itemStyle: { color: '#d2a8ff' } },
+        { name: '卫生', type: 'line', data: healthData, lineStyle: { color: '#f778ba' }, itemStyle: { color: '#f778ba' } },
+        { name: '防务', type: 'line', data: defenseData, lineStyle: { color: '#e3b341' }, itemStyle: { color: '#e3b341' } },
+        { name: '灾害', type: 'line', data: disasterData, lineStyle: { color: '#fdba74' }, itemStyle: { color: '#fdba74' } },
+        { name: '司法', type: 'line', data: justiceData, lineStyle: { color: '#7dd3fc' }, itemStyle: { color: '#7dd3fc' } },
+        { name: '体育', type: 'line', data: sportsData, lineStyle: { color: '#86efac' }, itemStyle: { color: '#86efac' } },
+        { name: '娱乐', type: 'line', data: entertainmentData, lineStyle: { color: '#f9a8d4' }, itemStyle: { color: '#f9a8d4' } },
+        { name: '综合', type: 'line', data: generalData, lineStyle: { color: '#8b949e' }, itemStyle: { color: '#8b949e' } },
       ],
     });
 
     const handleResize = () => chart.resize();
     window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
+    return () => {
+      window.removeEventListener('resize', handleResize);
+      if (chartRef.current) echarts.getInstanceByDom(chartRef.current)?.dispose();
+    };
   }, [trend]);
 
   if (isLoading) {

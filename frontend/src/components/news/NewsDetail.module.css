@@ -19,10 +19,19 @@
   width: 600px;
   max-height: 80vh;
   background: var(--bg-secondary);
-  border: 1px solid var(--border-primary);
-  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-accent);
+  border-radius: 0;
   overflow-y: auto;
   padding: var(--space-lg);
+  /* PRTS 工业切角：左上/右下 */
+  clip-path: polygon(
+    16px 0,
+    100% 0,
+    100% calc(100% - 16px),
+    calc(100% - 16px) 100%,
+    0 100%,
+    0 16px
+  );
 }
 
 .detailHeader {
@@ -43,6 +52,29 @@
 .tagTech { color: var(--tag-tech); background: rgba(121, 192, 255, 0.1); }
 .tagEconomy { color: var(--tag-economy); background: rgba(255, 165, 87, 0.1); }
 .tagEnergy { color: var(--tag-energy); background: rgba(86, 211, 100, 0.1); }
+.tagPolitics { color: var(--tag-politics); background: rgba(210, 168, 255, 0.1); }
+.tagHealth { color: var(--tag-health); background: rgba(247, 120, 186, 0.1); }
+.tagDefense { color: var(--tag-defense); background: rgba(227, 179, 65, 0.1); }
+.tagGeneral { color: var(--tag-general); background: rgba(139, 148, 158, 0.1); }
+.tagSports {
+  color: var(--tag-sports);
+  background: rgba(134, 239, 172, 0.1);
+}
+
+.tagEntertainment {
+  color: var(--tag-entertainment);
+  background: rgba(249, 168, 212, 0.1);
+}
+
+.tagDisaster {
+  color: var(--tag-disaster);
+  background: rgba(253, 186, 116, 0.1);
+}
+
+.tagJustice {
+  color: var(--tag-justice);
+  background: rgba(125, 211, 252, 0.1);
+}
 
 .detailSev {
   font-family: var(--font-mono);
@@ -78,6 +110,16 @@
   font-size: var(--text-xl);
   color: var(--text-primary);
   line-height: 1.4;
+  margin-bottom: var(--space-md);
+}
+
+/* 摘要：详情页展开全文，与正文区分（次要色、稍小字号、左竖线） */
+.detailSummary {
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+  line-height: 1.65;
+  padding-left: var(--space-md);
+  border-left: 2px solid var(--accent-bg-18);
   margin-bottom: var(--space-md);
 }
 

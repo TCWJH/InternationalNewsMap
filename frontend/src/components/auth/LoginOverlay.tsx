@@ -232,7 +232,12 @@ export function LoginOverlay() {
       setError('该手机号已被占用');
       return;
     }
-    const errMsg = await register(username, password, email || undefined, phone || undefined);
+    // 注册需要图形验证码（后端强制校验）；验证码一次性消费，失败/成功后都要刷新
+    if (!captchaKey || !captchaCode.trim()) {
+      setError('请输入图形验证码');
+      return;
+    }
+    const errMsg = await register(username, password, captchaKey, captchaCode, email || undefined, phone || undefined);
     if (errMsg) {
       setError(errMsg);
       loadCaptcha();
@@ -240,6 +245,7 @@ export function LoginOverlay() {
       setError('');
       setTab('login');
       setCaptchaCode('');
+      loadCaptcha();
     }
   };
 

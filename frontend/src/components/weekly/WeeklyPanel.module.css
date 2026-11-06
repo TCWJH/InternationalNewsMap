@@ -1,0 +1,435 @@
+.overlay {
+  position: fixed;
+  top: var(--header-h);
+  left: var(--sidebar-w);
+  right: 0;
+  bottom: var(--ticker-h);
+  background: var(--bg-primary);
+  background-image:
+    linear-gradient(rgba(0, 209, 255, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0, 209, 255, 0.035) 1px, transparent 1px);
+  background-size: 40px 40px;
+  z-index: calc(var(--z-panel) + 1);
+  display: flex;
+  flex-direction: column;
+  opacity: 0;
+  transform: translateY(10px);
+  pointer-events: none;
+  visibility: hidden;
+  transition: opacity 0.18s ease, transform 0.18s ease, visibility 0s 0.18s;
+}
+
+.overlay.open {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+  visibility: visible;
+  transition: opacity 0.18s ease, transform 0.18s ease;
+}
+
+.header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: var(--space-md) var(--space-lg) 14px;
+  border-bottom: 1px solid var(--border-primary);
+}
+
+.title {
+  font-family: var(--font-mono);
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--accent-primary);
+  letter-spacing: 0.08em;
+  margin: 0 0 4px;
+}
+
+.subtitle {
+  font-size: 12px;
+  color: var(--text-secondary);
+  margin: 0;
+}
+
+.closeBtn {
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--border-primary);
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+  font-size: 13px;
+  transition: all var(--transition-fast);
+}
+
+.closeBtn:hover {
+  color: var(--sev-crit);
+  border-color: var(--sev-crit);
+}
+
+.weekTrack {
+  display: flex;
+  gap: 6px;
+  padding: 10px var(--space-lg) 0;
+  flex-wrap: wrap;
+}
+
+.weekChip {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  padding: 3px 12px;
+  border: 1px solid var(--border-primary);
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+  transition: all var(--transition-fast);
+}
+
+.weekChip:hover {
+  color: var(--accent-primary);
+  border-color: var(--accent-primary);
+}
+
+.weekChipActive {
+  color: var(--accent-primary);
+  border-color: var(--accent-primary);
+  background: var(--accent-bg-10);
+}
+
+.body {
+  flex: 1;
+  overflow-y: auto;
+  padding: var(--space-md) var(--space-lg) var(--space-lg);
+  max-width: 1100px;
+}
+
+.statsGrid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.statCard {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 14px;
+  border: 1px solid var(--border-primary);
+  border-radius: var(--radius-md);
+  background: var(--bg-secondary);
+}
+
+.statNum {
+  font-family: var(--font-mono);
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.statNum.crit {
+  color: #f87171;
+}
+
+.statLabel {
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.delta {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-muted);
+}
+
+.signals {
+  margin: 0 0 18px;
+  padding: 10px 16px;
+  border-left: 2px solid var(--accent-primary);
+  background: rgba(0, 209, 255, 0.05);
+  border-radius: 0 var(--radius-md) var(--radius-md) 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.signals li {
+  font-size: 12px;
+  color: var(--text-primary);
+  list-style: none;
+}
+
+.signals li::before {
+  content: '▸ ';
+  color: var(--accent-primary);
+}
+
+.twoCol {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.section {
+  margin-bottom: 20px;
+}
+
+.sectionTitle {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-secondary);
+  letter-spacing: 0.1em;
+  margin: 0 0 10px;
+  text-transform: uppercase;
+}
+
+/* 7 天趋势条形图 */
+.trendBars {
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+  height: 120px;
+  padding: 0 4px;
+}
+
+.trendCol {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  height: 100%;
+}
+
+.trendBarWrap {
+  flex: 1;
+  width: 100%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.trendBar {
+  width: 60%;
+  background: linear-gradient(180deg, var(--accent-primary), rgba(0, 209, 255, 0.3));
+  border-radius: 2px 2px 0 0;
+}
+
+.trendNum {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-primary);
+}
+
+.trendDate {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  color: var(--text-muted);
+}
+
+/* 主题分布 */
+.tagRows {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.tagRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tagBadge {
+  flex-shrink: 0;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  padding: 1px 7px;
+  border: 1px solid var(--border-primary);
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+}
+
+.tagTech { color: #93c5fd; border-color: rgba(147, 197, 253, 0.4); }
+.tagEconomy { color: #fcd34d; border-color: rgba(252, 211, 77, 0.4); }
+.tagEnergy { color: #fdba74; border-color: rgba(253, 186, 116, 0.4); }
+.tagPolitics { color: #f0abfc; border-color: rgba(240, 171, 252, 0.4); }
+.tagHealth { color: #6ee7b7; border-color: rgba(110, 231, 183, 0.4); }
+.tagDefense { color: #f87171; border-color: rgba(248, 113, 113, 0.4); }
+.tagGeneral { color: var(--text-secondary); }
+.tagSports {
+  color: var(--tag-sports);
+  background: rgba(134, 239, 172, 0.1);
+}
+
+.tagEntertainment {
+  color: var(--tag-entertainment);
+  background: rgba(249, 168, 212, 0.1);
+}
+
+.tagDisaster {
+  color: var(--tag-disaster);
+  background: rgba(253, 186, 116, 0.1);
+}
+
+.tagJustice {
+  color: var(--tag-justice);
+  background: rgba(125, 211, 252, 0.1);
+}
+
+.tagBarWrap {
+  flex: 1;
+  height: 10px;
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 5px;
+  overflow: hidden;
+}
+
+.tagBar {
+  height: 100%;
+  background: rgba(0, 209, 255, 0.55);
+  border-radius: 5px;
+}
+
+.tagNum {
+  width: 34px;
+  text-align: right;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-primary);
+}
+
+/* Top 事件 */
+.eventList {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+}
+
+.eventRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border: 1px solid var(--border-primary);
+  border-radius: var(--radius-md);
+  background: var(--bg-secondary);
+  cursor: pointer;
+  transition: border-color var(--transition-fast);
+}
+
+.eventRow:hover {
+  border-color: var(--accent-primary);
+}
+
+.rank {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--accent-primary);
+  width: 20px;
+  text-align: center;
+}
+
+.eventMain {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.eventTitle {
+  font-size: 13px;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.eventMeta {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-muted);
+}
+
+.sevBadge {
+  flex-shrink: 0;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  padding: 1px 6px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-primary);
+}
+
+.sevCrit { color: #f87171; border-color: rgba(248, 113, 113, 0.5); }
+.sevWarn { color: #fbbf24; border-color: rgba(251, 191, 36, 0.5); }
+.sevStbl { color: var(--text-secondary); }
+
+/* 区域热度 */
+.countryRows {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.countryRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.countryName {
+  width: 80px;
+  font-size: 12px;
+  color: var(--text-primary);
+  text-align: right;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.countryBarWrap {
+  flex: 1;
+  height: 12px;
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.countryBar {
+  height: 100%;
+  background: linear-gradient(90deg, rgba(0, 209, 255, 0.7), rgba(0, 209, 255, 0.3));
+  border-radius: 6px;
+}
+
+.countryNum {
+  width: 34px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-primary);
+  text-align: right;
+}
+
+.countryDiff {
+  width: 44px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-muted);
+}
+
+.countryDiff.up { color: #6ee7b7; }
+.countryDiff.down { color: #f87171; }
+
+.empty {
+  text-align: center;
+  color: var(--text-secondary);
+  font-size: 13px;
+  padding: 60px 0 0;
+}
+
+/* 无可打开报道的 Top 事件：禁用点击态 */
+.eventNoLink {
+  cursor: default;
+}

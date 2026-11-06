@@ -8,6 +8,8 @@ public class NewsItemDTO {
 
     private Long id;
     private String title;
+    /** 摘要：RSS 正文首段，媒体源才有；Google News 源为空 */
+    private String summary;
     private String time;
     private String tag;
     private String severity;
@@ -31,6 +33,9 @@ public class NewsItemDTO {
 
     public String getTitle() { return title; }
     public void setTitle(String title) { this.title = title; }
+
+    public String getSummary() { return summary; }
+    public void setSummary(String summary) { this.summary = summary; }
 
     public String getTime() { return time; }
     public void setTime(String time) { this.time = time; }

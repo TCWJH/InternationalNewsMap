@@ -181,7 +181,7 @@ export function WorldMap() {
           textBorderWidth: 6,
         },
         emphasis: {
-          label: { fontSize: 26, color: '#58a6ff', textBorderWidth: 8 },
+          label: { fontSize: 26, color: '#00D1FF', textBorderWidth: 8 },
         },
       },
     ],
@@ -216,7 +216,7 @@ export function WorldMap() {
         emphasis: {
           itemStyle: {
             areaColor: 'rgba(88, 166, 255, 0.1)',
-            borderColor: '#58a6ff',
+            borderColor: '#00D1FF',
             borderWidth: 1.5,
           },
           label: { fontSize: 13, color: '#ffffff' },

@@ -31,6 +31,15 @@ export function LoadingScreen() {
 
   if (!isVisible && hidden) return null;
 
+  // 终端启动文案：随进度切换，营造 PRTS 开机自检氛围
+  const bootLines = [
+    '> ESTABLISHING SATELLITE UPLINK ...',
+    '> LOADING GLOBAL INTEL DATA ...',
+    '> SYNCING THREAT MATRIX ...',
+    '> TERMINAL READY — WELCOME, OPERATOR',
+  ];
+  const bootLine = bootLines[Math.min(Math.floor(progress / 25), 3)];
+
   return (
     <div className={`${styles.loadingScreen} ${hidden ? styles.hidden : ''}`}>
       <div className={styles.logo}>NEWSMAP</div>
@@ -39,6 +48,7 @@ export function LoadingScreen() {
         <div className={styles.progressFill} style={{ width: `${progress}%` }} />
       </div>
       <div className={styles.percent}>{progress}%</div>
+      <div className={styles.bootLine}>{bootLine}</div>
     </div>
   );
 }

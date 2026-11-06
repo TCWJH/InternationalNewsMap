@@ -59,8 +59,9 @@ export function UserDropdown() {
           <div
             className={styles.item}
             onClick={() => {
-              setBookmarkFilter(true);
+              // 先 openNewsPanel（它会重置过滤器），再设置收藏过滤，否则会被立刻清掉
               openNewsPanel();
+              setBookmarkFilter(true);
               setVisible(false);
             }}
           >

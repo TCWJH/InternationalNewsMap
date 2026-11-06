@@ -27,6 +27,9 @@ class NewsServiceTest {
     @Mock private NewsItemRepository newsItemRepository;
     @Mock private CountryRepository countryRepository;
     @Mock private SseBroadcaster sseBroadcaster;
+    @Mock private EventClusterService eventClusterService;
+    @Mock private EmbeddingService embeddingService;
+    @Mock private EmbeddingKnnClassifier embeddingKnnClassifier;
 
     private NewsService newsService;
     private Country testCountry;
@@ -34,7 +37,8 @@ class NewsServiceTest {
 
     @BeforeEach
     void setUp() {
-        newsService = new NewsService(newsItemRepository, countryRepository, sseBroadcaster);
+        newsService = new NewsService(newsItemRepository, countryRepository, sseBroadcaster,
+                eventClusterService, embeddingService, embeddingKnnClassifier);
 
         testCountry = new Country();
         testCountry.setCode("CHINA");

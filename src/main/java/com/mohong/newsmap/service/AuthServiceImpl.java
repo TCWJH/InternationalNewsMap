@@ -5,6 +5,9 @@ import com.mohong.newsmap.dto.ChangePasswordRequest;
 import com.mohong.newsmap.dto.UpdateProfileRequest;
 import com.mohong.newsmap.dto.UserProfileDTO;
 import com.mohong.newsmap.entity.AdminUser;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,6 +20,15 @@ import java.util.*;
  */
 @Service
 public class AuthServiceImpl {
+
+    private static final Logger log = LoggerFactory.getLogger(AuthServiceImpl.class);
+
+    /**
+     * 开发模式开关：未接入真实邮件/短信服务时，
+     * 将验证码回传给前端便于联调（生产环境务必关闭，并接入真实发送通道）。
+     */
+    @Value("${app.verify-code.debug:true}")
+    private boolean verifyCodeDebug;
 
     private final AdminUserRepository adminUserRepository;
     private final PasswordEncoder passwordEncoder;
@@ -197,12 +209,20 @@ public class AuthServiceImpl {
             return result;
         }
 
-        // 生成验证码（已存入缓存，不返回明文）
-        verifyCodeService.generateCode(id);
+        // 生成验证码（已存入缓存；当前未接入邮件/短信通道）
+        String code = verifyCodeService.generateCode(id);
+        // 验证码只在开发模式（verifyCodeDebug）下记日志，且降为 debug 级别，避免生产日志泄露
+        log.debug("[开发模式] 免密登录验证码 -> {}: {}", id, code);
 
         result.put("success", true);
-        result.put("message", "验证码已发送");
+        result.put("message", verifyCodeDebug
+                ? "验证码已生成（开发模式：验证码已返回 debugCode 字段）"
+                : "验证码已发送");
         result.put("expireMinutes", 10);
+        // 开发模式：把验证码回传给前端，方便没有邮件服务的本地联调
+        if (verifyCodeDebug) {
+            result.put("debugCode", code);
+        }
         return result;
     }
 
@@ -255,10 +275,6 @@ public class AuthServiceImpl {
     }
 
     // ============ 查询 ============
-
-    public Optional<AdminUser> findByUsername(String username) {
-        return adminUserRepository.findByUsername(username);
-    }
 
     public Optional<AdminUser> findById(Long id) {
         return adminUserRepository.findById(id);

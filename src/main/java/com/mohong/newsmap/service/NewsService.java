@@ -12,29 +12,45 @@ import com.mohong.newsmap.entity.NewsItem;
 import com.mohong.newsmap.repository.CountryRepository;
 import com.mohong.newsmap.util.ContinentInference;
 import com.mohong.newsmap.repository.NewsItemRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.sql.Date;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.*;
 import java.util.stream.Collectors;
 
 @Service
 public class NewsService {
 
+    private static final Logger log = LoggerFactory.getLogger(NewsService.class);
+
     private final NewsItemRepository newsItemRepository;
     private final CountryRepository countryRepository;
     private final SseBroadcaster sseBroadcaster;
+    private final EventClusterService eventClusterService;
+    private final EmbeddingService embeddingService;
+    private final EmbeddingKnnClassifier embeddingKnnClassifier;
 
     public NewsService(NewsItemRepository newsItemRepository,
                        CountryRepository countryRepository,
-                       SseBroadcaster sseBroadcaster) {
+                       SseBroadcaster sseBroadcaster,
+                       EventClusterService eventClusterService,
+                       EmbeddingService embeddingService,
+                       EmbeddingKnnClassifier embeddingKnnClassifier) {
         this.newsItemRepository = newsItemRepository;
         this.countryRepository = countryRepository;
         this.sseBroadcaster = sseBroadcaster;
+        this.eventClusterService = eventClusterService;
+        this.embeddingService = embeddingService;
+        this.embeddingKnnClassifier = embeddingKnnClassifier;
     }
 
     /**
@@ -42,7 +58,8 @@ public class NewsService {
      */
     @Transactional(readOnly = true)
     public Map<String, Object> getPaginatedNews(int page, int size) {
-        var pageRequest = PageRequest.of(page, size);
+        // 参数 clamp：防 size=1000000 全量装载与负页码
+        var pageRequest = PageRequest.of(Math.max(0, page), Math.max(1, Math.min(size, 100)));
         var pageResult = newsItemRepository.findAll(pageRequest);
         List<NewsItemDTO> dtoList = pageResult.getContent().stream()
                 .map(this::toAdminDTO).collect(Collectors.toList());
@@ -119,11 +136,19 @@ public class NewsService {
         stats.setTotalNews(all.size());
         stats.setActiveNews(allActive.size());
 
-        // 标签分布
+        // 标签分布（10 主题类 + GENERAL 兜底，与 NewsFetchService.TAG_KEYWORDS 顺序一致）
         Map<String, Integer> tagDist = new LinkedHashMap<>();
         tagDist.put("TECH", 0);
         tagDist.put("ECONOMY", 0);
         tagDist.put("ENERGY", 0);
+        tagDist.put("POLITICS", 0);
+        tagDist.put("HEALTH", 0);
+        tagDist.put("DEFENSE", 0);
+        tagDist.put("DISASTER", 0);
+        tagDist.put("JUSTICE", 0);
+        tagDist.put("SPORTS", 0);
+        tagDist.put("ENTERTAINMENT", 0);
+        tagDist.put("GENERAL", 0);
         allActive.forEach(n -> tagDist.merge(n.getTag(), 1, Integer::sum));
         stats.setTagDistribution(tagDist);
 
@@ -167,8 +192,10 @@ public class NewsService {
      */
     @Transactional(readOnly = true)
     public NewsTrendDTO getNewsTrends(Integer days, String countryCode) {
+        // days 有硬上限：该接口匿名可访问，无上限时单请求可构造百万级循环打死服务
+        int safeDays = Math.max(1, Math.min(days != null ? days : 7, 90));
         LocalDateTime endDate = LocalDateTime.now();
-        LocalDateTime startDate = endDate.minusDays(days != null ? days : 7);
+        LocalDateTime startDate = endDate.minusDays(safeDays);
 
         List<Object[]> rows;
         if (countryCode != null && !countryCode.isBlank()) {
@@ -190,9 +217,17 @@ public class NewsService {
             NewsTrendDTO.TrendPoint point = pointMap.computeIfAbsent(
                     dateStr, NewsTrendDTO.TrendPoint::new);
             switch (tag.toUpperCase()) {
-                case "TECH"    -> point.setTechCount(count);
-                case "ECONOMY" -> point.setEconomyCount(count);
-                case "ENERGY"  -> point.setEnergyCount(count);
+                case "TECH"     -> point.setTechCount(count);
+                case "ECONOMY"  -> point.setEconomyCount(count);
+                case "ENERGY"   -> point.setEnergyCount(count);
+                case "POLITICS" -> point.setPoliticsCount(count);
+                case "HEALTH"   -> point.setHealthCount(count);
+                case "DEFENSE"  -> point.setDefenseCount(count);
+                case "DISASTER" -> point.setDisasterCount(count);
+                case "JUSTICE"  -> point.setJusticeCount(count);
+                case "SPORTS"   -> point.setSportsCount(count);
+                case "ENTERTAINMENT" -> point.setEntertainmentCount(count);
+                case "GENERAL"  -> point.setGeneralCount(count);
             }
             point.recalcTotal();
         }
@@ -203,9 +238,14 @@ public class NewsService {
         for (LocalDate d = dStart; !d.isAfter(dEnd); d = d.plusDays(1)) {
             pointMap.computeIfAbsent(d.toString(), NewsTrendDTO.TrendPoint::new);
         }
+        // computeIfAbsent 会把补全日期追加到 map 末尾，必须重排序保证 X 轴时间有序
+        List<NewsTrendDTO.TrendPoint> sortedPoints = pointMap.entrySet().stream()
+                .sorted(Map.Entry.comparingByKey())
+                .map(Map.Entry::getValue)
+                .collect(Collectors.toCollection(ArrayList::new));
 
         NewsTrendDTO dto = new NewsTrendDTO();
-        dto.setTrendPoints(new ArrayList<>(pointMap.values()));
+        dto.setTrendPoints(sortedPoints);
         return dto;
     }
 
@@ -300,19 +340,67 @@ public class NewsService {
         Country country = countryRepository.findByCode(request.getCountryCode().toUpperCase())
                 .orElseThrow(() -> new IllegalArgumentException("国家不存在: " + request.getCountryCode()));
 
+        // 语义向量：标题+摘要编码（模型停用时为 null，所有下游环节容忍空值）。
+        // 在写实体前算好——kNN 兜底与聚类向量通道共用这一份。
+        String embedText = request.getTitle()
+                + (request.getSummary() != null ? " " + request.getSummary() : "");
+        float[] vec = embeddingService.embed(embedText);
+
+        String tag = request.getTag() != null ? request.getTag().toUpperCase() : "GENERAL";
+        if ("GENERAL".equals(tag)) {
+            // 关键词表没认出的新闻，用 kNN 在存量已分类样本上兜底一把；
+            // 邻居票数/相似度不够有信心时保持 GENERAL，宁缺毋滥。
+            Optional<String> inferred = embeddingKnnClassifier.classify(embedText, vec);
+            if (inferred.isPresent()) {
+                tag = inferred.get();
+                log.info("PRTS TAG: kNN 兜底分类 {} - {}", tag, request.getTitle());
+            }
+        }
+
         NewsItem item = new NewsItem();
         item.setCountry(country);
         item.setTitle(request.getTitle());
+        item.setSummary(normalizeSummary(request.getSummary()));
         item.setTimeDesc(request.getTimeDesc() != null ? request.getTimeDesc() : "刚刚");
-        item.setTag(request.getTag().toUpperCase());
+        item.setTag(tag);
         item.setSeverity(request.getSeverity() != null ? request.getSeverity().toUpperCase() : "STBL");
         item.setSourceUrl(request.getSourceUrl());
+        item.setEmbedding(EmbeddingService.toBytes(vec));
         item.setIsActive(true);
-        item.setPublishedAt(LocalDateTime.now());
+        // 优先使用 RSS 解析出的真实发布时间；后台手工创建时才落到当前时间
+        item.setPublishedAt(request.getPublishedAt() != null
+                ? request.getPublishedAt()
+                : LocalDateTime.now());
 
         NewsItem saved = newsItemRepository.save(item);
-        sseBroadcaster.broadcastNewsUpdate("created:" + saved.getId());
+
+        // 非 GENERAL 的已分类新闻注册为 kNN 种子，分类器随数据生长
+        embeddingKnnClassifier.addSample(tag, vec);
+
+        // 事件聚类与 SSE 广播放到事务提交之后执行：
+        // 1) 聚类内部的仓库异常不会把本事务标记 rollback-only，"聚类失败不阻断入库"才真正成立；
+        // 2) 广播时数据必然已提交可见，客户端刷新不会查空。
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    attachAndBroadcast(saved);
+                }
+            });
+        } else {
+            attachAndBroadcast(saved);
+        }
         return toAdminDTO(saved);
+    }
+
+    /** 事务提交后挂接事件并广播；失败只记日志 */
+    private void attachAndBroadcast(NewsItem saved) {
+        try {
+            eventClusterService.attachToEvent(saved);
+        } catch (Exception e) {
+            log.warn("EVENT: 聚类失败（新闻已入库）id={} - {}", saved.getId(), e.getMessage());
+        }
+        sseBroadcaster.broadcastNewsUpdate("created:" + saved.getId());
     }
 
     @Transactional
@@ -351,11 +439,12 @@ public class NewsService {
     private NewsItemDTO toDTO(NewsItem item) {
         NewsItemDTO dto = new NewsItemDTO(
                 item.getTitle(),
-                item.getTimeDesc(),
+                relativeTimeDesc(item),
                 item.getTag(),
                 item.getSeverity()
         );
         dto.setId(item.getId());
+        dto.setSummary(item.getSummary());
         dto.setSourceUrl(item.getSourceUrl());
         dto.setCountryCode(item.getCountry().getCode());
         dto.setPublishedAt(item.getPublishedAt() != null ? item.getPublishedAt().toString() : null);
@@ -367,7 +456,8 @@ public class NewsService {
         NewsItemDTO dto = new NewsItemDTO();
         dto.setId(item.getId());
         dto.setTitle(item.getTitle());
-        dto.setTime(item.getTimeDesc());
+        dto.setSummary(item.getSummary());
+        dto.setTime(relativeTimeDesc(item));
         dto.setTag(item.getTag());
         dto.setSeverity(item.getSeverity());
         dto.setCountryCode(item.getCountry().getCode());
@@ -375,5 +465,35 @@ public class NewsService {
         dto.setIsActive(item.getIsActive());
         dto.setPublishedAt(item.getPublishedAt() != null ? item.getPublishedAt().toString() : null);
         return dto;
+    }
+
+    /**
+     * 摘要归一：压制换行与连续空白、去掉首尾空白、超长截断。
+     * RSS 摘要常带 <p> 剥除后留下的多个空格，直接入库会让卡片里出现大片空白。
+     */
+    private static String normalizeSummary(String summary) {
+        if (summary == null) return null;
+        String cleaned = summary.replaceAll("\\s+", " ").trim();
+        if (cleaned.isEmpty()) return null;
+        return cleaned.length() > 1000 ? cleaned.substring(0, 997) + "..." : cleaned;
+    }
+
+    /**
+     * 根据 publishedAt 动态计算"X分钟前/X小时前"等相对时间描述，
+     * 替代入库时固化在 time_desc 字段里的静态快照，避免时间描述永久过期。
+     */
+    private static String relativeTimeDesc(NewsItem item) {
+        LocalDateTime publishedAt = item.getPublishedAt();
+        if (publishedAt == null) {
+            return item.getTimeDesc() != null ? item.getTimeDesc() : "刚刚";
+        }
+        long minutes = ChronoUnit.MINUTES.between(publishedAt, LocalDateTime.now());
+        if (minutes < 1) return "刚刚";
+        if (minutes < 60) return minutes + "分钟前";
+        long hours = minutes / 60;
+        if (hours < 24) return hours + "小时前";
+        long days = hours / 24;
+        if (days < 30) return days + "天前";
+        return publishedAt.toLocalDate().toString();
     }
 }

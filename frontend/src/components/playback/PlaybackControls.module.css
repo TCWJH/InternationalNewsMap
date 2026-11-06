@@ -1,7 +1,7 @@
 .controls {
   position: fixed;
-  bottom: 48px;
-  left: 80px;
+  bottom: var(--ticker-h);
+  left: var(--sidebar-w);
   right: 0;
   height: 40px;
   background: var(--bg-secondary);
@@ -62,4 +62,30 @@
 .btn.active {
   color: var(--color-success);
   border-color: var(--color-success);
+}
+/* ===== 粒度切换（日/周） ===== */
+.granularity {
+  display: flex;
+  border: 1px solid var(--border-primary);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.granBtn {
+  padding: 2px 10px;
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+}
+
+.granBtn:hover {
+  color: var(--text-primary);
+}
+
+.granActive {
+  color: var(--accent-primary);
+  background: var(--accent-bg-12);
 }
