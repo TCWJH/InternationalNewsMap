@@ -59,4 +59,64 @@ class CountryInferenceTest {
         Optional<String> code = CountryInference.infer("Aid reaches drought-hit Africa", null);
         assertTrue(code.isEmpty(), "「非洲」不等于「南非」，实际=" + code);
     }
+
+    // ============ 机构别名（财经/科技新闻常常通篇不出现国名） ============
+
+    @Test
+    void institutionsMapToTheirCountry() {
+        assertEquals(Optional.of("USA"), CountryInference.infer("Fed holds rates steady as inflation cools", null));
+        assertEquals(Optional.of("USA"), CountryInference.infer("Wall Street rallies on tech earnings", null));
+        assertEquals(Optional.of("UK"), CountryInference.infer("Downing Street denies reshuffle rumours", null));
+        assertEquals(Optional.of("GERMANY"), CountryInference.infer("Bundesbank warns on wage growth", null));
+        assertEquals(Optional.of("JAPAN"), CountryInference.infer("Nikkei closes at record high", null));
+        assertEquals(Optional.of("CHINA"), CountryInference.infer("PBoC cuts reserve requirement ratio", null));
+        assertEquals(Optional.of("SAUDI"), CountryInference.infer("Aramco lifts dividend despite price slump", null));
+    }
+
+    @Test
+    void fedUpIsNotTheFederalReserve() {
+        // 别名写成大小写敏感的 "!Fed" + 负向断言排除 "Fed up"：
+        // 忽略大小写会命中 "he fed the dog"，纯大小写敏感又会命中句首的 "Fed up"
+        Optional<String> code = CountryInference.infer("Fed up with delays, commuters demand refunds", null);
+        assertTrue(code.isEmpty(), "「fed up」不应被当成美联储，实际=" + code);
+    }
+
+    @Test
+    void leadersMapToTheirCountry() {
+        // 与 putin / modi / macron / erdogan 保持一致：美国也收领导人名
+        // 实测漏判：媒体源里 "Trump touts imminent decision on Iran" 曾落进全球流
+        assertEquals(Optional.of("USA"), CountryInference.infer(
+                "Trump touts imminent decision on potential new attack on Iran", null));
+        // 小写 trump 是动词/牌类，不能命中
+        assertTrue(CountryInference.infer("Voters trump rivals in local primaries", null).isEmpty());
+    }
+
+    @Test
+    void crossBorderOrganisationsAreNotMappedToAnyCountry() {
+        // EU / NATO / OPEC 是跨国组织，映射到任何单一国家都会把跨国议题判错国
+        assertTrue(CountryInference.infer("EU and NATO weigh new defence pact", null).isEmpty());
+        assertTrue(CountryInference.infer("OPEC+ agrees to extend output cuts", null).isEmpty());
+    }
+
+    // ============ "国家名: " 标题前缀（AllAfrica 风格） ============
+
+    @Test
+    void titlePrefixWinsEvenWhenBodyMentionsAnotherCountry() {
+        // 前缀是最强信号：正文再提别国也不能改判
+        assertEquals(Optional.of("EGYPT"), CountryInference.infer(
+                "Egypt: High court ruling reshapes media law", "Cairo judges met French envoys."));
+        assertEquals(Optional.of("BRAZIL"), CountryInference.infer("Brazil: Amazon fund expanded", null));
+        assertEquals(Optional.of("SOUTHAFRICA"), CountryInference.infer("South Africa: Grid repairs begin", null));
+        assertEquals(Optional.of("SAUDI"), CountryInference.infer("Saudi Arabia: Vision projects reviewed", null));
+    }
+
+    @Test
+    void nonCountryPrefixesFallThroughToBody() {
+        // "Africa:" 不是国家，应继续走正文推断（正文里也只提 Africa → 空都不给）
+        assertTrue(CountryInference.infer("Africa: Why Keeping Africa's Workers Cool Is An Economic Issue", null).isEmpty());
+        // 前缀认不出但正文可推断
+        assertEquals(Optional.of("USA"), CountryInference.infer("Analysis: What the White House budget means", null));
+        // 无空格的冒号（如 "U.S.:" 被前缀正则排除后仍靠别名命中）
+        assertEquals(Optional.of("USA"), CountryInference.infer("U.S.: Markets rally on rate hopes", null));
+    }
 }

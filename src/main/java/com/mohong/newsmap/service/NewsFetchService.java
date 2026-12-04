@@ -3,6 +3,7 @@ package com.mohong.newsmap.service;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.mohong.newsmap.dto.CreateNewsRequest;
+import com.mohong.newsmap.entity.Country;
 import com.mohong.newsmap.repository.NewsItemRepository;
 import com.mohong.newsmap.util.CountryInference;
 import org.slf4j.Logger;
@@ -62,6 +63,8 @@ public class NewsFetchService {
      */
     private final Map<String, Integer> directFailStreak = new ConcurrentHashMap<>();
     private final Map<String, Long> directBlockedUntil = new ConcurrentHashMap<>();
+    /** 每个 host 连续被熔断的次数：用于 30min → 2h → 6h 递增退避（与 GDELT 通道同一策略） */
+    private final Map<String, Integer> directBlockCount = new ConcurrentHashMap<>();
 
     /** rss2json 限流标志（由 fetchViaRssProxy 置位，loadFeed 据此退避） */
     private final AtomicBoolean proxyRateLimited = new AtomicBoolean(false);
@@ -71,6 +74,9 @@ public class NewsFetchService {
 
     /** 最近一次 HTTP 状态码：httpGet 返回 null 时上层据此区分「限流」与「网络不通」 */
     private volatile int lastHttpStatus = 0;
+
+    /** 最近一次非 200 响应的报文体前 300 字符：用于区分「突发限流」与「账户额度用满」 */
+    private volatile String lastErrorBody = "";
 
     /**
      * 国家源轮转游标：每轮起点后移一位，让额度紧张时段由不同国家轮流出头，
@@ -135,6 +141,7 @@ public class NewsFetchService {
 
     private final NewsItemRepository newsItemRepository;
     private final NewsService newsService;
+    private final FetchHealthService health;
 
     /**
      * RSS Feed 配置：国家代码 + 检索参数
@@ -186,7 +193,13 @@ public class NewsFetchService {
         {"Sky News World", "https://feeds.skynews.com/feeds/rss/world.xml"},
         {"CBS World",      "https://www.cbsnews.com/latest/rss/world"},
         {"LA Times World", "https://www.latimes.com/world-nation/rss2.0.xml"},
-        {"Anadolu World",  "https://www.aa.com.tr/en/rss/default?cat=world"}
+        {"Anadolu World",  "https://www.aa.com.tr/en/rss/default?cat=world"},
+        // 2026-11-07 补充：GDELT/rss2json/Google 三条上游同时受限时，媒体直连是唯一稳定通道。
+        // 韩联社（英语专线，带真实摘要，91 条）；AllAfrica（RDF 格式，非洲本地视角——
+        // 肯尼亚/坦桑尼亚等非 21 国正是全球流最缺的供给，经推断兜底落入 GLOBAL）。
+        // 实测 2026-11-07：两者均 200 且带 description；Al Jazeera/Guardian/DW/BBC 等本机网络不可达，不收。
+        {"Yonhap Newswire", "https://en.yna.co.kr/RSS/news.xml"},
+        {"AllAfrica",       "https://allafrica.com/tools/headlines/rdf/latest/headlines.rdf"}
     };
 
     /**
@@ -276,9 +289,11 @@ public class NewsFetchService {
     private static final Pattern CRIT_PATTERN_CN = Pattern.compile("战争|袭击|恐怖|爆炸|导弹");
     private static final Pattern WARN_PATTERN_CN = Pattern.compile("紧张|制裁|冲突|抗议|威胁");
 
-    public NewsFetchService(NewsItemRepository newsItemRepository, NewsService newsService) {
+    public NewsFetchService(NewsItemRepository newsItemRepository, NewsService newsService,
+                            FetchHealthService health) {
         this.newsItemRepository = newsItemRepository;
         this.newsService = newsService;
+        this.health = health;
     }
 
     /**
@@ -296,14 +311,16 @@ public class NewsFetchService {
         }
         try {
             log.info("PRTS FETCH: 开始 RSS 定时采集...");
+            health.beginRound();
             // 媒体源先跑：它们直连可达、带真实摘要，不该被其它通道的限流拖累。
             // 三个通道互相独立：任一通道的限流/失败只影响自己
             //（rss2json 冷却走 proxyCooldownUntil，直连熔断走 per-host directBlockedUntil），
             // 不存在"某通道限流就提前结束整轮"的逻辑——那会把好通道一起杀掉。
-            int total = globalFeedsEnabled ? fetchGlobalFeeds() : 0;
-            total += fetchGdeltFeeds();
-            total += fetchCountryFeeds();
-            log.info("PRTS FETCH: RSS 采集完成，共新增 {} 条新闻", total);
+            int mediaNew = globalFeedsEnabled ? fetchGlobalFeeds() : 0;
+            int gdeltNew = fetchGdeltFeeds();
+            int countryNew = fetchCountryFeeds();
+            log.info("PRTS FETCH: RSS 采集完成，共新增 {} 条新闻", mediaNew + gdeltNew + countryNew);
+            health.endRound(mediaNew, gdeltNew, countryNew);
         } finally {
             fetching.set(false);
         }
@@ -328,16 +345,151 @@ public class NewsFetchService {
             List<RssItem> items = fetchGdeltCountry(systemCode, entry.getValue()[2]);
             if (items == null) {
                 failed++;
+                health.recordFailure("GDELT", lastHttpStatus);
                 if (System.currentTimeMillis() < gdeltBlockedUntil) break; // 已熔断，停止本轮
                 continue;
             }
+            health.recordSuccess("GDELT");
             total += processItems(items, systemCode);
         }
         if (total > 0 || failed > 0) {
             log.info("PRTS FETCH: GDELT 通道完成，新增 {} 条（失败 {} 国）", total, failed);
         }
+        // world 流：按国家通道跑完且未被熔断时，追加一次不带国家过滤的全量查询。
+        // 每轮只多 1 个请求，与 21 个按国家请求共用同一节流与熔断状态。
+        if (System.currentTimeMillis() >= gdeltBlockedUntil) {
+            total += fetchGdeltWorld();
+        }
         return total;
     }
+
+    /**
+     * GDELT world 流：sourcelang:eng 全量查询（maxrecords=20，最近 24h）。
+     * 与按国家通道的区别：响应自带的 sourcecountry（发稿国全名）用于分流——
+     * 命中 21 国的进对应国家树（与按国家通道同语义）；其余（肯尼亚、坦桑尼亚这类
+     * 非覆盖国）走 CountryInference 推断，推不出落 GLOBAL。
+     * 这正是全球流的第二个上游：按国家通道永远够不到非覆盖国的报道。
+     * 429 不在此处累计熔断 strikes：按国家通道的计数器已经承担，双重计数会把熔断推得过狠。
+     */
+    private int fetchGdeltWorld() {
+        long wait = gdeltLastRequestAt + GDELT_MIN_INTERVAL_MS - System.currentTimeMillis();
+        if (wait > 0) sleepQuietly(wait);
+
+        String url = GDELT_API
+                + "?query=" + URLEncoder.encode("sourcelang:eng", StandardCharsets.UTF_8)
+                + "&mode=artlist&maxrecords=20&format=json&sort=datedesc&timespan=1d";
+        gdeltLastRequestAt = System.currentTimeMillis();
+        String json = httpGet(url, GDELT_TIMEOUT_MS);
+        if (json == null) {
+            log.warn("PRTS FETCH: GDELT world 查询失败 (status={})", lastHttpStatus);
+            health.recordFailure("GDELT·World", lastHttpStatus);
+            return 0;
+        }
+        health.recordSuccess("GDELT·World");
+        try {
+            List<WorldItem> items = parseGdeltWorldArticles(json);
+            return routeWorldItems(items);
+        } catch (Exception e) {
+            log.warn("PRTS FETCH: GDELT world 解析失败 - {}", e.getMessage());
+            return 0;
+        }
+    }
+
+    /** world 条目分流：sourcecountry 命中 21 国的按国家分组，其余进推断兜底 */
+    private int routeWorldItems(List<WorldItem> items) {
+        Map<String, List<RssItem>> byCode = new LinkedHashMap<>();
+        List<RssItem> unmapped = new ArrayList<>();
+        for (WorldItem wi : items) {
+            String code = codeForGdeltCountry(wi.sourceCountry());
+            if (code != null) {
+                byCode.computeIfAbsent(code, k -> new ArrayList<>()).add(wi.item());
+            } else {
+                unmapped.add(wi.item());
+            }
+        }
+        int total = 0;
+        for (Map.Entry<String, List<RssItem>> e : byCode.entrySet()) {
+            total += processItems(e.getValue(), e.getKey());
+        }
+        if (!unmapped.isEmpty()) {
+            // 推断得出来的（发稿国不在 21 国、但主体国在）进对应国家树；推不出的落全球流
+            total += processGlobalItems(unmapped, "GDELT·World");
+        }
+        return total;
+    }
+
+    /**
+     * GDELT sourcecountry 值 → 系统国家代码。
+     * GDELT 的国家标识接受 FIPS 10-4 码（US/CH/RS…）与无空格全名（United States→unitedstates）两种，
+     * artlist JSON 的 sourcecountry 字段实际返回全名形式（官方 LOOKUP-COUNTRIES.TXT 码表核对）。
+     * 匹配键统一小写去非字母，两种形式都收；未命中返回 null（→推断兜底→GLOBAL）。
+     */
+    static String codeForGdeltCountry(String raw) {
+        if (raw == null) return null;
+        String norm = raw.toLowerCase().replaceAll("[^a-z]", "");
+        if (norm.isEmpty()) return null;
+        return GDELT_SOURCECOUNTRY_MAP.get(norm);
+    }
+
+    private static final Map<String, String> GDELT_SOURCECOUNTRY_MAP = Map.copyOf(buildGdeltSourcecountryMap());
+
+    private static Map<String, String> buildGdeltSourcecountryMap() {
+        // 21 个覆盖国的全名 + FIPS 两种形式；FIPS 与 RSS_COUNTRY_MAP 的 value[2] 一致
+        String[][] pairs = {
+            {"USA",         "unitedstates|us"},
+            {"CHINA",       "china|ch"},
+            {"RUSSIA",      "russia|rs"},
+            {"JAPAN",       "japan|ja"},
+            {"INDIA",       "india|in"},
+            {"SOUTHKOREA",  "southkorea|ks"},
+            {"GERMANY",     "germany|gm"},
+            {"FRANCE",      "france|fr"},
+            {"UK",          "unitedkingdom|uk"},
+            {"ITALY",       "italy|it"},
+            {"SPAIN",       "spain|sp"},
+            {"BRAZIL",      "brazil|br"},
+            {"CANADA",      "canada|ca"},
+            {"MEXICO",      "mexico|mx"},
+            {"AUSTRALIA",   "australia|as"},
+            {"SAUDI",       "saudiarabia|sa"},
+            {"TURKEY",      "turkey|tu"},
+            {"EGYPT",       "egypt|eg"},
+            {"SOUTHAFRICA", "southafrica|sf"},
+            {"ARGENTINA",   "argentina|ar"},
+            {"INDONESIA",   "indonesia|id"}
+        };
+        Map<String, String> m = new HashMap<>();
+        for (String[] pair : pairs) {
+            for (String alias : pair[1].split("\\|")) {
+                m.put(alias, pair[0]);
+            }
+        }
+        return m;
+    }
+
+    /**
+     * 解析 GDELT world 响应：与 {@link #parseGdeltArticles} 相同的低质过滤（标题 < 30 字符丢弃），
+     * 额外保留 sourcecountry 供分流。
+     */
+    static List<WorldItem> parseGdeltWorldArticles(String json) throws Exception {
+        JsonNode articles = MAPPER.readTree(json).path("articles");
+        List<WorldItem> result = new ArrayList<>();
+        if (!articles.isArray() || articles.isEmpty()) {
+            return result;
+        }
+        for (JsonNode a : articles) {
+            String title = a.path("title").asText("").trim();
+            if (title.length() < 30) continue;
+            result.add(new WorldItem(
+                    new RssItem(title, a.path("url").asText(""),
+                            a.path("seendate").asText(""), ""),
+                    a.path("sourcecountry").asText("")));
+        }
+        return result;
+    }
+
+    /** GDELT world 条目 + 发稿国（包私有静态，便于单测） */
+    record WorldItem(RssItem item, String sourceCountry) {}
 
     /**
      * 拉取单国 GDELT 文章列表。
@@ -365,6 +517,7 @@ public class NewsFetchService {
                     default -> GDELT_COOLDOWN_LEVEL3_MS;
                 };
                 gdeltBlockedUntil = System.currentTimeMillis() + cooldown;
+                health.reportGdeltBlockedUntil(gdeltBlockedUntil);
                 log.warn("PRTS FETCH: GDELT 限流 (429)，通道熔断 {} 分钟（连续第 {} 次）",
                         cooldown / 60_000, gdeltConsecutive429);
             } else {
@@ -427,17 +580,20 @@ public class NewsFetchService {
             List<RssItem> items = loadFeed(googleRssUrl, systemCode);
             if (items == null) {
                 failed++;
+                health.recordFailure("国家·" + systemCode, lastHttpStatus);
                 // 失败也要间隔：429 立刻打下一个源只会把整轮全部撞死（实测 21 个源连挂）
                 sleepQuietly(delayBetweenFeedsMs);
                 continue;
             }
             ok++;
+            health.recordSuccess("国家·" + systemCode);
             total += processItems(items, systemCode);
             sleepQuietly(delayBetweenFeedsMs);
         }
 
         // 每轮起点后移一位：让额度紧张时段轮到不同国家出头（顺序无关，21 国每轮都会跑到）
         nextCountryStart = start + 1;
+        health.reportCountryRound(ok, failed);
 
         if (failed > 0) {
             log.warn("PRTS FETCH: 国家源本轮 {} 个成功 / {} 个失败", ok, failed);
@@ -451,9 +607,11 @@ public class NewsFetchService {
         for (String[] feed : GLOBAL_FEEDS) {
             List<RssItem> items = loadFeed(feed[1], feed[0]);
             if (items == null) {
+                health.recordFailure("媒体·" + feed[0], lastHttpStatus);
                 sleepQuietly(delayBetweenFeedsMs);
                 continue;
             }
+            health.recordSuccess("媒体·" + feed[0]);
             total += processGlobalItems(items, feed[0]);
             sleepQuietly(delayBetweenFeedsMs);
         }
@@ -476,12 +634,19 @@ public class NewsFetchService {
             List<RssItem> direct = fetchDirectRss(rssUrl, name);
             if (direct != null) {
                 directFailStreak.remove(host);
+                directBlockCount.remove(host);
                 return direct;
             }
             int streak = directFailStreak.merge(host, 1, Integer::sum);
-            if (streak >= 2) {
-                directBlockedUntil.put(host, System.currentTimeMillis() + 30 * 60_000L);
-                log.warn("PRTS FETCH: {} 直连连续失败 {} 次，接下来 30 分钟只用代理", host, streak);
+            boolean proxyUsable = System.currentTimeMillis() >= proxyCooldownUntil;
+            // 代理不可用时没有降级路径，再试第二次只是白等一个连接超时（约 20 秒/轮），
+            // 所以首次失败就熔断；代理可用时仍按「连续失败 2 次」判定，避免偶发抖动误熔断。
+            if (streak >= 2 || !proxyUsable) {
+                int n = directBlockCount.merge(host, 1, Integer::sum);
+                long span = directBlockSpan(n);
+                directBlockedUntil.put(host, System.currentTimeMillis() + span);
+                log.warn("PRTS FETCH: {} 直连失败（连续第 {} 次，代理{}），跳过该源 {} 分钟",
+                        host, n, proxyUsable ? "可用" : "不可用", span / 60_000);
             }
         }
 
@@ -497,8 +662,9 @@ public class NewsFetchService {
                 proxyRateLimited.set(false);
                 items = fetchViaRssProxy(proxyUrl, name);
                 if (items == null && proxyRateLimited.get()) {
-                    log.warn("PRTS FETCH: rss2json 限流未解除，冷却 10 分钟（期间只跳过代理降级，不影响直连与其它通道；配置 rss.proxy-api-key 可彻底解除）");
+                    log.warn("PRTS FETCH: rss2json 限流未解除，冷却 10 分钟（期间只跳过代理降级，不影响直连与其它通道）");
                     proxyCooldownUntil = System.currentTimeMillis() + 10 * 60_000L;
+                    health.reportProxyCooldownUntil(proxyCooldownUntil);
                 }
             }
         return items;
@@ -511,6 +677,13 @@ public class NewsFetchService {
             url += "&api_key=" + URLEncoder.encode(proxyApiKey, StandardCharsets.UTF_8);
         }
         return url;
+    }
+
+    /** 直连熔断时长：30 分钟起步，连续熔断递增到 2 小时、6 小时封顶 */
+    static long directBlockSpan(int consecutiveBlocks) {
+        if (consecutiveBlocks <= 1) return 30 * 60_000L;
+        if (consecutiveBlocks == 2) return 2 * 60 * 60_000L;
+        return 6 * 60 * 60_000L;
     }
 
     private static void sleepQuietly(long ms) {
@@ -576,8 +749,12 @@ public class NewsFetchService {
                 Element el = (Element) itemNodes.item(i);
                 String title = textOf(el, "title");
                 if (title.isEmpty()) continue;
+                // RDF（RSS 1.0，如 AllAfrica）没有 pubDate，日期在 dc:date 里（ISO 8601），
+                // parsePubDate 的 IS0_DATE_TIME 分支能直接解析
+                String pubDate = textOf(el, "pubDate");
+                if (pubDate.isEmpty()) pubDate = textOf(el, "dc:date");
                 result.add(new RssItem(title, textOf(el, "link"),
-                        textOf(el, "pubDate"), textOf(el, "description")));
+                        pubDate, textOf(el, "description")));
             }
 
             if (result.isEmpty()) {
@@ -599,9 +776,19 @@ public class NewsFetchService {
         try {
             String json = httpGet(proxyUrl);
             if (json == null) {
-                // 429 是 rss2json 免费额度的突发限流，必须让调用方退避，
-                // 否则 21 个源会以每秒一个的速度把整轮全部撞死（实测发生过）。
+                // 429 有两种成因，处理方式完全不同：
+                //  ① 突发限流（短时间请求太密）→ 退避后能恢复；
+                //  ② 免费档「可用的 feed 数量」用满 → 任何 feed 都 429，退避无用，只能长期停用。
                 if (lastHttpStatus == 429) {
+                    String body = lastErrorBody == null ? "" : lastErrorBody;
+                    if (body.contains("available feeds")) {
+                        proxyRateLimited.set(false);
+                        proxyCooldownUntil = System.currentTimeMillis() + 6 * 60 * 60 * 1000L;
+                        health.reportProxyCooldownUntil(proxyCooldownUntil);
+                        log.warn("PRTS FETCH: rss2json 免费档 feed 名额已用满，代理通道停用 6 小时"
+                                + "（直连与 GDELT 不受影响；升级套餐或换账号才能恢复多源代理）");
+                        return null;
+                    }
                     proxyRateLimited.set(true);
                     log.warn("PRTS FETCH: rss2json 限流 (429)，feed={}", systemCountryCode);
                 } else {
@@ -670,18 +857,22 @@ public class NewsFetchService {
     }
 
     /**
-     * 处理媒体源条目：与按国家抓取的区别是「先推断归属国，再决定收不收」。
+     * 处理媒体源条目：与按国家抓取的区别是「先推断主体国，再决定归属」。
      *
-     * 推断不出国家的（事件涉及库里没有的国家，如伊朗、以色列）**直接跳过**。
-     * 不用「按媒体主场国兜底」——CBS 报道一场伊朗战争，兜底会把整批塞进美国，
-     * 直接污染美国的事件树与统计。少收几条，好过归错国。
+     * <p><b>推断不出的不再丢弃，而是落进全球聚合流</b>（{@link Country#GLOBAL}）。
+     * 早先的做法是直接跳过——理由是「不用媒体主场国兜底」，怕 CBS 报道伊朗战争被整批塞进美国、
+     * 污染美国的事件树与统计。这个顾虑成立，但结论过头了：丢弃让媒体源约 58% 的条目白抓。
+     * 全球流提供了第三条路——既不假装属于某个国家，也不浪费这条新闻。
+     *
+     * <p>那些<B>确实</B>有主体国、只是不在库里 21 国之内（伊朗、以色列等）的新闻，同样落到全球流；
+     * 它们在语义上属于「跨国/无单一国家」这一层，与「美联储降息」「OpenAI 发模型」一视同仁。
      */
     private int processGlobalItems(List<RssItem> items, String feedName) {
         if (items == null || items.isEmpty()) return 0;
 
         int count = 0;
         int processed = 0;
-        int unattributed = 0;
+        int toGlobal = 0;
         int duplicates = 0;
         for (RssItem item : items) {
             if (processed >= maxEntriesPerFeed) break;
@@ -696,17 +887,15 @@ public class NewsFetchService {
                 continue;
             }
 
-            Optional<String> code = CountryInference.infer(title, summary);
-            if (code.isEmpty()) {
-                unattributed++;
-                continue;
-            }
-            if (persist(title, summary, code.get(), item)) count++;
+            Optional<String> inferred = CountryInference.infer(title, summary);
+            String code = inferred.orElse(Country.GLOBAL);
+            if (inferred.isEmpty()) toGlobal++;
+            if (persist(title, summary, code, item)) count++;
         }
 
-        if (count > 0 || unattributed > 0) {
-            log.info("PRTS FETCH: {} 新增 {} 条（无法归属国家跳过 {} 条，重复 {} 条）",
-                    feedName, count, unattributed, duplicates);
+        if (count > 0) {
+            log.info("PRTS FETCH: {} 新增 {} 条（其中归入全球流 {} 条，重复 {} 条）",
+                    feedName, count, toGlobal, duplicates);
         }
         return count;
     }
@@ -803,7 +992,10 @@ public class NewsFetchService {
             int responseCode = conn.getResponseCode();
             lastHttpStatus = responseCode;
             if (responseCode != 200) {
-                // 429 与其它非 200 一并走 finally 释放连接，避免长期运行堆积半开连接
+                // 429 与其它非 200 一并走 finally 释放连接，避免长期运行堆积半开连接；
+                // 但要点亮报文体，rss2json 的「突发限流」和「免费档 feed 名额用满」都返回 429，
+                // 只能靠 message 区分（前者退避后能恢复，后者永远不可用）。
+                lastErrorBody = readErrorBody(conn);
                 log.warn("PRTS FETCH: HTTP {} (url={})", responseCode, urlStr.substring(0, Math.min(80, urlStr.length())));
                 return null;
             }
@@ -822,6 +1014,16 @@ public class NewsFetchService {
             return null;
         } finally {
             if (conn != null) conn.disconnect();
+        }
+    }
+
+    /** 读取错误响应体（最多 300 字节），失败返回空串 */
+    private static String readErrorBody(HttpURLConnection conn) {
+        try (java.io.InputStream es = conn.getErrorStream()) {
+            if (es == null) return "";
+            return new String(es.readNBytes(300), StandardCharsets.UTF_8);
+        } catch (Exception e) {
+            return "";
         }
     }
 

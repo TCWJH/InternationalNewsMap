@@ -8,6 +8,15 @@ import java.time.LocalDateTime;
 @Table(name = "country")
 public class Country {
 
+    /**
+     * 全球聚合流的虚拟归属代码。
+     *
+     * <p>它<b>不是国家</b>：没有经纬度、不进国家列表/地图/图层，也不参与「国家分布」「国家关联度」统计。
+     * 存在的唯一理由是让「推断不出主体国」的新闻有个可落库的归属（`country_id` 保持 NOT NULL，
+     * 所有既有的 JOIN FETCH 与事件聚类路径不用改），从而把全球流与 21 个国家在数据层隔开。
+     */
+    public static final String GLOBAL = "GLOBAL";
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;

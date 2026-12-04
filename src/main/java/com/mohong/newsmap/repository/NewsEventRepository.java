@@ -9,6 +9,7 @@ import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 
 public interface NewsEventRepository extends JpaRepository<NewsEvent, Long> {
 
@@ -27,6 +28,18 @@ public interface NewsEventRepository extends JpaRepository<NewsEvent, Long> {
     @Query("SELECT e FROM NewsEvent e WHERE e.status = 'ACTIVE' AND e.lastSeen >= :since " +
            "ORDER BY e.lastSeen DESC")
     List<NewsEvent> findActiveSince(@Param("since") LocalDateTime since);
+
+    /** 详情页用：单事件连同国家取出。open-in-view 关闭后，controller 里摸 e.country 会 LazyInitializationException */
+    @Query("SELECT e FROM NewsEvent e JOIN FETCH e.country WHERE e.id = :id")
+    Optional<NewsEvent> findWithCountryById(@Param("id") Long id);
+
+    /**
+     * 跨事件对齐扫描用：连同国家一次取出，避免 N+1。
+     * 与 findActiveSince 的区别只在 fetch join——对齐要读 country.code 做主体国兜底。
+     */
+    @Query("SELECT e FROM NewsEvent e JOIN FETCH e.country WHERE e.status = 'ACTIVE' " +
+           "AND e.lastSeen >= :since ORDER BY e.lastSeen DESC")
+    List<NewsEvent> findActiveSinceWithCountry(@Param("since") LocalDateTime since);
 
     @Query("SELECT COUNT(e) FROM NewsEvent e WHERE e.status = 'ACTIVE'")
     long countActive();

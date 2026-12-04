@@ -11,6 +11,8 @@ public class CountryDTO {
     private Double gdpBillions;
     private String flagEmoji;
     private Float riskScore;
+    /** 是否为全球聚合流（并非真实国家），前端据此隐藏国旗/人口/GDP 等国家属性 */
+    private boolean global;
 
     public CountryDTO() {}
 
@@ -40,4 +42,7 @@ public class CountryDTO {
 
     public Float getRiskScore() { return riskScore; }
     public void setRiskScore(Float riskScore) { this.riskScore = riskScore; }
+
+    public boolean isGlobal() { return global; }
+    public void setGlobal(boolean global) { this.global = global; }
 }

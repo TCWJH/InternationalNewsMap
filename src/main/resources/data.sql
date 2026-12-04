@@ -34,6 +34,16 @@ INSERT INTO country (code, name_cn, name_en, sort_order, capital_city, populatio
 ('AUSTRALIA',  '澳大利亚',   'Australia', 0, '堪培拉',        26000000,   1675.0, '🇦🇺', 10, NOW(), NOW())
 ON DUPLICATE KEY UPDATE name_cn=VALUES(name_cn), name_en=VALUES(name_en), updated_at=NOW();
 
+-- ==============================================
+-- 全球聚合流（虚拟归属，不是国家）
+-- 无经纬度、sort_order=9999 排在真实国家之后：不进国家列表/地图/图层/国家分布统计，
+-- 只用来承载「推断不出主体国」的新闻（美联储降息、OpenAI 发模型、国际油价等）。
+-- 不新增列——用 code 判定即可，避免 data.sql 早于 Hibernate 建表执行时的列不存在问题。
+-- ==============================================
+INSERT INTO country (code, name_cn, name_en, sort_order, risk_score, created_at, updated_at)
+SELECT 'GLOBAL', '全球', 'Global', 9999, 0, NOW(), NOW()
+FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM country WHERE code = 'GLOBAL');
+
 
 -- ==============================================
 -- 种子数据：新闻条目（每个国家 1-2 条，确保首次启动地图有数据）

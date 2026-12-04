@@ -89,4 +89,53 @@ class NewsFetchServiceGdeltTest {
         }
         assertNull(null); // 保持断言风格一致
     }
+
+    // ============ GDELT world 流：sourcecountry 分流 ============
+
+    @Test
+    @DisplayName("sourcecountry 全名与 FIPS 两种形式都能映射到系统国家码")
+    void mapsSourcecountryBothForms() {
+        assertEquals("USA", NewsFetchService.codeForGdeltCountry("United States"));
+        assertEquals("USA", NewsFetchService.codeForGdeltCountry("US"));
+        assertEquals("CHINA", NewsFetchService.codeForGdeltCountry("China"));
+        assertEquals("SOUTHKOREA", NewsFetchService.codeForGdeltCountry("South Korea"));
+        assertEquals("SOUTHAFRICA", NewsFetchService.codeForGdeltCountry("South Africa"));
+        assertEquals("UK", NewsFetchService.codeForGdeltCountry("United Kingdom"));
+    }
+
+    @Test
+    @DisplayName("非覆盖国与空值返回 null（→推断兜底→全球流）")
+    void unknownSourcecountryReturnsNull() {
+        assertNull(NewsFetchService.codeForGdeltCountry("Kenya"));
+        assertNull(NewsFetchService.codeForGdeltCountry("Tanzania"));
+        assertNull(NewsFetchService.codeForGdeltCountry(""));
+        assertNull(NewsFetchService.codeForGdeltCountry(null));
+    }
+
+    @Test
+    @DisplayName("world 响应解析：保留 sourcecountry，低质过滤与按国家通道一致")
+    void parsesWorldArticles() throws Exception {
+        String json = """
+                {"articles": [
+                  {"url": "https://example.com/jp", "title": "Parliament passes sweeping digital security legislation",
+                   "seendate": "20261107T011500Z", "sourcecountry": "Japan"},
+                  {"url": "https://example.com/ke", "title": "Opposition leader sentenced after lengthy treason trial verdict",
+                   "seendate": "20261107T010000Z", "sourcecountry": "Kenya"},
+                  {"url": "https://example.com/short", "title": "Markets rally",
+                   "seendate": "20261107T004500Z", "sourcecountry": "United States"}
+                ]}
+                """;
+        List<NewsFetchService.WorldItem> items = NewsFetchService.parseGdeltWorldArticles(json);
+        assertEquals(2, items.size());
+        assertEquals("Japan", items.get(0).sourceCountry());
+        assertEquals("Kenya", items.get(1).sourceCountry());
+        assertEquals("20261107T011500Z", items.get(0).item().pubDate());
+    }
+
+    @Test
+    @DisplayName("空 articles 与缺失字段返回空列表")
+    void emptyWorldArticlesYieldEmptyList() throws Exception {
+        assertTrue(NewsFetchService.parseGdeltWorldArticles("{\"articles\": []}").isEmpty());
+        assertTrue(NewsFetchService.parseGdeltWorldArticles("{}").isEmpty());
+    }
 }

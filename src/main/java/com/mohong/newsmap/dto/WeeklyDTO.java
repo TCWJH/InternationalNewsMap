@@ -18,6 +18,7 @@ public class WeeklyDTO {
 
     private Stats stats;
     private List<String> signals;             // 一句话信号
+    private String narrative;                 // LLM 综述（LLM 不可用时为 null，前端退回 signals）
     private List<DayPoint> dailyTrend;        // 7 天报道量
     private List<TagCount> tagDistribution;   // 主题分布
     private List<TopEvent> topEvents;         // 本周 Top 事件
@@ -135,6 +136,8 @@ public class WeeklyDTO {
     public void setStats(Stats stats) { this.stats = stats; }
     public List<String> getSignals() { return signals; }
     public void setSignals(List<String> signals) { this.signals = signals; }
+    public String getNarrative() { return narrative; }
+    public void setNarrative(String narrative) { this.narrative = narrative; }
     public List<DayPoint> getDailyTrend() { return dailyTrend; }
     public void setDailyTrend(List<DayPoint> dailyTrend) { this.dailyTrend = dailyTrend; }
     public List<TagCount> getTagDistribution() { return tagDistribution; }

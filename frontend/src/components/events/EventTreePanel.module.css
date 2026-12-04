@@ -333,3 +333,31 @@
 .following {
   color: var(--accent-primary);
 }
+
+/* ---- 子主题分节（读侧分组，后端 sections 驱动） ---- */
+.section {
+  margin-top: 10px;
+}
+
+.section:first-child {
+  margin-top: 0;
+}
+
+.sectionHead {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 2px 0 6px;
+}
+
+.sectionTitle {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--accent-primary);
+}
+
+.sectionCount {
+  font-size: 11px;
+  color: var(--text-muted);
+}

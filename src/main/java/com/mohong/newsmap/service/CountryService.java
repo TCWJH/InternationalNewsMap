@@ -29,7 +29,7 @@ public class CountryService {
     }
 
     public List<CountryDTO> getAllCountries() {
-        return countryRepository.findAll().stream()
+        return countryRepository.findByCodeNotOrderBySortOrderAscIdAsc(Country.GLOBAL).stream()
                 .map(this::toDTO)
                 .collect(Collectors.toList());
     }
@@ -49,7 +49,7 @@ public class CountryService {
         Map<String, List<NewsItem>> byCountry = allActive.stream()
                 .collect(Collectors.groupingBy(n -> n.getCountry().getCode()));
 
-        return countryRepository.findAll().stream().map(country -> {
+        return countryRepository.findByCodeNotOrderBySortOrderAscIdAsc(Country.GLOBAL).stream().map(country -> {
             CountryRiskDTO dto = new CountryRiskDTO();
             dto.setCode(country.getCode());
             dto.setNameCn(country.getNameCn());
@@ -77,6 +77,7 @@ public class CountryService {
         dto.setGdpBillions(country.getGdpBillions());
         dto.setFlagEmoji(country.getFlagEmoji());
         dto.setRiskScore(country.getRiskScore());
+        dto.setGlobal(Country.GLOBAL.equals(country.getCode()));
         return dto;
     }
 
@@ -84,7 +85,7 @@ public class CountryService {
      * 获取所有国家的图层叠加数据（人口、GDP、风险评分）。
      */
     public List<CountryLayerDTO> getAllCountriesWithLayers() {
-        return countryRepository.findAll().stream()
+        return countryRepository.findByCodeNotOrderBySortOrderAscIdAsc(Country.GLOBAL).stream()
                 .map(this::toLayerDTO)
                 .collect(Collectors.toList());
     }

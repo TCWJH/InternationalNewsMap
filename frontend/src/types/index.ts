@@ -126,6 +126,8 @@ export interface EventSummary {
   trackedDays?: number;
   /** 详情接口返回：事件链（按时间升序） */
   news?: NewsItemDTO[];
+  /** 详情接口返回：时间线子主题分节。label 为空是「其他进展」收容节；newsIds 是 news 的子集 */
+  sections?: { label: string | null; newsIds: number[] }[];
 }
 
 export interface CountryNewsCount {
@@ -270,6 +272,8 @@ export interface CountryDTO {
   gdpBillions?: number;
   flagEmoji?: string;
   riskScore?: number;
+  /** 全球聚合流（不是真实国家）：没有国旗/人口/GDP/风险分，详情卡按此隐藏国家属性 */
+  global?: boolean;
 }
 
 export interface CountryRiskDTO {
@@ -439,6 +443,7 @@ export interface WeeklyData {
   empty: boolean;
   stats: WeeklyStats;
   signals: string[];
+  narrative?: string | null;   // LLM 综述（LLM 未配置时为 null，展示退回 signals）
   dailyTrend: WeeklyDayPoint[];
   tagDistribution: WeeklyTagCount[];
   topEvents: WeeklyTopEvent[];

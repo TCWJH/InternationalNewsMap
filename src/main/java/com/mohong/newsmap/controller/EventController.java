@@ -1,11 +1,15 @@
 package com.mohong.newsmap.controller;
 
+import com.mohong.newsmap.dto.EventSectionDTO;
 import com.mohong.newsmap.dto.EventSummaryDTO;
 import com.mohong.newsmap.dto.NewsItemDTO;
+import com.mohong.newsmap.entity.Country;
 import com.mohong.newsmap.entity.NewsEvent;
 import com.mohong.newsmap.entity.NewsItem;
 import com.mohong.newsmap.repository.NewsEventRepository;
 import com.mohong.newsmap.repository.NewsItemRepository;
+import com.mohong.newsmap.service.EmbeddingService;
+import com.mohong.newsmap.service.EventSectionizer;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -40,7 +44,8 @@ public class EventController {
             @RequestParam(defaultValue = "50") int limit) {
 
         LocalDateTime since = LocalDateTime.now().minusDays(Math.max(1, Math.min(days, 90)));
-        List<NewsEvent> events = eventRepository.findActiveSince(since);
+        // fetch join：open-in-view 关闭后，toSummary 里摸 e.country 需要国家已在持久化上下文里
+        List<NewsEvent> events = eventRepository.findActiveSinceWithCountry(since);
         int max = Math.max(1, Math.min(limit, 200));
 
         List<EventSummaryDTO> result = events.stream()
@@ -59,11 +64,24 @@ public class EventController {
      */
     @GetMapping("/{id}")
     public ResponseEntity<EventSummaryDTO> detail(@PathVariable Long id) {
-        return eventRepository.findById(id)
+        return eventRepository.findWithCountryById(id)
                 .map(event -> {
                     EventSummaryDTO dto = toSummary(event, true);
                     List<NewsItem> items = newsItemRepository.findActiveByEventId(id);
                     dto.setNews(items.stream().map(this::toNewsDTO).collect(Collectors.toList()));
+
+                    // 读侧分节：不写库、不影响聚类；分不出节时 sections 为 null，前端维持现状
+                    Country country = event.getCountry();
+                    List<EventSectionizer.Item> secItems = items.stream()
+                            .map(n -> new EventSectionizer.Item(n.getId(), n.getTitle(), n.getSummary(),
+                                    n.getTag(), n.getPublishedAt(), EmbeddingService.fromBytes(n.getEmbedding())))
+                            .collect(Collectors.toList());
+                    List<EventSectionizer.Section> sections = EventSectionizer.sectionize(secItems, country);
+                    if (!sections.isEmpty()) {
+                        dto.setSections(sections.stream()
+                                .map(s -> new EventSectionDTO(s.label(), s.newsIds()))
+                                .collect(Collectors.toList()));
+                    }
                     return ResponseEntity.ok(dto);
                 })
                 .orElseGet(() -> ResponseEntity.notFound().build());

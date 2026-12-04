@@ -105,6 +105,11 @@ export function WeeklyPanel() {
               </div>
             </div>
 
+            {/* LLM 综述（未配置 LLM 时后端返回 null，退回信号列表） */}
+            {data.narrative && (
+              <div className={styles.narrative}>{data.narrative}</div>
+            )}
+
             {/* 一句话信号 */}
             <ul className={styles.signals}>
               {data.signals.map((sig, i) => (

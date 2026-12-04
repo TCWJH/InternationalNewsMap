@@ -1,5 +1,6 @@
 package com.mohong.newsmap.service;
 
+import com.mohong.newsmap.dto.CreateNewsRequest;
 import com.mohong.newsmap.dto.NewsItemDTO;
 import com.mohong.newsmap.entity.Country;
 import com.mohong.newsmap.entity.NewsItem;
@@ -18,6 +19,8 @@ import java.util.Map;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
+import org.springframework.transaction.TransactionStatus;
+
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
@@ -30,6 +33,8 @@ class NewsServiceTest {
     @Mock private EventClusterService eventClusterService;
     @Mock private EmbeddingService embeddingService;
     @Mock private EmbeddingKnnClassifier embeddingKnnClassifier;
+    @Mock private LLMService llmService;
+    @Mock private org.springframework.transaction.PlatformTransactionManager txManager;
 
     private NewsService newsService;
     private Country testCountry;
@@ -38,7 +43,7 @@ class NewsServiceTest {
     @BeforeEach
     void setUp() {
         newsService = new NewsService(newsItemRepository, countryRepository, sseBroadcaster,
-                eventClusterService, embeddingService, embeddingKnnClassifier);
+                eventClusterService, embeddingService, embeddingKnnClassifier, llmService, txManager);
 
         testCountry = new Country();
         testCountry.setCode("CHINA");
@@ -98,5 +103,35 @@ class NewsServiceTest {
         when(newsItemRepository.findById(999L)).thenReturn(Optional.empty());
 
         assertThrows(IllegalArgumentException.class, () -> newsService.deleteNews(999L));
+    }
+
+    @Test
+    void createNews_classifiesOutsideTransactionThenPersists() {
+        TransactionStatus status = mock(TransactionStatus.class);
+        when(txManager.getTransaction(any())).thenReturn(status);
+
+        when(countryRepository.findByCode("CHINA")).thenReturn(Optional.of(testCountry));
+        when(embeddingService.embed(anyString())).thenReturn(new float[]{0.1f, 0.2f});
+        when(embeddingKnnClassifier.classify(anyString(), any())).thenReturn(Optional.empty());
+        when(llmService.classifyTag(anyString(), any())).thenReturn(Optional.of("TECH"));
+        when(newsItemRepository.save(any(NewsItem.class))).thenAnswer(inv -> {
+            NewsItem it = inv.getArgument(0);
+            var idField = NewsItem.class.getDeclaredField("id");
+            idField.setAccessible(true);
+            idField.set(it, 99L);
+            return it;
+        });
+
+        CreateNewsRequest request = new CreateNewsRequest();
+        request.setCountryCode("CHINA");
+        request.setTitle("英伟达发布新一代 AI 芯片，算力提升三倍");
+
+        NewsItemDTO dto = newsService.createNews(request);
+
+        // 分类由 LLM 兜底得出，且落库确实走了事务模板
+        assertEquals("TECH", dto.getTag());
+        verify(llmService).classifyTag(anyString(), any());
+        verify(txManager).getTransaction(any());
+        verify(newsItemRepository).save(any(NewsItem.class));
     }
 }

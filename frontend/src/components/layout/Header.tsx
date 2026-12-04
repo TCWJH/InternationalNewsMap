@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useUiStore } from '@/stores/uiStore';
 import { useNewsStore } from '@/stores/newsStore';
+import { useMapStore } from '@/stores/mapStore';
 import { useAuthStore } from '@/stores/authStore';
 import { authApi } from '@/api/client';
 import { UserDropdown } from '@/components/auth/UserDropdown';
@@ -18,6 +19,9 @@ export function Header() {
   const openLogin = useUiStore((s) => s.openLogin);
   const togglePlayback = useUiStore((s) => s.togglePlayback);
   const toggleBriefing = useUiStore((s) => s.toggleBriefing);
+  const openNewsPanel = useUiStore((s) => s.openNewsPanel);
+  const selectedCountry = useMapStore((s) => s.selectedCountry);
+  const selectCountry = useMapStore((s) => s.selectCountry);
   const { data: briefing } = useBriefing();
   const readNews = useReadStore((s) => s.readNews);
 
@@ -96,6 +100,15 @@ export function Header() {
           <span className={styles.onlineText}>ONLINE {onlineCount}</span>
         </div>
       )}
+
+      <button
+        className={`${styles.briefBtn} ${selectedCountry === 'GLOBAL' ? styles.globalActive : ''}`}
+        onClick={() => { selectCountry('GLOBAL'); openNewsPanel(); }}
+        title="全球流：无法归属单一国家的新闻（美联储降息、OpenAI 发模型、国际油价等）"
+      >
+        <span className={styles.briefIcon}>◍</span>
+        <span className={styles.briefText}>全球</span>
+      </button>
 
       <button className={styles.briefBtn} onClick={toggleBriefing} title="每日简报">
         <span className={styles.briefIcon}>▤</span>

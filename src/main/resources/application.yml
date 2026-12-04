@@ -23,6 +23,7 @@ spring:
     password: ${DB_PASSWORD:123456}
     driver-class-name: com.mysql.cj.jdbc.Driver
   jpa:
+    open-in-view: false            # 所有 Controller 均返回 DTO，关掉可避免请求线程长期占用连接
     hibernate:
       ddl-auto: ${DDL_AUTO:update}
     show-sql: ${SHOW_SQL:false}
@@ -50,6 +51,15 @@ rss:
   global-feeds-enabled: true      # 媒体源（NPR/France24）开关：这是真实新闻摘要的来源
   proxy-api-key: ${RSS2JSON_API_KEY:}  # rss2json API Key，配置后不再触发免费额度限流
   rate-limit-pause-ms: 90000      # 命中限流后的退避时长 (ms)
+
+# LLM 接入（OpenAI 兼容协议）：默认硅基流动托管的免费 DeepSeek-R1-Distill 模型。
+# 配置 LLM_API_KEY 后启用；未配置时所有 LLM 落点自动降级回模板逻辑，不影响主流程
+llm:
+  base-url: ${LLM_BASE_URL:https://open.bigmodel.cn/api/paas/v4}
+  api-key: ${LLM_API_KEY:}
+  model: ${LLM_MODEL:glm-4.5-flash}   # 智谱免费档（推理模型，思考走 reasoning_content）；换平台只改 LLM_BASE_URL/LLM_MODEL
+  timeout-ms: 60000
+  daily-cap: ${LLM_DAILY_CAP:1200}                 # 每日调用上限：免费档无日配额约束，这里只防失控刷量
 
 # 文件上传配置
 file:

@@ -21,6 +21,11 @@ public class EventSummaryDTO {
     private Long trackedDays;
     /** 详情接口才填充：事件的报道链 */
     private List<NewsItemDTO> news;
+    /**
+     * 详情接口才填充：时间线的子主题分节。仅当事件内能分出 ≥2 个主题组时非空；
+     * news 平铺列表保持完整（含所有成员），前端按 newsIds 分节渲染，向后兼容。
+     */
+    private List<EventSectionDTO> sections;
 
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
@@ -57,4 +62,7 @@ public class EventSummaryDTO {
 
     public List<NewsItemDTO> getNews() { return news; }
     public void setNews(List<NewsItemDTO> news) { this.news = news; }
+
+    public List<EventSectionDTO> getSections() { return sections; }
+    public void setSections(List<EventSectionDTO> sections) { this.sections = sections; }
 }

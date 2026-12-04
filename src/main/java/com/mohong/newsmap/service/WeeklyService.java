@@ -11,16 +11,24 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
 
 /**
@@ -56,22 +64,48 @@ public class WeeklyService {
     private final NewsEventRepository eventRepository;
     private final WeeklyBriefingRepository weeklyRepository;
     private final ObjectMapper objectMapper;
+    private final LLMService llmService;
+    private final TransactionTemplate txTemplate;
+
+    /**
+     * 周报综述专用单线程池。LLM 单次实测 45s 上下，不能放在请求线程里等，
+     * 也不能放在数据库事务里（否则一个事务占着连接近一分钟）。
+     */
+    private final ExecutorService narrativePool = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "weekly-narrative");
+        t.setDaemon(true);
+        return t;
+    });
+    /** 同一时刻只跑一个综述任务，避免并发请求重复烧配额 */
+    private final AtomicBoolean narrativeRunning = new AtomicBoolean(false);
+    /**
+     * 综述缓存：key=周起始日，value=[数据签名, 综述文本]。
+     * 进行中周期每 60 分钟刷新一次，若不复用，同一周会反复重写 20 多次；
+     * 报道数变化（说明有新数据）时才重新生成。
+     */
+    private final Map<LocalDate, String[]> narrativeCache = new ConcurrentHashMap<>();
 
     public WeeklyService(NewsItemRepository newsItemRepository,
                          NewsEventRepository eventRepository,
                          WeeklyBriefingRepository weeklyRepository,
-                         ObjectMapper objectMapper) {
+                         ObjectMapper objectMapper,
+                         LLMService llmService,
+                         PlatformTransactionManager txManager) {
         this.newsItemRepository = newsItemRepository;
         this.eventRepository = eventRepository;
         this.weeklyRepository = weeklyRepository;
         this.objectMapper = objectMapper;
+        this.llmService = llmService;
+        this.txTemplate = new TransactionTemplate(txManager);
     }
+
+    /** 构建结果：DTO + 该周起始日 + 是否需要补生成 LLM 综述 */
+    private record BuildResult(WeeklyDTO dto, LocalDate weekStart, boolean narrativePending) {}
 
     /**
      * 取周报。weekStart 为空时取「最新数据所在周」。
      * 周期已结束 → 冻结快照直接返回；进行中 → 每 60 分钟刷新一次。
      */
-    @Transactional
     public WeeklyDTO get(String weekStartParam) {
         LocalDate latestDataDate = toLocalDate(newsItemRepository.findLatestPublishedDate());
         if (latestDataDate == null) {
@@ -82,7 +116,18 @@ public class WeeklyService {
         LocalDate weekEnd = weekStart.plusDays(6);
         boolean frozen = weekEnd.isBefore(latestDataDate);
 
+        // 事务内只做查询/组装/落库（毫秒级）；LLM 综述放到事务外的后台线程，
+        // 否则请求线程要干等 45s，事务还会一直占着数据库连接。
+        BuildResult built = txTemplate.execute(status -> loadOrBuild(weekStart, weekEnd, latestDataDate, frozen));
+        scheduleNarrative(built);
+        return built == null ? emptyDto(weekStart) : built.dto();
+    }
+
+    /** 事务内部分：命中快照直接用，否则重算并落库 */
+    private BuildResult loadOrBuild(LocalDate weekStart, LocalDate weekEnd,
+                                    LocalDate latestDataDate, boolean frozen) {
         Optional<WeeklyBriefing> snapshot = weeklyRepository.findByWeekStart(weekStart);
+        WeeklyDTO previous = null;
         if (snapshot.isPresent()) {
             WeeklyBriefing saved = snapshot.get();
             // generatedAt 理论上非空，但历史数据可能为 null（null 视为需要刷新）
@@ -90,15 +135,67 @@ public class WeeklyService {
                     .ofNullable(saved.getGeneratedAt())
                     .orElse(LocalDateTime.MIN)
                     .isBefore(LocalDateTime.now(ZONE).minusMinutes(ACTIVE_REFRESH_MINUTES));
-            if (!refreshDue) {
-                WeeklyDTO cached = deserialize(saved);
-                if (cached != null) return cached;
+            previous = deserialize(saved);
+            if (!refreshDue && previous != null) {
+                return new BuildResult(previous, weekStart, false);
             }
         }
 
         WeeklyDTO dto = build(weekStart, weekEnd, latestDataDate);
-        persist(weekStart, dto);
-        return dto;
+        if (!dto.isEmpty()) {
+            // 数据未变就沿用上一版综述：否则每次刷新都会先用「无综述」版本覆盖快照，
+            // 要等后台 LLM（约 45 秒）回来才补上，这段时间所有请求都看不到综述；
+            // 万一后台生成失败，综述会一直缺失到下一次刷新。
+            if (previous != null && previous.getNarrative() != null && !previous.getNarrative().isBlank()
+                    && signatureOf(previous).equals(signatureOf(dto))) {
+                dto.setNarrative(previous.getNarrative());
+            }
+            persist(weekStart, dto);
+        }
+        boolean pending = !dto.isEmpty() && (dto.getNarrative() == null || dto.getNarrative().isBlank());
+        return new BuildResult(dto, weekStart, pending);
+    }
+
+    /**
+     * 事务外的后台综述生成：命中缓存直接回填，否则异步调用 LLM，
+     * 完成后在短事务里回写快照，后续请求即可拿到综述全文。
+     */
+    private void scheduleNarrative(BuildResult built) {
+        if (built == null || built.dto().isEmpty() || !built.narrativePending()) return;
+        WeeklyDTO dto = built.dto();
+        if (!llmService.available()) return;
+
+        String signature = signatureOf(dto);
+        String[] cached = narrativeCache.get(built.weekStart());
+        if (cached != null && signature.equals(cached[0])) {
+            dto.setNarrative(cached[1]);
+            return;
+        }
+        if (!narrativeRunning.compareAndSet(false, true)) return;
+
+        narrativePool.submit(() -> {
+            try {
+                String narrative = buildNarrative(dto);
+                if (narrative != null && !narrative.isBlank()) {
+                    dto.setNarrative(narrative);
+                    if (narrativeCache.size() > 200) narrativeCache.clear();
+                    narrativeCache.put(built.weekStart(), new String[]{signature, narrative});
+                    txTemplate.executeWithoutResult(status -> persist(built.weekStart(), dto));
+                    log.info("WEEKLY: 综述已回写快照 {}", built.weekStart());
+                }
+            } catch (Exception e) {
+                log.warn("WEEKLY: 后台综述生成失败 {} - {}", built.weekStart(), e.getMessage());
+            } finally {
+                narrativeRunning.set(false);
+            }
+        });
+    }
+
+    /** 数据签名：报道数 + Top 事件数变化即视为需要重算综述 */
+    private static String signatureOf(WeeklyDTO dto) {
+        int news = dto.getStats() == null ? 0 : dto.getStats().getNewsCount();
+        int top = dto.getTopEvents() == null ? 0 : dto.getTopEvents().size();
+        return news + "/" + top;
     }
 
     /** 可选的报告周期列表（供前端周期切换） */
@@ -124,8 +221,11 @@ public class WeeklyService {
             if (latestDataDate == null) return;
             WeeklyDTO dto = build(lastWeekStart, lastWeekStart.plusDays(6), latestDataDate);
             if (!dto.isEmpty()) {
+                // 定时任务在后台线程，同步生成综述即可（不阻塞任何用户请求）
+                String narrative = buildNarrative(dto);
+                if (narrative != null && !narrative.isBlank()) dto.setNarrative(narrative);
                 persist(lastWeekStart, dto);
-                log.info("WEEKLY: 预生成周报 {}", lastWeekStart);
+                log.info("WEEKLY: 预生成周报 {}（综述 {}）", lastWeekStart, narrative == null ? "无" : "已生成");
             }
         } catch (Exception e) {
             log.warn("WEEKLY: 预生成周报 {} 失败: {}", lastWeekStart, e.getMessage());
@@ -133,14 +233,18 @@ public class WeeklyService {
     }
 
     /** 强制重算（管理员用）；weekStart 与 get() 同源归一化，避免产生非周一 key 的重复快照 */
-    @Transactional
     public WeeklyDTO regenerate(String weekStartParam) {
         LocalDate latestDataDate = toLocalDate(newsItemRepository.findLatestPublishedDate());
         if (latestDataDate == null) return emptyDto(null);
         LocalDate weekStart = parseWeekStart(weekStartParam, latestDataDate);
-        WeeklyDTO dto = build(weekStart, weekStart.plusDays(6), latestDataDate);
-        persist(weekStart, dto);
-        return dto;
+        BuildResult built = txTemplate.execute(status -> {
+            WeeklyDTO dto = build(weekStart, weekStart.plusDays(6), latestDataDate);
+            if (!dto.isEmpty()) persist(weekStart, dto);
+            boolean pending = !dto.isEmpty() && (dto.getNarrative() == null || dto.getNarrative().isBlank());
+            return new BuildResult(dto, weekStart, pending);
+        });
+        scheduleNarrative(built);
+        return built == null ? emptyDto(weekStart) : built.dto();
     }
 
     /** 解析并归一化 weekStart 参数到周一；非法值回退 latestDataDate 所在周 */
@@ -275,7 +379,43 @@ public class WeeklyService {
         // ---- 一句话信号（依赖 stats/tagDistribution/topCountries，放在最后）----
         dto.setSignals(buildSignals(dto, countryAgg, eventAgg.size()));
 
+        // ---- LLM 综述由调用方在事务外生成（避免请求线程干等 + 长事务）----
         return dto;
+    }
+
+    /**
+     * LLM 周报叙述：把统计数字与 Top 事件交给 LLM 写 2~3 段综述。
+     * 每周只跑一两次（定时+手动），成本可忽略；LLM 不可用时返回 null，
+     * 前端退回展示 signals 列表，行为与升级前一致。
+     */
+    private String buildNarrative(WeeklyDTO dto) {
+        if (!llmService.available()) return null;
+        try {
+            Map<String, Object> stats = new LinkedHashMap<>();
+            WeeklyDTO.Stats s = dto.getStats();
+            stats.put("报道总数", s.getNewsCount());
+            stats.put("推进事件数", s.getEventCount());
+            stats.put("新起事件数", s.getNewEventCount());
+            stats.put("危急事件数", s.getCritCount());
+            stats.put("涉及国家数", s.getCountryCount());
+            if (s.getPrevNewsCount() > 0) {
+                stats.put("上周报道数", s.getPrevNewsCount());
+            }
+            List<String> topLines = new ArrayList<>();
+            for (WeeklyDTO.TopEvent te : dto.getTopEvents()) {
+                topLines.add(String.format("[%s/%s] %s（%d 条报道，追踪 %d 天）",
+                        te.getCountryName(), te.getTag(), te.getTitle(), te.getNewsCount(), te.getDays()));
+            }
+            String narrative = llmService.weeklyNarrative(
+                    dto.getWeekStart() + " ~ " + dto.getWeekEnd(), stats, topLines);
+            if (narrative != null) {
+                log.info("WEEKLY: LLM 综述生成完成（{} 字）", narrative.length());
+            }
+            return narrative;
+        } catch (Exception e) {
+            log.warn("WEEKLY: LLM 综述生成失败（不影响周报）- {}", e.getMessage());
+            return null;
+        }
     }
 
     private List<String> buildSignals(WeeklyDTO dto, List<Object[]> countryAgg, int eventCount) {

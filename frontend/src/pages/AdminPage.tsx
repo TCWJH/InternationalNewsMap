@@ -1,18 +1,19 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuthStore } from '@/stores/authStore';
 import { useAdminPagedNews, useAdminUsers, useUserStats } from '@/hooks/useAdminData';
 import { adminApi } from '@/api/admin';
-import type { ClusterAuditEvent } from '@/api/admin';
+import type { ClusterAuditEvent, AlignmentSuggestion, AlignmentReport } from '@/api/admin';
 import { uploadApi } from '@/api/upload';
+import { echarts } from '@/hooks/useECharts';
 import type { CreateNewsRequest, UpdateNewsRequest, NewsItemDTO, AdminUserDTO } from '@/types';
 import styles from './AdminPage.module.css';
 
 export function AdminPage() {
   const navigate = useNavigate();
   const role = useAuthStore((s) => s.role);
-  const [tab, setTab] = useState<'news' | 'users' | 'cluster'>('news');
+  const [tab, setTab] = useState<'news' | 'users' | 'cluster' | 'health' | 'alignment'>('news');
   const [page, setPage] = useState(0);
 
   if (role !== 'ADMIN') {
@@ -32,6 +33,8 @@ export function AdminPage() {
             <button className={`${styles.tab} ${tab === 'news' ? styles.active : ''}`} onClick={() => setTab('news')}>新闻管理</button>
             <button className={`${styles.tab} ${tab === 'users' ? styles.active : ''}`} onClick={() => setTab('users')}>用户管理</button>
             <button className={`${styles.tab} ${tab === 'cluster' ? styles.active : ''}`} onClick={() => setTab('cluster')}>聚类质检</button>
+            <button className={`${styles.tab} ${tab === 'health' ? styles.active : ''}`} onClick={() => setTab('health')}>采集健康</button>
+            <button className={`${styles.tab} ${tab === 'alignment' ? styles.active : ''}`} onClick={() => setTab('alignment')}>跨事件对齐</button>
           </div>
           <button className={styles.backBtn} onClick={handleBack}>返回</button>
         </div>
@@ -40,6 +43,8 @@ export function AdminPage() {
         {tab === 'news' && <NewsAdminTab page={page} setPage={setPage} />}
         {tab === 'users' && <UsersAdminTab />}
         {tab === 'cluster' && <ClusterAuditTab />}
+        {tab === 'health' && <FetchHealthTab />}
+        {tab === 'alignment' && <AlignmentTab />}
       </div>
     </div>
   );
@@ -470,6 +475,288 @@ function ClusterAuditTab() {
         </div>
       ))}
       {data && data.length === 0 && <div className={styles.loading}>没有符合条件的活跃事件</div>}
+    </div>
+  );
+}
+
+// =======================================================
+// 采集健康：通道状态 / 各源统计 / 最近采集轮
+// =======================================================
+
+function epochTime(ms: number): string {
+  return new Date(ms).toLocaleTimeString('zh-CN', { hour12: false });
+}
+
+function FetchHealthTab() {
+  const { data, isLoading } = useQuery({
+    queryKey: ['admin', 'fetchHealth'],
+    queryFn: async () => (await adminApi.getFetchHealth()).data,
+    refetchInterval: 30_000,
+  });
+
+  // 采集趋势（落库数据，跨重启）：与面板其余 30 秒自动刷新解耦，5 分钟刷一次足够
+  const [trendDays, setTrendDays] = useState(7);
+  const { data: trend } = useQuery({
+    queryKey: ['admin', 'fetchTrend', trendDays],
+    queryFn: async () => (await adminApi.getFetchTrend(trendDays)).data,
+    refetchInterval: 300_000,
+  });
+
+  const trendRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!trend || trend.length === 0 || !trendRef.current) return;
+    const chart = echarts.getInstanceByDom(trendRef.current) ?? echarts.init(trendRef.current);
+    const sorted = [...trend].sort((a, b) => a.date.localeCompare(b.date));
+    chart.setOption({
+      backgroundColor: 'transparent',
+      tooltip: {
+        trigger: 'axis',
+        backgroundColor: 'rgba(13,17,23,0.9)',
+        borderColor: 'rgba(88,166,255,0.2)',
+        textStyle: { color: '#8b949e' },
+        valueFormatter: (v: unknown) => `${Number(v ?? 0)} 条`,
+      },
+      legend: {
+        top: 0,
+        textStyle: { color: '#8b949e', fontSize: 11 },
+        itemWidth: 12,
+        itemHeight: 8,
+      },
+      grid: { left: 36, right: 12, top: 28, bottom: 22 },
+      xAxis: {
+        type: 'category',
+        data: sorted.map((d) => d.date.substring(5)),
+        axisLine: { lineStyle: { color: 'rgba(139,148,158,0.25)' } },
+        axisLabel: { color: '#8b949e', fontSize: 10 },
+        axisTick: { show: false },
+      },
+      yAxis: {
+        type: 'value',
+        splitLine: { lineStyle: { color: 'rgba(139,148,158,0.12)' } },
+        axisLabel: { color: '#8b949e', fontSize: 10 },
+      },
+      series: [
+        { name: '媒体源', type: 'bar', stack: 'new', data: sorted.map((d) => d.media), barMaxWidth: 26, itemStyle: { color: '#58a6ff' } },
+        { name: 'GDELT', type: 'bar', stack: 'new', data: sorted.map((d) => d.gdelt), barMaxWidth: 26, itemStyle: { color: '#d29922' } },
+        { name: '国家源', type: 'bar', stack: 'new', data: sorted.map((d) => d.country), barMaxWidth: 26, itemStyle: { color: '#3fb950' } },
+      ],
+    });
+  }, [trend]);
+
+  if (isLoading) return <div className={styles.loading}>加载中...</div>;
+  if (!data) return <div className={styles.loading}>暂无健康度数据（等待第一轮采集结束）</div>;
+
+  const s = data.status;
+  const recentRounds = [...data.rounds].slice(-10).reverse();
+  const sourceEntries = Object.entries(data.sources).sort(
+    (a, b) => a[0].localeCompare(b[0])
+  );
+
+  return (
+    <div>
+      {/* 通道状态卡片 */}
+      <div className={styles.healthStatusRow}>
+        <span className={`${styles.healthChip} ${s.roundInProgress ? styles.chipWarn : styles.chipOk}`}>
+          {s.roundInProgress ? '● 采集中' : '○ 空闲'}
+        </span>
+        <span className={`${styles.healthChip} ${s.gdeltBlocked ? styles.chipBad : styles.chipOk}`}>
+          GDELT {s.gdeltBlocked ? `熔断至 ${s.gdeltBlockedUntil}` : '正常'}
+        </span>
+        <span className={`${styles.healthChip} ${s.proxyCooldown ? styles.chipWarn : styles.chipOk}`}>
+          rss2json {s.proxyCooldown ? `冷却至 ${s.proxyCooldownUntil}` : '正常'}
+        </span>
+        <span className={`${styles.healthChip} ${s.llmAvailable ? styles.chipOk : styles.chipWarn}`}>
+          LLM {s.llmAvailable ? `可用（今日 ${s.llmCallsToday} 次）` : '降级中'}
+        </span>
+      </div>
+      {s.llmNote && <p className={styles.healthNote}>LLM 状态：{s.llmNote}</p>}
+
+      {/* 采集趋势（落库，跨重启）：看「采集量从哪天开始掉、掉在哪个通道」 */}
+      <div className={styles.auditCard}>
+        <div className={styles.auditHeader}>
+          <span className={styles.auditTitle}>采集趋势（按天，跨重启）</span>
+          <span className={styles.trendRange}>
+            {[7, 14].map((d) => (
+              <button
+                key={d}
+                className={`${styles.trendRangeBtn} ${trendDays === d ? styles.trendRangeActive : ''}`}
+                onClick={() => setTrendDays(d)}
+              >
+                {d} 天
+              </button>
+            ))}
+          </span>
+        </div>
+        <div ref={trendRef} className={styles.trendChart} />
+        {(!trend || trend.length === 0) && (
+          <p className={styles.healthNote}>暂无趋势数据（fetch_round 落库从 2026-11-07 开始，需要积累）</p>
+        )}
+      </div>
+
+      {/* 最近采集轮 */}
+      <div className={styles.auditCard}>
+        <div className={styles.auditHeader}>
+          <span className={styles.auditTitle}>最近采集轮（每 30 分钟一轮，自动刷新）</span>
+        </div>
+        <table className={styles.healthTable}>
+          <thead>
+            <tr>
+              <th>开始时间</th><th>耗时</th><th>媒体源</th><th>GDELT</th>
+              <th>国家源</th><th>合计新增</th><th>国家通道</th>
+            </tr>
+          </thead>
+          <tbody>
+            {recentRounds.map((r, i) => (
+              <tr key={i}>
+                <td>{epochTime(r.startAt)}</td>
+                <td>{(r.durationMs / 1000).toFixed(0)}s</td>
+                <td>{r.mediaNew}</td>
+                <td>{r.gdeltNew}</td>
+                <td>{r.countryNew}</td>
+                <td className={r.totalNew > 0 ? styles.healthNew : ''}>{r.totalNew}</td>
+                <td>{r.countryOk} 成功 / {r.countryFailed} 失败</td>
+              </tr>
+            ))}
+            {recentRounds.length === 0 && (
+              <tr><td colSpan={7} style={{ textAlign: 'center' }}>暂无轮次记录</td></tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      {/* 各源统计 */}
+      <div className={styles.auditCard}>
+        <div className={styles.auditHeader}>
+          <span className={styles.auditTitle}>各源统计（自启动累计）</span>
+        </div>
+        <table className={styles.healthTable}>
+          <thead>
+            <tr>
+              <th>源</th><th>成功</th><th>失败</th><th>最近成功</th><th>最近失败</th>
+            </tr>
+          </thead>
+          <tbody>
+            {sourceEntries.map(([name, st]) => (
+              <tr key={name}>
+                <td>{name}</td>
+                <td>{st.successCount}</td>
+                <td className={st.failCount > st.successCount ? styles.healthBad : ''}>{st.failCount}</td>
+                <td>{st.lastSuccessAt ?? '—'}</td>
+                <td>
+                  {st.lastFailAt ? `${st.lastFailAt}${st.lastFailStatus ? ` (HTTP ${st.lastFailStatus})` : ''}` : '—'}
+                </td>
+              </tr>
+            ))}
+            {sourceEntries.length === 0 && (
+              <tr><td colSpan={5} style={{ textAlign: 'center' }}>暂无源记录</td></tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+// =======================================================
+// 跨事件对齐（P1）：只读扫描，人工评估合并建议的精度
+// =======================================================
+
+function AlignmentTab() {
+  const [scanSeq, setScanSeq] = useState(0);
+  const { data, isLoading, isFetching } = useQuery({
+    queryKey: ['admin', 'alignment', scanSeq],
+    // 首次走服务端缓存，点「重新扫描」才强制重算
+    queryFn: async () =>
+      (await adminApi.getAlignmentSuggestions({ days: 14, threshold: 0.75, refresh: scanSeq > 0 })).data,
+  });
+
+  if (isLoading) return <div className={styles.loading}>扫描中（首次约数秒）…</div>;
+
+  const report = data as AlignmentReport | undefined;
+  const list: AlignmentSuggestion[] = report?.suggestions || [];
+
+  return (
+    <div>
+      <div className={styles.auditToolbar}>
+        <span className={styles.auditHint}>
+          P1 只读验证：按「主体国」而非国家字段划分候选，向量余弦 ≥ 0.78 → 高置信（共享锚点只在排序时加分，
+          不再作为硬门）；{report?.threshold ?? 0.75}~0.78 → 模糊带。<b>本页不合并任何数据</b>，只用于评估误并率。
+        </span>
+        <button className={styles.actionBtn} disabled={isFetching} onClick={() => setScanSeq((n) => n + 1)}>
+          {isFetching ? '扫描中…' : '重新扫描'}
+        </button>
+      </div>
+
+      {report && (
+        <div className={styles.alignStats}>
+          <span className={styles.alignStat}>扫描事件 <strong>{report.scannedEvents}</strong></span>
+          <span className={styles.alignStat}>跨主体国候选 <strong>{report.crossCountryPairs}</strong> 对</span>
+          <span className={styles.alignStat}>向量通过 <strong>{report.passedVector}</strong> 对</span>
+          <span className={styles.alignStat}>高置信 <strong>{report.highCount}</strong></span>
+          <span className={styles.alignStat}>模糊带 <strong>{report.fuzzyCount}</strong></span>
+          {report.skippedNoVector > 0 && (
+            <span className={styles.alignStat}>无向量跳过 <strong>{report.skippedNoVector}</strong></span>
+          )}
+          <span className={styles.alignStat}>
+            扫描于 {new Date(report.scannedAt).toLocaleTimeString('zh-CN', { hour12: false })}
+          </span>
+        </div>
+      )}
+
+      {report?.truncated && (
+        <div className={styles.alignWarn}>
+          事件数超过单次上限（5000），本次只扫描了最近的一部分。缩小回看天数可提高覆盖完整性。
+        </div>
+      )}
+
+      {list.map((s) => (
+        <div key={`${s.viewAId}-${s.viewBId}`} className={styles.auditCard}>
+          <div className={styles.alignCardHeader}>
+            <span className={`${styles.verdictChip} ${s.verdict === 'HIGH' ? styles.verdictHigh : styles.verdictFuzzy}`}>
+              {s.verdict === 'HIGH'
+                ? (s.sharedAnchors.length > 0 ? '高置信·锚点确认' : '高置信·纯向量')
+                : '模糊带'}
+            </span>
+            <span className={styles.alignScore}>{s.score.toFixed(2)}</span>
+            <span className={styles.anchorList}>
+              {s.sharedAnchors.length > 0
+                ? s.sharedAnchors.map((a) => <span key={a} className={styles.anchorChip}>{a}</span>)
+                : <span className={styles.alignNoAnchor}>无共享锚点</span>}
+            </span>
+          </div>
+          <div className={styles.alignPair}>
+            <AlignmentSide viewId={s.viewAId} title={s.viewATitle} country={s.viewACountry}
+                           subject={s.viewASubject} basis={s.viewASubjectBasis} tag="A" />
+            <AlignmentSide viewId={s.viewBId} title={s.viewBTitle} country={s.viewBCountry}
+                           subject={s.viewBSubject} basis={s.viewBSubjectBasis} tag="B" />
+          </div>
+        </div>
+      ))}
+
+      {report && list.length === 0 && (
+        <div className={styles.loading}>
+          近 {report.days} 天没有达到阈值的跨国家事件对。可能是数据量不足（当前多数新闻来自单一通道），
+          也可能阈值偏高。
+        </div>
+      )}
+    </div>
+  );
+}
+
+function AlignmentSide({ viewId, title, country, subject, basis, tag }: {
+  viewId: number; title: string; country: string | null;
+  subject: string | null; basis: string; tag: string;
+}) {
+  const mismatch = country && subject && country !== subject;
+  return (
+    <div className={styles.alignSide}>
+      <span className={styles.alignSideTag}>{tag}</span>
+      <span className={styles.alignSideCountry}>
+        #{viewId} · {country ?? '—'}
+        {mismatch && <span className={styles.alignSubject}> → 主体 {subject}（{basis}）</span>}
+        {!mismatch && subject && <span className={styles.alignSubject}>（{basis}）</span>}
+      </span>
+      <span className={styles.alignSideTitle}>{title}</span>
     </div>
   );
 }

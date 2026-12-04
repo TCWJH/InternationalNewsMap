@@ -2,7 +2,7 @@
 
 > 一个仿《明日方舟》官方官网视觉风格的国际新闻可视化监控系统。基于 **Spring Boot 3 + React 19 + TypeScript + MySQL + ECharts** 构建，在交互式世界地图上实时呈现全球热点新闻、风险评级与数据分析。
 
-![tech](https://img.shields.io/badge/Java-17-orange) ![tech](https://img.shields.io/badge/Spring%20Boot-3.4.5-green) ![tech](https://img.shields.io/badge/MySQL-8.0-blue) ![tech](https://img.shields.io/badge/React-19-61DAFB) ![tech](https://img.shields.io/badge/TypeScript-5.7-3178C6) ![tech](https://img.shields.io/badge/ECharts-6.1-red)
+![tech](https://img.shields.io/badge/Java-17-orange) ![tech](https://img.shields.io/badge/Spring%20Boot-3.4.5-green) ![tech](https://img.shields.io/badge/MySQL-8.0-blue) ![tech](https://img.shields.io/badge/React-19-61DAFB) ![tech](https://img.shields.io/badge/TypeScript-6.0-3178C6) ![tech](https://img.shields.io/badge/ECharts-6.1-red)
 
 ---
 
@@ -11,11 +11,15 @@
 本项目将国际新闻数据以「明日方舟 PRTS 终端」的赛博军事美学呈现：
 
 - **世界地图情报中枢** — 点击大洲进入区域视图，点击国家查看实时新闻
+- **事件语义聚合** — 词面 + 语义向量双通道增量聚类，同一事件的多国报道自动聚合为事件卡片；事件内部分节展示主题小节；跨事件对齐输出合并审查建议
+- **全球聚合流** — 推断不出归属国的新闻统一归入 GLOBAL 虚拟国家展示；独立上游 Yonhap / AllAfrica / GDELT world 流补充全球覆盖
 - **风险热力图** — 根据新闻频次与严重度自动渲染各国风险等级
 - **实时数据流** — RSS 自动采集 + SSE 推送，无需手动刷新
+- **采集健康度** — 每轮采集三通道新增量落库 `fetch_round` 表，管理端堆叠柱状图呈现近 7/14 日采集趋势
 - **数据分析面板** — 标签分布、严重度统计、趋势折线、国家关联力导向图
+- **每日简报 / 周报** — 事件打分排序 + TextRank/LLM 摘要 + 周度环比综述，预生成快照
 - **历史回放** — 滑动时间轴查看任意日期的全球新闻快照
-- **后台管理** — 新闻 CRUD + 配图上传、用户管理、角色权限控制
+- **后台管理** — 新闻 CRUD + 配图上传、用户管理、聚类质检、采集健康度、角色权限控制
 - **登录体验** — 实时校验用户名/邮箱/手机号唯一性、图形验证码、"记住我"7天免登
 
 ---
@@ -48,7 +52,7 @@ CSS 变量统一定义在 `frontend/src/styles/global.css` 的 `:root`，便于�
 - **Multipart File Upload** — 文件上传（头像/新闻配图），格式与路径安全校验
 
 ### 前端
-- **React 19** + **TypeScript 5.7** — UI 框架与类型系统
+- **React 19** + **TypeScript 6.0** — UI 框架与类型系统
 - **Vite 8** — 构建工具与开发服务器
 - **ECharts 6.1** — 世界地图、热力图、各类图表
 - **TanStack Query (React Query)** — 服务端状态管理与缓存
@@ -103,12 +107,22 @@ CSS 变量统一定义在 `frontend/src/styles/global.css` 的 `:root`，便于�
 | `FollowController.java` | 关注订阅 API：列表/新增/取消/标记已读（需登录） |
 | `WeeklyController.java` | 周报 API：按周期取周报、可选周期列表 |
 | `WeeklyAdminController.java` | 周报维护 API：强制重算（需 ADMIN） |
+| `ClusterAuditController.java` | 聚类质检 API：随机抽样活跃事件并列出归并得分（需 ADMIN） |
+| `CrossEventAlignmentController.java` | 跨事件对齐 API：跨国家流相似事件的合并审查建议（需 ADMIN） |
+| `FetchHealthController.java` | 采集健康度 API：实时状态 + 历史趋势（需 ADMIN） |
 
 **服务层 (`service/`)**
 | 文件 | 作用 |
 |------|------|
-| `NewsFetchService.java` | RSS 定时采集：6 个媒体源（真实摘要）+ 21 国 Google News（含限流退避与轮转） |
+| `NewsFetchService.java` | 多通道定时采集：8 个媒体源直连（真实摘要）+ GDELT 主聚合与世界流 + 21 国 Google News（含限流退避、轮转与 GLOBAL 归属兜底） |
 | `EventClusterService.java` | 事件聚类（TDT 规则法）：加权 overlap 相似度、事件链维护、陈旧关闭 |
+| `EventSectionizer.java` | 事件内部分节：事件成员增大后按语义阈值二次增量聚类，划分主题小节 |
+| `CrossEventAlignmentService.java` | 跨事件对齐：不同国家流的相似事件按强阈值输出合并审查建议（不自动合并） |
+| `EmbeddingService.java` | 语义向量：ONNX Runtime 本地推理 all-MiniLM-L6-v2（384 维），分类与聚类共用 |
+| `EmbeddingKnnClassifier.java` | kNN 向量分类兜底：存量已分类样本近邻投票，命中才改判 GENERAL |
+| `TextRankService.java` | TextRank 抽句（纯 Java PageRank）：多条真实摘要生成事件级摘要 |
+| `LLMService.java` | LLM 接入（OpenAI 兼容协议，默认 glm-4.5-flash 免费档）：分类兜底 / 头条摘要 / 周报综述，失败熔断与每日配额 |
+| `FetchHealthService.java` | 采集健康度：各源成败实时上报、每轮快照落库 `fetch_round` 表 |
 | `BriefingService.java` | 每日简报：当日事件打分排序、多样性约束、快照冻结、07:00 预生成 |
 | `FollowService.java` | 关注订阅：目标校验、未读进展实时计算、已读推进、上限 30 |
 | `WeeklyService.java` | 每周简报：周度聚合与环比、Top 事件/区域热度、周期冻结、周一 08:00 预生成 |
@@ -127,6 +141,7 @@ CSS 变量统一定义在 `frontend/src/styles/global.css` 的 `:root`，便于�
 | `entity/NewsEvent.java` | 新闻事件实体：首报/最新标题、标签、关键词、报道数、状态 |
 | `entity/DailyBriefing.java` | 每日简报快照：日期唯一、JSON payload、生成时间 |
 | `entity/WeeklyBriefing.java` | 每周简报快照：周期起始日唯一、JSON payload |
+| `entity/FetchRound.java` | 采集轮次快照：三通道新增量、国家通道成败计数、GDELT 熔断标记（14 天过期清理） |
 | `entity/UserFollow.java` | 关注订阅：username + type(COUNTRY/TAG/EVENT) + targetValue 唯一 |
 | `entity/Country.java` | 国家实体：代码、名称、人口、GDP、风险评分 |
 | `entity/AdminUser.java` | 用户实体：用户名、密码（BCrypt）、邮箱、手机、角色 |
@@ -137,6 +152,10 @@ CSS 变量统一定义在 `frontend/src/styles/global.css` 的 `:root`，便于�
 | 文件 | 作用 |
 |------|------|
 | `ContinentInference.java` | 国家→大洲归属推断工具，通过 ISO 代码映射到所属大洲 |
+| `CountryInference.java` | 媒体源新闻国家归属推断：标题/摘要别名评分 + "国家名:" 标题前缀优先匹配，判定失败落 GLOBAL |
+| `EntityAnchorExtractor.java` | 实体锚点抽取：人名/机构等专名，供跨事件对齐加分排序 |
+| `SubjectCountryResolver.java` | 主体国判定：区分新闻"报道对象国"与"记录国"，收紧跨事件对齐的跳过条件 |
+| `TagCompatibility.java` | 标签兼容性矩阵：聚类候选的标签冲突排除（如 SPORTS vs JUSTICE） |
 
 ### 前端代码 (`frontend/src/`)
 
@@ -150,7 +169,7 @@ CSS 变量统一定义在 `frontend/src/styles/global.css` 的 `:root`，便于�
 | 文件 | 作用 |
 |------|------|
 | `DashboardPage.tsx` | 主仪表盘：世界地图 + 新闻面板 + 数据分析面板 |
-| `AdminPage.tsx` | 后台管理页面：新闻管理、用户管理、聚类质检（需 ADMIN 角色） |
+| `AdminPage.tsx` | 后台管理页面：新闻管理、用户管理、聚类质检、采集健康度（需 ADMIN 角色） |
 | `ProfilePage.tsx` | 用户个人资料页面：修改信息、修改密码（需登录） |
 
 **组件 (`components/`)**
@@ -211,7 +230,7 @@ CSS 变量统一定义在 `frontend/src/styles/global.css` 的 `:root`，便于�
 | `follows.ts` | 关注订阅 API：列表/新增/取消/已读 |
 | `weekly.ts` | 周报 API：按周期取周报、周期列表 |
 | `country.ts` | 国家 API：列表、详情、风险地图、图层 |
-| `admin.ts` | 后台 API：用户管理、新闻管理 |
+| `admin.ts` | 后台 API：用户管理、新闻管理、聚类质检、跨事件对齐建议、采集健康度趋势 |
 | `upload.ts` | 上传 API：图片上传 |
 
 **数据与工具 (`data/`, `utils/`)**
@@ -303,13 +322,13 @@ CSS 变量统一定义在 `frontend/src/styles/global.css` 的 `:root`，便于�
 一轮采集分三段（按优先级），任一段失败不影响其它段：
 
 **① 媒体源（先跑，真实摘要来源）**
-- NPR World / France24 / Sky News / CBS / LA Times / Anadolu 六个源，**均可直连**，不依赖代理
+- NPR World / France24 / Sky News / CBS / LA Times / Anadolu / Yonhap（韩联社）/ AllAfrica 八个源，**均可直连**，不依赖代理
 - 这些源的 `description` 是**真实正文首段**，清洗后写入 `news_item.summary`（>1000 字截断），用于详情页展示、简报摘要与聚类词元
-- 全球新闻需要判断归属国：`CountryInference` **先看标题**（标题里的国名才是主角），标题无国名才退到摘要；库里没有的国家（伊朗/以色列等）直接跳过，不硬塞
-- 泛读测试过的源（BBC/Guardian/半岛/NYT/DW 等）在本机不可达，未纳入
+- 全球新闻需要判断归属国：`CountryInference` **先看标题**（含 "Kenya:" 式标题前缀优先匹配，标题里的国名才是主角），标题无国名才退到摘要；判定不出且不在 21 国表内的（肯尼亚/坦桑尼亚等）落 GLOBAL 虚拟国家
+- 泛读测试过的源（BBC/Guardian/半岛/NYT/DW/Al Jazeera 等）在本机不可达，未纳入
 
 **② GDELT 主聚合层（21 个国家覆盖兜底）**
-1. `GET api.gdeltproject.org/api/v2/doc/doc?query=sourcelang:eng sourcecountry:{FIPS}&mode=artlist&timespan=1d`，免费无 key，`sourcecountry` 直接标注归属国（跳过标题推断）
+1. `GET api.gdeltproject.org/api/v2/doc/doc?query=sourcelang:eng sourcecountry:{FIPS}&mode=artlist&timespan=1d`，免费无 key，`sourcecountry` 直接标注归属国（跳过标题推断）；另有 **world 世界流**（不加国家过滤），推断失败的条目经 `CountryInference` 兜底后落入 GLOBAL
 2. **GDELT 用 FIPS 10-4 国家码而非 ISO**——俄罗斯 RS、德国 GM、澳大利亚 AS、西班牙 SP，用 ISO 会直接报 Invalid Country
 3. **全局节流 8 秒/次**（官方限流 1 次/5 秒，按出口 IP 计）；命中 429 **立即熔断、不做短退避重试**——GDELT 的封锁策略是封锁期内再次请求会重置封锁时钟，探测越频繁锁得越死。熔断时长按**连续 429 次数递增：30 分钟 → 2 小时 → 6 小时封顶**（固定 30 分钟的探测节奏恰好每半小时重置一次服务端时钟，实测会导致永远无法解封）；任何一次成功响应即清零计数。专用 30 秒超时（GDELT 慢查询常超 15 秒全局超时）
 4. 低质过滤：标题 < 30 字符的转载农场垃圾文直接丢弃；无摘要（入库 summary 为空）
@@ -422,9 +441,10 @@ curl -sL -o model.onnx $base/onnx/model.onnx
 5. **向量通道**（模型可用时）：新闻向量与事件语义中心的余弦相似度融合进词面分（`fuse`）——余弦 ≥0.82 直接并入（完全改写也能聚上）；0.72~0.82 需词面沾边（≥0.08）防"同题材不同事件"；词面通道行为完全不变。事件语义中心 = 成员向量的**运行均值**，随报道演进
 6. 命中则挂到已有事件下，否则新建事件；事件关键词随报道合并（上限 40 个）
 7. 每日 3:30 自动关闭 14 天无新报道的事件（ACTIVE → CLOSED）
-8. 前端 `EventTreePanel` 以**时间线**展示：全部报道（含起点，标「起点」徽标）按时间升序排列，节点带来源国标记与单行摘要——同一事件的多国报道演化一目了然
+8. 前端 `EventTreePanel` 以**时间线**展示：全部报道（含起点，标「起点」徽标）按时间升序排列，节点带来源国标记与单行摘要——同一事件的多国报道演化一目了然；大事件再按 `EventSectionizer` 的主题小节分组渲染（单条离群报道进「收容节」）
 9. **聚类质检**：管理面板「聚类质检」标签页随机抽 8 个活跃事件（`GET /api/admin/cluster/audit`），列出成员标题与归并得分
-10. **阈值标定**：`scripts/dev/cluster_tune.py` 用库里真实标题在内存里重放聚类（词面通道），改参数前先在这里试
+10. **跨事件对齐**（`CrossEventAlignmentService.java`）：不同国家流的相似事件按 0.78 强对齐阈值 + 实体锚点加分（`ANCHOR_BONUS=0.02`，只影响排序）输出合并审查建议（`GET /api/admin/alignment/suggestions`），**不自动合并**——对齐判错只多一条建议，自动合并判错会不可逆地污染统计与简报
+11. **阈值标定**：`scripts/dev/cluster_tune.py` 用库里真实标题在内存里重放聚类（词面通道），改参数前先在这里试
 
 **实测效果**：词面时代 3465 条 → 单条 83% / 平均 1.34；引入向量融合后 3540 条 → 2221 事件（平均 **1.59 条/事件**），最大事件 21 条，全量向量回填仅 11.7 秒（CPU）
 
@@ -467,9 +487,33 @@ curl -sL -o model.onnx $base/onnx/model.onnx
 
 1. 报告周期固定周一~周日；默认展示「最新数据所在周」，可切换历史周期
 2. 复用每日简报的聚合查询：报道数/事件数/新起事件数/危急数/国家数 + **上周环比**
-3. 内容：数字概览（含环比）、一句话信号、7 天趋势条形图、主题分布、Top 10 事件（跨度天数）、区域热度 Top 10（含上周对照）
+3. 内容：数字概览（含环比）、**LLM 综述**（`narrative`，见第 15 节；未配置 LLM 时此区块不显示）、一句话信号、7 天趋势条形图、主题分布、Top 10 事件（跨度天数）、区域热度 Top 10（含上周对照）
 4. 快照语义与简报一致：周期结束后冻结；进行中的周期每 60 分钟刷新；每周一 08:00 预生成上周完整报告
 5. 空周期返回 empty 而不落库，避免污染周期列表
+
+### 15. LLM 接入（免费 DeepSeek）
+
+**实现逻辑**（`LLMService.java`）：OpenAI 兼容协议，默认接入智谱 BigModel 的**免费档** `glm-4.5-flash`（DeepSeek 官方 API 无免费档；硅基流动 2026 起免费模型也要求账户有余额）。端点/模型/key 全部由 `.env` 的 `LLM_BASE_URL` / `LLM_MODEL` / `LLM_API_KEY` 决定，换平台无需改代码；**未配置时所有落点自动降级回原模板逻辑，主流程零依赖**。
+连续 3 次调用失败会自动熔断（常规 30 分钟、余额类 6 小时），成功一次即恢复。
+
+三个落点（全部有每日配额上限 `llm.daily-cap`，默认 300 次）：
+
+1. **GENERAL 语义分类兜底**（`NewsService.createNews`）：关键词表 → kNN 近邻投票 → LLM 三道漏斗。LLM 只在 kNN 未命中时调用，输出 JSON 分类并在 10 类白名单内校验，输出 GENERAL/无效/失败都保持原分类
+2. **简报头条摘要升级**（`BriefingService.upgradeHighlightSummaries`）：先按原逻辑生成全量候选并排序，再对选中头条按分数顺序做 LLM 摘要升级（预算 10 条/次），低分事件不消耗预算
+3. **周报叙述**（`WeeklyService.buildNarrative`）：统计数字 + Top 事件 → 2~3 段通讯社风格综述，前端在信号列表上方展示
+
+工程细节：R1 蒸馏模型输出带 `<think>` 思考块，交付前统一剥离；JSON 解析容忍代码块围栏与说明文字；调用失败只记日志返回 null，永不阻断入库/生成主流程。
+
+### 16. 采集健康度面板
+
+**实现逻辑**（`FetchHealthService.java` + `FetchHealthController.java` + AdminPage「采集健康」标签页）：
+
+- 实时明细为内存聚合（重启清零）：最近 **48 轮**（24h）采集明细、各源累计成功/失败、最近成功/失败时间与 HTTP 状态
+- **每轮快照落库**：`fetch_round` 表记录三通道新增量（媒体源/GDELT/国家源）、国家通道成败计数、GDELT 熔断标记，14 天过期自动清理（落库失败不影响采集主流程）
+- 每源成功/失败实时上报（`媒体·NPR World` / `国家·USA` / `GDELT`）
+- 状态卡片：采集中/空闲、GDELT 熔断截止时间、rss2json 冷却截止时间、LLM 可用性与今日调用数
+- 接口 `GET /api/admin/health/fetch`（实时，ADMIN）与 `GET /api/admin/health/fetch/history?days=N`（按日聚合历史趋势，内存聚合避免 JPQL 方言坑）
+- 前端实时状态 30 秒自刷新；顶部堆叠柱状图呈现近 7/14 日三通道采集趋势（5 分钟自刷新）
 
 ---
 
@@ -514,7 +558,7 @@ curl -sL -o model.onnx $base/onnx/model.onnx
 | 方法 | 路径 | 说明 |
 |------|------|------|
 | GET | `/api/events?days=14&limit=50` | 活跃事件列表（按最近活动倒序） |
-| GET | `/api/events/{id}` | 事件详情（含按时间升序的报道链） |
+| GET | `/api/events/{id}` | 事件详情（含按时间升序的报道链与主题分节） |
 | GET | `/api/briefing` | 每日简报（默认最近有数据的一天，支持 `?date=YYYY-MM-DD`） |
 | GET | `/api/briefing/dates?limit=14` | 有数据的最近日期列表 |
 | POST | `/api/admin/events/rebuild` | 全量重建事件聚类 | ADMIN |
@@ -558,6 +602,10 @@ curl -sL -o model.onnx $base/onnx/model.onnx
 | POST | `/api/admin/news` | 新增新闻 |
 | PUT | `/api/admin/news/{id}` | 编辑新闻（含配图） |
 | DELETE | `/api/admin/news/{id}` | 删除新闻（软删除） |
+| GET | `/api/admin/cluster/audit` | 聚类质检：随机抽样事件与归并得分 |
+| GET | `/api/admin/alignment/suggestions` | 跨事件对齐：合并审查建议列表 |
+| GET | `/api/admin/health/fetch` | 采集健康度实时状态 |
+| GET | `/api/admin/health/fetch/history?days=N` | 采集健康度按日聚合历史 |
 
 ---
 
@@ -645,6 +693,9 @@ security:
 参考 `.env.example` 填入：
 - `DB_PASSWORD` — MySQL 密码
 - `REMEMBER_ME_KEY` — 32+ 字符的随机密钥
+- `RSS2JSON_API_KEY`（可选）— 解除 rss2json 免费额度限流
+- `LLM_API_KEY` / `LLM_BASE_URL` / `LLM_MODEL`（可选）— 智谱 key（open.bigmodel.cn 注册即得，默认 `glm-4.5-flash` 免费档），启用摘要/分类/周报综述；不配置时自动模板降级
+- `RSS2JSON_API_KEY`（可选）— rss2json key（rss2json.com 注册即得，免费档 1 万次/天），配置后代理通道不再受限流
 
 ---
 
@@ -740,7 +791,7 @@ security:
 ### 数据初始化
 
 **初始数据**（`data.sql`）：
-- 21 个国家的基础信息（代码、名称、人口、GDP）
+- 21 个国家的基础信息（代码、名称、人口、GDP）+ `GLOBAL` 虚拟国家行（承接推断失败的全球流新闻，靠 code 判定、不加额外列）
 - 管理员账号：`admin` / `admin123`（密码已 BCrypt 加密）
 - 示例新闻数据
 
@@ -782,7 +833,7 @@ security:
 ### 已知限制
 
 - **GDELT（主聚合层）**：免费无 key，但限流按**出口 IP** 计（官方 1 次/5 秒，实际更敏感），且封锁期内再请求会**重置封锁时钟**——因此命中 429 立即熔断不重试，且熔断时长随连续 429 递增（30min→2h→6h），否则固定节奏的探测会让服务端封锁永远不过期；响应无摘要；`sourcecountry` 偶有媒体转驻地标注偏差
-- **rss2json.com**（第三通道）：免费额度对突发请求返回 **429**，采集已做退避（90 秒重试一次 → 冷却 10 分钟）与**国家源游标轮转**。彻底解除需配置 `RSS2JSON_API_KEY`。媒体源（NPR/France24/Sky/CBS/LA Times/Anadolu）全部直连，不受代理限流影响。
+- **rss2json.com**（第三通道）：免费额度对突发请求返回 **429**，采集已做退避（90 秒重试一次 → 冷却 10 分钟）与**国家源游标轮转**。彻底解除需配置 `RSS2JSON_API_KEY`。媒体源（NPR/France24/Sky/CBS/LA Times/Anadolu/Yonhap/AllAfrica）全部直连，不受代理限流影响。
 - **摘要覆盖不完整**：只有媒体源能提供真实摘要，GDELT/Google News 通道的 `summary` 为空，因此详情页摘要的覆盖率随媒体源占比增长（TextRank 事件级摘要只在多条真实摘要齐备时生效）
 - **向量模型**：`models/all-MiniLM-L6-v2/` 需手动下载（见「新闻数据采集与处理」）；缺失时分类退回关键词、聚类退回词面，功能不中断但效果降级
 - **数据累积**：关联图（`/api/news/correlations`）需要至少 2 个国家在多个日期共同出现，新闻量 < 100 时通常为空
@@ -793,3 +844,28 @@ security:
 ## 📄 许可
 
 本项目为学习/个人作品，视觉设计参考《明日方舟》官方官网风格，版权归鹰角网络所有。新闻数据来源于 Google News（公开 RSS）。
+---
+
+## 更新日志
+
+### 2026-11-07 智能化升级批次
+
+**事件语义层（聚类的延伸）**
+- `service/EventSectionizer.java`：事件内部分节——事件成员量增大后按 0.50 阈值二次增量聚类划分主题小节（≥2 成员出节，单条离群报道进"收容节"），节名回查原词形标题，前端事件详情按节分组渲染
+- `service/CrossEventAlignmentService.java`：跨事件对齐——不同国家流的相似事件按 0.78 强对齐阈值（比聚类的 0.82 更严：对齐判错只多一条审查建议，合并判错会污染统计）+ 实体锚点加分（ANCHOR_BONUS=0.02，只影响排序）输出合并审查建议，不自动合并
+
+**全球聚合流**
+- 采集失败的新闻经标题/摘要别名评分（`util/CountryInference.java`）自动推断国家归属，无法判定者归入 GLOBAL 虚拟国家统一展示（country 表虚拟行，列表/地图/图层排除、详情保留）
+- 独立上游扩容：Yonhap（韩联社）、AllAfrica 直连采集；AllAfrica 的 "Kenya:" 式标题前缀已纳入归属推断，RDF 源 `dc:date` 发布时间有解析回退
+- `fetch_round` 表落库每轮采集快照（三通道新增量、国家成败计数、GDELT 熔断标记，14 天过期清理）
+
+**采集健康度监控**
+- `service/FetchHealthService.java` + `controller/FetchHealthController.java`：`GET /api/admin/health/fetch/history?days=N` 按日聚合历史趋势
+- 管理端顶部新增堆叠柱状图（近 7/14 日三通道采集趋势，5 分钟自刷新）
+
+**质量保障**
+- 单元测试扩充至 165 个（国家归属推断、事件聚类分节、对齐阈值边界、RSS 多格式解析等），全部通过
+
+**部署备忘**
+- 沙盒/容器环境若注入 `SERVER__PORT` 环境变量，启动需显式覆盖：`mvn -o spring-boot:run -Dspring-boot.run.jvmArguments="-Dserver.port=8080"`
+- 前端构建产物输出到 `src/main/resources/static`，改前端后无需重启 JVM：执行 `cp -r src/main/resources/static/. target/classes/static/` 同步即生效

@@ -16,7 +16,11 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
@@ -38,19 +42,26 @@ public class NewsService {
     private final EventClusterService eventClusterService;
     private final EmbeddingService embeddingService;
     private final EmbeddingKnnClassifier embeddingKnnClassifier;
+    private final LLMService llmService;
+    /** 手工事务模板：入库事务只包实体装配与 save，LLM 分类等在事务外完成 */
+    private final TransactionTemplate txTemplate;
 
     public NewsService(NewsItemRepository newsItemRepository,
                        CountryRepository countryRepository,
                        SseBroadcaster sseBroadcaster,
                        EventClusterService eventClusterService,
                        EmbeddingService embeddingService,
-                       EmbeddingKnnClassifier embeddingKnnClassifier) {
+                       EmbeddingKnnClassifier embeddingKnnClassifier,
+                       LLMService llmService,
+                       PlatformTransactionManager txManager) {
         this.newsItemRepository = newsItemRepository;
         this.countryRepository = countryRepository;
         this.sseBroadcaster = sseBroadcaster;
         this.eventClusterService = eventClusterService;
         this.embeddingService = embeddingService;
         this.embeddingKnnClassifier = embeddingKnnClassifier;
+        this.llmService = llmService;
+        this.txTemplate = new TransactionTemplate(txManager);
     }
 
     /**
@@ -266,9 +277,12 @@ public class NewsService {
         Map<LocalDate, Set<String>> countriesByDate = new LinkedHashMap<>();
         for (NewsItem item : recentNews) {
             if (item.getPublishedAt() != null) {
+                String code = item.getCountry().getCode();
+                // 全球流没有地理主体，与每个国家都会共现，留在图里会变成连接一切的中心节点
+                if (Country.GLOBAL.equals(code)) continue;
                 LocalDate date = item.getPublishedAt().toLocalDate();
                 countriesByDate.computeIfAbsent(date, k -> new HashSet<>())
-                        .add(item.getCountry().getCode());
+                        .add(code);
             }
         }
 
@@ -335,8 +349,9 @@ public class NewsService {
 
     // ============ 写操作 ============
 
-    @Transactional
     public NewsItemDTO createNews(CreateNewsRequest request) {
+        // 下面三段都在事务外执行：国家查询、ONNX 向量化、语义分类（可能调 LLM，单次 4~20 秒）。
+        // 若放进事务，每条入库都会占着数据库连接几十秒，采集一轮几十条就能把连接池拖住。
         Country country = countryRepository.findByCode(request.getCountryCode().toUpperCase())
                 .orElseThrow(() -> new IllegalArgumentException("国家不存在: " + request.getCountryCode()));
 
@@ -348,15 +363,27 @@ public class NewsService {
 
         String tag = request.getTag() != null ? request.getTag().toUpperCase() : "GENERAL";
         if ("GENERAL".equals(tag)) {
-            // 关键词表没认出的新闻，用 kNN 在存量已分类样本上兜底一把；
-            // 邻居票数/相似度不够有信心时保持 GENERAL，宁缺毋滥。
+            // 两道语义兜底：先 kNN（存量样本近邻投票，毫秒级），未命中再 LLM（真正读懂内容，秒级+有日配额）。
+            // 两道都放弃才保持 GENERAL，宁缺毋滥。
             Optional<String> inferred = embeddingKnnClassifier.classify(embedText, vec);
             if (inferred.isPresent()) {
                 tag = inferred.get();
                 log.info("PRTS TAG: kNN 兜底分类 {} - {}", tag, request.getTitle());
+            } else {
+                Optional<String> llmTag = llmService.classifyTag(request.getTitle(), request.getSummary());
+                if (llmTag.isPresent()) {
+                    tag = llmTag.get();
+                    log.info("PRTS TAG: LLM 语义分类 {} - {}", tag, request.getTitle());
+                }
             }
         }
 
+        final String resolvedTag = tag;
+        return txTemplate.execute(status -> persistNews(request, country, vec, resolvedTag));
+    }
+
+    /** 事务内部分：仅实体装配与落库（毫秒级），分类与向量已在外层算好 */
+    private NewsItemDTO persistNews(CreateNewsRequest request, Country country, float[] vec, String tag) {
         NewsItem item = new NewsItem();
         item.setCountry(country);
         item.setTitle(request.getTitle());

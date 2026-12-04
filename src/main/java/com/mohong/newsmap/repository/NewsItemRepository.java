@@ -76,8 +76,8 @@ public interface NewsItemRepository extends JpaRepository<NewsItem, Long> {
            "WHERE n.isActive = true ORDER BY n.publishedAt ASC, n.id ASC")
     List<NewsItem> findAllActiveOldestFirst();
 
-    /** 某事件下的全部报道（树的子节点，按时间升序） */
-    @Query("SELECT n FROM NewsItem n WHERE n.event.id = :eventId AND n.isActive = true " +
+    /** 某事件下的全部报道（树的子节点，按时间升序）。fetch 国家：detail 接口要读 n.country.code，且无打开会话 */
+    @Query("SELECT n FROM NewsItem n JOIN FETCH n.country WHERE n.event.id = :eventId AND n.isActive = true " +
            "ORDER BY n.publishedAt ASC, n.id ASC")
     List<NewsItem> findActiveByEventId(@Param("eventId") Long eventId);
 
@@ -138,6 +138,11 @@ public interface NewsItemRepository extends JpaRepository<NewsItem, Long> {
     List<Object[]> countSeverityByRange(@Param("start") LocalDateTime start,
                                         @Param("end") LocalDateTime end);
 
+    /**
+     * 按国家统计报道量。**故意保留「全球」行**：它是真实存在的归属，
+     * 抹掉会让简报/周报的总量与增速失真；「全球」占比本身也是有用信号
+     * （占比越高说明越多新闻无法归到单一国家）。
+     */
     @Query("SELECT n.country.code, n.country.nameCn, COUNT(n) FROM NewsItem n WHERE n.isActive = true " +
            "AND n.publishedAt >= :start AND n.publishedAt < :end " +
            "GROUP BY n.country.code, n.country.nameCn ORDER BY COUNT(n) DESC")

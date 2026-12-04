@@ -14,7 +14,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -22,6 +24,10 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
 
 /**
@@ -60,29 +66,59 @@ public class BriefingService {
     private final DailyBriefingRepository briefingRepository;
     private final ObjectMapper objectMapper;
     private final TextRankService textRankService;
+    private final LLMService llmService;
+    private final TransactionTemplate txTemplate;
+    /** 头条摘要升级专用单线程池：LLM 慢（每条约 10s），不能挡住简报接口的首屏响应 */
+    private final ExecutorService llmUpgradePool = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "briefing-llm-upgrade");
+        t.setDaemon(true);
+        return t;
+    });
+    /** 同一时刻只允许一个升级任务，避免并发请求重复烧配额 */
+    private final AtomicBoolean upgradeRunning = new AtomicBoolean(false);
+    /**
+     * 事件摘要缓存：key=eventId，value=[报道数签名, LLM 摘要]。
+     * 简报每 15 分钟刷新一次，若不复用，同一批头条一天会被反复重写 90 多次、烧穿日配额；
+     * 报道数变化（说明有新增报道）时才重新生成。
+     */
+    private final Map<Long, String[]> summaryCache = new ConcurrentHashMap<>();
+    private static final int SUMMARY_CACHE_LIMIT = 800;
+
+    /** 单次简报生成的 LLM 摘要预算：只升级头条，避免预算消耗在低分事件上 */
+    private static final int LLM_SUMMARY_BUDGET = 10;
 
     public BriefingService(NewsItemRepository newsItemRepository,
                            NewsEventRepository eventRepository,
                            DailyBriefingRepository briefingRepository,
                            ObjectMapper objectMapper,
-                           TextRankService textRankService) {
+                           TextRankService textRankService,
+                           LLMService llmService,
+                           PlatformTransactionManager txManager) {
         this.newsItemRepository = newsItemRepository;
         this.eventRepository = eventRepository;
         this.briefingRepository = briefingRepository;
         this.objectMapper = objectMapper;
         this.textRankService = textRankService;
+        this.llmService = llmService;
+        this.txTemplate = new TransactionTemplate(txManager);
     }
 
     /**
      * 取指定日期的简报；date 为空时取「最近有数据的一天」。
      * 命中未过期的快照直接返回，否则重算并落库。
      */
-    @Transactional
     public BriefingDTO get(String dateParam) {
         LocalDate date = resolveDate(dateParam);
-        LocalDate today = LocalDate.now(ZONE);
+        // 事务内只做查询/组装/落库（毫秒级）；LLM 摘要升级放到事务外，
+        // 否则 10 条头条 × 最长 60s 会让一个事务占着数据库连接好几分钟。
+        BuildResult built = txTemplate.execute(status -> loadOrBuild(date));
+        return applyLlmSummaries(built);
+    }
 
+    /** 事务内部分：命中快照直接返回，否则重算并落库 */
+    private BuildResult loadOrBuild(LocalDate date) {
         Optional<DailyBriefing> snapshot = briefingRepository.findByBriefDate(date);
+        BriefingDTO previous = null;
         if (snapshot.isPresent()) {
             DailyBriefing saved = snapshot.get();
             // 刷新基准是「最新数据日」而不是日历日：凌晨 0 点后数据往往还停在昨天，
@@ -94,15 +130,55 @@ public class BriefingService {
                     && Optional.ofNullable(saved.getGeneratedAt())
                             .orElse(LocalDateTime.MIN)
                             .isBefore(LocalDateTime.now(ZONE).minusMinutes(TODAY_REFRESH_MINUTES));
-            if (!refreshDue) {
-                BriefingDTO cached = deserialize(saved);
-                if (cached != null) return cached;
-            }
+            previous = deserialize(saved);
+            if (!refreshDue && previous != null) return BuildResult.cached(previous, date);
         }
 
-        BriefingDTO dto = build(date, today);
-        persist(date, dto);
-        return dto;
+        BuildResult built = buildWithMeta(date, LocalDate.now(ZONE));
+        // 同一事件沿用上一版 LLM 摘要：刷新时先落库的 dto 用的是原始摘要，
+        // 若直接覆盖快照，后台升级完成前（约 10 秒/条）所有请求都会退回原始摘要。
+        inheritHighlightSummaries(previous, built.dto());
+        persist(date, built.dto());
+        return built;
+    }
+
+    /** 事件未变时沿用上一版 LLM 摘要，避免刷新窗口期摘要退回原文 */
+    private static void inheritHighlightSummaries(BriefingDTO previous, BriefingDTO current) {
+        if (previous == null || previous.getHighlights() == null || current.getHighlights() == null) return;
+        java.util.Map<Long, String> prev = new java.util.HashMap<>();
+        for (BriefingHighlightDTO h : previous.getHighlights()) {
+            if (h.getEventId() != null && h.getSummary() != null && !h.getSummary().isBlank()) {
+                prev.put(h.getEventId(), h.getSummary());
+            }
+        }
+        if (prev.isEmpty()) return;
+        for (BriefingHighlightDTO h : current.getHighlights()) {
+            String kept = prev.get(h.getEventId());
+            if (kept != null) h.setSummary(kept);
+        }
+    }
+
+    /**
+     * 事务外：头条摘要升级改为后台单线程异步执行。
+     * 本次请求立即返回（摘要为 TextRank/标题拼接的原值），升级完成后回写快照，
+     * 后续请求即可拿到 LLM 版本——避免每 15 分钟刷新时把接口阻塞一分多钟。
+     */
+    private BriefingDTO applyLlmSummaries(BuildResult built) {
+        if (built == null) return null;
+        if (!built.upgradePending() || !llmService.available()) return built.dto();
+        if (!upgradeRunning.compareAndSet(false, true)) return built.dto();
+        llmUpgradePool.submit(() -> {
+            try {
+                upgradeHighlightSummaries(built.dto().getHighlights(), built.titleById(), built.summaryById());
+                txTemplate.executeWithoutResult(status -> persist(built.date(), built.dto()));
+                log.info("BRIEFING: 头条摘要 LLM 升级完成 {}（后台任务）", built.date());
+            } catch (Exception e) {
+                log.warn("BRIEFING: 头条摘要 LLM 升级失败 {} - {}", built.date(), e.getMessage());
+            } finally {
+                upgradeRunning.set(false);
+            }
+        });
+        return built.dto();
     }
 
     /** 有数据的最近若干天，供前端日期切换 */
@@ -122,13 +198,15 @@ public class BriefingService {
     }
 
     /** 强制重算（管理员用）：删掉旧快照后重建并落库（与 WeeklyService.regenerate 行为一致） */
-    @Transactional
     public BriefingDTO regenerate(String dateParam) {
         LocalDate date = resolveDate(dateParam);
-        briefingRepository.findByBriefDate(date).ifPresent(briefingRepository::delete);
-        BriefingDTO dto = build(date, LocalDate.now(ZONE));
-        persist(date, dto);
-        return dto;
+        BuildResult built = txTemplate.execute(status -> {
+            briefingRepository.findByBriefDate(date).ifPresent(briefingRepository::delete);
+            BuildResult b = buildWithMeta(date, LocalDate.now(ZONE));
+            persist(date, b.dto());
+            return b;
+        });
+        return applyLlmSummaries(built);
     }
 
     /**
@@ -147,8 +225,25 @@ public class BriefingService {
 
     // ==================== 构建 ====================
 
-    /** 构建简报内容（由本类内部的 get/regenerate 调用，事务由调用方提供） */
+    /** 构建简报内容（兼容入口；LLM 升级由调用方在事务外单独触发） */
     protected BriefingDTO build(LocalDate date, LocalDate today) {
+        return buildWithMeta(date, today).dto();
+    }
+
+    /**
+     * 构建结果：除 DTO 外带上头条摘要升级所需的标题/摘要映射。
+     * upgradePending 表示是否需要调用 LLM（事务提交后再做，避免长事务）。
+     */
+    private record BuildResult(BriefingDTO dto, LocalDate date,
+                               Map<Long, String> titleById, Map<Long, String> summaryById,
+                               boolean upgradePending) {
+        static BuildResult cached(BriefingDTO dto, LocalDate date) {
+            return new BuildResult(dto, date, Map.of(), Map.of(), false);
+        }
+    }
+
+    /** 构建简报内容（由本类内部的 get/regenerate 在事务内调用） */
+    private BuildResult buildWithMeta(LocalDate date, LocalDate today) {
         LocalDateTime start = date.atStartOfDay();
         LocalDateTime end = start.plusDays(1);
 
@@ -205,7 +300,7 @@ public class BriefingService {
             dto.setHighlights(List.of());
             dto.setSections(List.of());
             dto.setCountries(List.of());
-            return dto;
+            return new BuildResult(dto, date, Map.of(), Map.of(), false);
         }
 
         // 事件 -> 标题映射（一句话摘要用），一次批量查询避免逐事件查库
@@ -251,7 +346,11 @@ public class BriefingService {
         dto.setStats(stats);
         dto.setSignals(buildSignals(stats, countries, candidates));
         dto.setEmpty(false);
-        return dto;
+
+        // 只有「有头条且至少一条头条由 ≥2 篇报道支撑」时才值得调 LLM
+        boolean upgradePending = dto.getHighlights() != null && dto.getHighlights().stream()
+                .anyMatch(h -> h.getNewsIds() != null && h.getNewsIds().size() >= 2);
+        return new BuildResult(dto, date, titleById, summaryById, upgradePending);
     }
 
     /**
@@ -347,6 +446,45 @@ public class BriefingService {
         dto.setScore(score(dto, isNew));
         dto.setReasons(explain(dto, isNew));
         return dto;
+    }
+
+    /**
+     * 头条摘要 LLM 升级：对选中的头条（按分数顺序，预算内）用 LLM 把多条报道
+     * 提炼成 2 句事件级摘要；LLM 不可用/失败时保留原摘要（TextRank/标题拼接），零降级风险。
+     */
+    private void upgradeHighlightSummaries(List<BriefingHighlightDTO> highlights,
+                                           Map<Long, String> titleById, Map<Long, String> summaryById) {
+        if (highlights == null || highlights.isEmpty() || !llmService.available()) return;
+        int budget = LLM_SUMMARY_BUDGET;
+        for (BriefingHighlightDTO dto : highlights) {
+            List<Long> newsIds = dto.getNewsIds();
+            if (newsIds == null || newsIds.size() < 2) continue;
+
+            // 报道数没变就复用上次结果，不重复调用 LLM
+            String signature = String.valueOf(newsIds.size());
+            String[] cached = summaryCache.get(dto.getEventId());
+            if (cached != null && signature.equals(cached[0])) {
+                dto.setSummary(cached[1]);
+                continue;
+            }
+            if (budget <= 0) break;
+
+            List<String> titles = new ArrayList<>();
+            List<String> summaries = new ArrayList<>();
+            for (Long id : newsIds) {
+                titles.add(titleById.getOrDefault(id, ""));
+                summaries.add(summaryById.get(id));
+            }
+            String llmSummary = llmService.eventSummary(dto.getTitle(), titles, summaries);
+            if (llmSummary != null && !llmSummary.isBlank()) {
+                dto.setSummary(llmSummary);
+                budget--;
+                if (summaryCache.size() > SUMMARY_CACHE_LIMIT) summaryCache.clear();
+                summaryCache.put(dto.getEventId(), new String[]{signature, llmSummary});
+                log.debug("BRIEFING: 头条摘要 LLM 升级 eventId={} - {}", dto.getEventId(),
+                        llmSummary.substring(0, Math.min(40, llmSummary.length())));
+            }
+        }
     }
 
     /**

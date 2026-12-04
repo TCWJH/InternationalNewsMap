@@ -474,9 +474,8 @@ public class EventClusterService {
 
     /** 标签是否可能属于同一事件：相同、任一为空或任一为 GENERAL 都放行 */
     static boolean tagsCompatible(String a, String b) {
-        if (a == null || b == null) return true;
-        if (a.equalsIgnoreCase(b)) return true;
-        return "GENERAL".equalsIgnoreCase(a) || "GENERAL".equalsIgnoreCase(b);
+        // 规则抽到 util.TagCompatibility：跨事件对齐与聚类共用同一份判定
+        return com.mohong.newsmap.util.TagCompatibility.compatible(a, b);
     }
 
     // ============ 关键词与相似度（包私有，便于单元测试） ============

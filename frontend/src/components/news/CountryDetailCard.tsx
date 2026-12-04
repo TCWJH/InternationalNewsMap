@@ -38,7 +38,8 @@ export function CountryDetailCard({ country }: Props) {
             <span className={styles.infoValue}>${country.gdpBillions.toFixed(0)}B</span>
           </div>
         )}
-        {country.riskScore != null && (
+        {/* 全球流不是国家，没有风险分可比，显示 0/100 会误导 */}
+        {!country.global && country.riskScore != null && (
           <div className={styles.infoItem}>
             <span className={styles.infoLabel}>RISK</span>
             <span className={`${styles.infoValue} ${riskClass}`}>
