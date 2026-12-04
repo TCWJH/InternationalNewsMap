@@ -1,54 +1,92 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useUiStore } from '@/stores/uiStore';
 import styles from './LoadingScreen.module.css';
 
+/**
+ * 开屏动画 — 严格复刻终末地官网 __00-Loading 组件（扒取的真实 CSS/JS 参数）：
+ *   container #141414；背景图 boot-bg.jpg（官网原始等高线地形图）blur 随进度 8→0px
+ *   Logo 白色方块 left:64.45% top:30.7%，尺寸 264×268px@2560（10.3vw）
+ *   moreDeco（黄三角 + deco 点阵 + 分隔线 + 标语）left:64.45% top:66%
+ *   进度：左侧 20px 黄竖条从上往下填充，数字沿竖条右侧 top=progress% 下移（tween .5s）
+ *   离场：opacity 1s delay 1.4s
+ * 文案为本项目世界新闻主题，视觉结构/动效/资源对齐官网。
+ */
 export function LoadingScreen() {
   const isVisible = useUiStore((s) => s.isLoadingScreenVisible);
   const hide = useUiStore((s) => s.hideLoadingScreen);
   const [progress, setProgress] = useState(0);
   const [hidden, setHidden] = useState(false);
+  const valueRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!isVisible) return;
-
     const timer = setInterval(() => {
       setProgress((prev) => {
-        const next = prev + Math.floor(Math.random() * 12) + 1;
-        if (next >= 100) {
-          clearInterval(timer);
-          setTimeout(() => {
-            setHidden(true);
-            hide();
-          }, 600);
-          return 100;
-        }
-        return next;
+        const next = prev + Math.floor(Math.random() * 6) + 1;
+        return next >= 100 ? 100 : next;
       });
     }, 60);
-
     return () => clearInterval(timer);
-  }, [isVisible, hide]);
+  }, [isVisible]);
+
+  useEffect(() => {
+    if (progress < 100) return;
+    if (valueRef.current) valueRef.current.textContent = '100';
+    const t1 = setTimeout(() => setHidden(true), 1500);
+    const t2 = setTimeout(() => hide(), 2400);
+    return () => { clearTimeout(t1); clearTimeout(t2); };
+  }, [progress, hide]);
 
   if (!isVisible && hidden) return null;
 
-  // 终端启动文案：随进度切换，营造 PRTS 开机自检氛围
-  const bootLines = [
-    '> ESTABLISHING SATELLITE UPLINK ...',
-    '> LOADING GLOBAL INTEL DATA ...',
-    '> SYNCING THREAT MATRIX ...',
-    '> TERMINAL READY — WELCOME, OPERATOR',
-  ];
-  const bootLine = bootLines[Math.min(Math.floor(progress / 25), 3)];
+  // 官网 JS：blur(8 - progress/100 * 8 px)，tween .5s（CSS transition 等效）
+  const bgBlur = 8 - (progress / 100) * 8;
 
   return (
-    <div className={`${styles.loadingScreen} ${hidden ? styles.hidden : ''}`}>
-      <div className={styles.logo}>NEWSMAP</div>
-      <div className={styles.subtitle}>GLOBAL INTELLIGENCE SYSTEM</div>
-      <div className={styles.progressTrack}>
-        <div className={styles.progressFill} style={{ width: `${progress}%` }} />
+    <div className={`${styles.container} ${hidden ? styles.leaving : ''}`}>
+      {/* 官网原始等高线地形背景：模糊度随进度递减（0% 全糊 → 100% 清晰） */}
+      <div className={styles.bg} style={{ filter: `blur(${bgBlur.toFixed(2)}px)` }} />
+
+      {/* 官网 Logo 结构：白色艺术字直接压底（无白框）+ 右下角实心白色方块内嵌深色英文 */}
+      <div className={styles.logo}>
+        <div className={styles.logoSeries}>国际新闻地图</div>
+        <div className={styles.titleMain}>
+          <div className={styles.titleRow1}>寰宇</div>
+          <div className={styles.titleRow2}>
+            <span className={styles.titleChar}>志</span>
+            <div className={styles.sideBlock}>
+              <span>GLOBAL</span>
+              <span>CHRONICLE</span>
+            </div>
+          </div>
+        </div>
       </div>
-      <div className={styles.percent}>{progress}%</div>
-      <div className={styles.bootLine}>{bootLine}</div>
+
+      {/* 官网 moreDeco：left 64.45% / top 66% —— 黄三角 + deco 点阵 + 分隔线 + 标语 */}
+      <div className={styles.moreDeco}>
+        <span className={styles.triangles} aria-hidden="true" />
+        <div className={styles.decoRow}>
+          <span className={styles.deco} aria-hidden="true" />
+          <span className={styles.subText}>WORLD NEWS · LIVE FEED</span>
+        </div>
+        <div className={styles.divider} />
+        <div className={styles.slogan}>OVER THE WORLD / INTO THE NEWS</div>
+      </div>
+
+      {/* 官网 progress：左侧 20px 竖条 + 数字 top=progress% 沿条下移 */}
+      <div className={styles.progress}>
+        <div className={styles.progressBar} style={{ height: `${progress}%` }} />
+        <div className={styles.progressText} style={{ top: `${progress}%` }}>
+          <div className={styles.core}>
+            <div className={styles.tick} />
+            <div className={styles.valueRow}>
+              <div className={styles.value} ref={valueRef}>{progress}</div>
+              <div className={styles.symbol}>%</div>
+            </div>
+            <div className={styles.loadingText}>loading...</div>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

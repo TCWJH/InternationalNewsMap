@@ -72,7 +72,7 @@ public class SecurityConfig {
                 .requestMatchers("/admin", "/profile").authenticated()
                 // 静态资源
                 .requestMatchers("/css/**", "/js/**", "/audio/**", "/data/**", "/lib/**", "/uploads/**", "/static/**", "/assets/**").permitAll()
-                .requestMatchers("/index.html", "/", "/*.ico", "/*.png", "/*.svg").permitAll()
+                .requestMatchers("/index.html", "/", "/*.ico", "/*.png", "/*.svg", "/*.jpg", "/*.jpeg", "/*.webp").permitAll()
                 // Admin API 需要管理员角色
                 .requestMatchers("/api/admin/**").hasRole("ADMIN")
                 // 新闻图片上传需要管理员

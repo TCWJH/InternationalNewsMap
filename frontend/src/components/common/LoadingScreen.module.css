@@ -1,65 +1,253 @@
-.loadingScreen {
+/* ============================================================
+   开屏动画 — 严格复刻终末地官网 __00-Loading 组件
+   所有参数来自扒取的官网真实 CSS（2560×1440 设计稿 → vw/vh 换算）：
+   container #141414 / 黄 #fffa00 / bg blur(8→0px)
+   logo left:64.45% top:30.7% 16.5rem(=10.3vw)
+   moreDeco left:64.45% top:66% / divider 70rem 高2px 渐变.1
+   progress 左侧 1.25rem(20px) 竖条 / progressText left:3.125rem top=进度%
+   value 4.375rem / symbol 3.25rem
+   ============================================================ */
+
+.container {
+  --boot-yellow: #fffa00;
   position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: var(--bg-primary);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
+  inset: 0;
+  background-color: #141414;
+  color: #fff;
   z-index: 9999;
-  transition: opacity 0.8s ease;
+  overflow: hidden;
+  font-family: var(--font-sans);
 }
 
-.loadingScreen.hidden {
+/* 官网 bg：原始等高线地形图 cover 居中，blur 由 JS 按进度递减 */
+.bg {
+  position: absolute;
+  inset: 0;
+  background-image: url('/InternationalNewsMap/boot-bg.jpg');
+  background-size: cover;
+  background-position: 50% 50%;
+  background-repeat: no-repeat;
+  transition: filter 0.5s ease;
+  will-change: filter;
+}
+
+/* Logo 区：白色艺术字直接压深底（官网手法：无白框包字，仅右下角实心白方块） */
+.logo {
+  position: absolute;
+  left: 64.45%;
+  top: 29%;
+  width: 11.5vw;
+  user-select: none;
+}
+
+/* 系列小字（对应官网「明日方舟」位）：粗体、紧距 */
+.logoSeries {
+  font-size: clamp(10px, 1.1vw, 26px);
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: #fcfcfc;
+  margin-bottom: 1vh;
+}
+
+/* 超大白色艺术字：超粗黑体 + 笔画加粗 + 紧行距紧字距（官网字约5.1vw） */
+.titleMain {
+  font-family: 'Microsoft YaHei', 'Noto Sans SC', 'PingFang SC', var(--font-sans);
+  font-size: 5.1vw;
+  font-weight: 900;
+  line-height: 0.98;
+  letter-spacing: -0.08em;
+  color: #fcfcfc;
+  -webkit-text-stroke: 0.022em currentColor;
+  transform: scaleY(1.05);
+  transform-origin: top left;
+}
+
+.titleRow1 {
+  display: block;
+}
+
+/* 第二行：单字 + 右侧实心白色方块（内嵌深色英文，对应官网 ARKNIGHTS ENDFIELD 块） */
+.titleRow2 {
+  display: flex;
+  align-items: stretch;
+  gap: 0.1em;
+}
+
+.titleChar {
+  display: block;
+}
+
+.sideBlock {
+  -webkit-text-stroke: 0;
+  flex: 1;
+  background: #fcfcfc;
+  color: #141414;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 0.14em 0.2em 0.12em;
+  font-family: var(--font-sans);
+  font-size: clamp(9px, 0.82vw, 22px);
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  line-height: 1.3;
+}
+
+/* 官网 moreDeco：left 64.453125% top 59.375rem(66vh)，white-space nowrap */
+.moreDeco {
+  position: absolute;
+  left: 64.45%;
+  top: 66%;
+  white-space: nowrap;
+}
+
+/* 官网 triangles：abs left:-3.375rem top:1.5rem，1.4375×1.3125rem，官网黄三角 SVG */
+.triangles {
+  position: absolute;
+  left: -3.375vw;
+  top: 1.5vh;
+  width: 0.9vw;
+  aspect-ratio: 23 / 21;
+  background-image: url('/InternationalNewsMap/boot-tri.svg');
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+}
+
+/* 官网 deco：8.8125rem×4rem 点阵图 + 旁边小字 */
+.decoRow {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.7vw;
+}
+
+.deco {
+  width: 5.51vw;
+  aspect-ratio: 141 / 64;
+  background-image: url('/InternationalNewsMap/boot-deco.svg');
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  flex: none;
+}
+
+.subText {
+  font-size: clamp(8px, 0.58vw, 15px);
+  letter-spacing: 0.12em;
+  color: #8a8a8a;
+  padding-bottom: 0.3vh;
+}
+
+/* 官网 divider：width 70rem margin-left -21.625rem 高 2px 渐变(峰值 .1) */
+.divider {
+  margin-top: 1.25vw;
+  margin-left: -13.52vw;
+  margin-bottom: 0.6vw;
+  width: 43.75vw;
+  height: 2px;
+  background-image: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0,
+    rgba(255, 255, 255, 0.1) 50%,
+    rgba(255, 255, 255, 0) 100%
+  );
+}
+
+/* 官网 slogan：1.5rem(24px@2560=0.94vw) */
+.slogan {
+  font-size: clamp(9px, 0.94vw, 26px);
+  letter-spacing: 0.02em;
+  color: #fff;
+}
+
+/* 官网 progress（横屏）：left 0 top 0 width 1.25rem(20px) 全高 */
+.progress {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: clamp(10px, 0.78vw, 20px);
+  height: 100%;
+}
+
+.progressBar {
+  width: 100%;
+  background-color: var(--boot-yellow);
+  transition: height 0.5s ease;
+}
+
+/* 官网 progressText：left 3.125rem(50px)，top 由 JS = 进度%（tween .5s） */
+.progressText {
+  position: absolute;
+  left: 3.125vw;
+  height: 0;
+  transition: top 0.5s ease;
+}
+
+/* 官网 core：color #fffa00 */
+.core {
+  position: absolute;
+  left: 0;
+  bottom: 1.625vh;
+  color: var(--boot-yellow);
+  line-height: 1;
+  user-select: none;
+}
+
+.valueRow {
+  display: flex;
+  align-items: flex-start;
+}
+
+/* 官网 value：4.375rem(70px@2560=2.73vw) / symbol：3.25rem(2.03vw) */
+.value {
+  font-size: clamp(28px, 2.73vw, 78px);
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+
+.symbol {
+  font-size: clamp(18px, 2.03vw, 58px);
+  font-weight: 400;
+  margin-top: 0.2vh;
+}
+
+/* 官网数字上方的小黄杠 */
+.tick {
+  width: 0.19vw;
+  min-width: 3px;
+  height: 1.4vh;
+  background: var(--boot-yellow);
+  margin-bottom: 0.8vh;
+}
+
+.loadingText {
+  font-size: clamp(9px, 0.55vw, 15px);
+  letter-spacing: 0.08em;
+  margin-top: 0.6vh;
+  color: #8a8a8a;
+}
+
+/* 官网离场：transition opacity 1s 1.4s */
+.leaving {
+  transition: opacity 1s 1.4s;
   opacity: 0;
   pointer-events: none;
 }
 
-.logo {
-  font-family: var(--font-mono);
-  font-size: var(--text-2xl);
-  font-weight: 700;
-  color: var(--accent-primary);
-  letter-spacing: 0.1em;
-  margin-bottom: var(--space-lg);
-}
-
-.subtitle {
-  font-family: var(--font-mono);
-  font-size: var(--text-sm);
-  color: var(--text-muted);
-  margin-bottom: var(--space-xl);
-}
-
-.progressTrack {
-  width: 200px;
-  height: 3px;
-  background: var(--bg-elevated);
-  border-radius: 2px;
-  overflow: hidden;
-}
-
-.progressFill {
-  height: 100%;
-  background: var(--accent-primary);
-  border-radius: 2px;
-  transition: width 0.1s ease;
-}
-
-.percent {
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  color: var(--text-secondary);
-  margin-top: var(--space-sm);
-}
-.bootLine {
-  margin-top: var(--space-md);
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  color: var(--accent-primary);
-  letter-spacing: 0.08em;
-  opacity: 0.85;
+@media (max-width: 768px) {
+  .logo {
+    left: 50%;
+    top: 30%;
+    width: 40vw;
+    transform: translateX(-50%);
+  }
+  .titleMain {
+    font-size: 17vw;
+  }
+  .moreDeco {
+    left: 50%;
+    top: 62%;
+  }
+  .divider {
+    width: 60vw;
+    margin-left: -18vw;
+  }
 }
