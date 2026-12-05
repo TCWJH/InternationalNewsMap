@@ -89,11 +89,15 @@ export function OverviewPanel() {
   // 内置筛选：态势级别（原侧边栏"态势等级"分组并入覆盖层）+ 国家/地区
   const [sevFilter, setSevFilter] = useState<'ALL' | 'CRIT' | 'WARN' | 'STBL'>('ALL');
   const [countryFilter, setCountryFilter] = useState('ALL');
-  useEffect(() => {
+  // 切换分类/区域时重置分页与筛选（渲染期调整模式，避免 effect 内同步 setState）
+  const scope = overview ? `${overview.mode}:${overview.key}` : '';
+  const [prevScope, setPrevScope] = useState(scope);
+  if (prevScope !== scope) {
+    setPrevScope(scope);
     setLimit(PAGE_SIZE);
     setSevFilter('ALL');
     setCountryFilter('ALL');
-  }, [overview?.mode, overview?.key]);
+  }
 
   const baseItems = useMemo(() => {
     if (!overview || !newsMap) return [];

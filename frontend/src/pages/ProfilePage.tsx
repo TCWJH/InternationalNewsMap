@@ -28,13 +28,14 @@ export function ProfilePage() {
     if (isAuthenticated) fetchProfile();
   }, [isAuthenticated, fetchProfile]);
 
-  useEffect(() => {
-    if (profile) {
-      setEmail(profile.email || '');
-      setPhone(profile.phone || '');
-      setAddress(profile.address || '');
-    }
-  }, [profile]);
+  // profile 数据变化时同步表单（渲染期调整模式，避免 effect 内同步 setState）
+  const [syncedProfile, setSyncedProfile] = useState(profile);
+  if (profile !== syncedProfile) {
+    setSyncedProfile(profile);
+    setEmail(profile?.email || '');
+    setPhone(profile?.phone || '');
+    setAddress(profile?.address || '');
+  }
 
   if (!isAuthenticated) {
     return <div className={styles.denied}>请先登录</div>;

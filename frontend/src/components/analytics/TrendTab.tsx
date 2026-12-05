@@ -79,7 +79,8 @@ export function TrendTab() {
     window.addEventListener('resize', handleResize);
     return () => {
       window.removeEventListener('resize', handleResize);
-      if (chartRef.current) echarts.getInstanceByDom(chartRef.current)?.dispose();
+      // 用 effect 内捕获的实例（避免 cleanup 时读到已变化的 ref）
+      chart.dispose();
     };
   }, [trend, ct]);
 

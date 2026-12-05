@@ -25,6 +25,17 @@ export default defineConfig({
   build: {
     outDir: '../src/main/resources/static',
     emptyOutDir: true,
+    rollupOptions: {
+      output: {
+        // vendor 拆包：echarts/基础库独立 chunk，业务改动不再打爆缓存
+        manualChunks(id) {
+          if (!id.includes('node_modules')) return undefined;
+          if (id.includes('echarts') || id.includes('zrender')) return 'echarts';
+          if (/[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/.test(id)) return 'react-vendor';
+          return 'vendor';
+        },
+      },
+    },
   },
   base: '/InternationalNewsMap/',
 })

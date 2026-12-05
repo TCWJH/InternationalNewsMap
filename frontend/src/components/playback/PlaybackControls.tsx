@@ -58,12 +58,15 @@ export function PlaybackControls() {
   };
 
   // 兜底：无论从哪条路径退出回放（Esc/Header 按钮），重置播放动画与滑杆位置
-  useEffect(() => {
+  // （渲染期调整模式，避免 effect 内同步 setState）
+  const [wasActive, setWasActive] = useState(isActive);
+  if (wasActive !== isActive) {
+    setWasActive(isActive);
     if (!isActive) {
       setIsPlaying(false);
       setOffset(0);
     }
-  }, [isActive]);
+  }
 
   // 播放动画
   useEffect(() => {

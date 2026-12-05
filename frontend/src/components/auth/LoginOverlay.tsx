@@ -87,8 +87,8 @@ export function LoginOverlay() {
     return () => clearTimeout(timer);
   }, [codeCountdown]);
 
-  // 加载验证码
-  const loadCaptcha = async () => {
+  // 加载验证码（useCallback 稳定化，供 effect 依赖）
+  const loadCaptcha = useCallback(async () => {
     try {
       const res = await captchaApi.getCaptcha();
       setCaptchaKey(res.data.captchaKey);
@@ -96,16 +96,24 @@ export function LoginOverlay() {
     } catch {
       setError('验证码加载失败');
     }
-  };
+  }, []);
+
+  // 打开时彻底重置表单（渲染期调整模式，避免 effect 内同步 setState）
+  const [wasOpen, setWasOpen] = useState(isOpen);
+  if (wasOpen !== isOpen) {
+    setWasOpen(isOpen);
+    if (isOpen) resetForm();
+  }
 
   useEffect(() => {
     if (isOpen) {
-      // 打开时彻底重置表单
-      resetForm();
+      // loadCaptcha/fetchAndSaveCsrf 内的 setState 均发生在 await 之后（异步回调），
+      // 编译器无法静态判定同步性，此处豁免
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       loadCaptcha();
       fetchAndSaveCsrf();
     }
-  }, [isOpen, resetForm]);
+  }, [isOpen, loadCaptcha]);
 
   // 点击 backdrop 关闭：使用"死区"判断
   // 距离模态框 60px 以内的点击不关闭（避免误触），只有关闭更远区域才关闭

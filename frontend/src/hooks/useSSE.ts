@@ -19,6 +19,8 @@ export function useSSE() {
     queryClient.invalidateQueries({ queryKey: ['news'] });
   }, [queryClient]);
 
+  const connectRef = useRef<() => void>(() => {});
+
   const connect = useCallback(() => {
     if (eventSourceRef.current) {
       eventSourceRef.current.close();
@@ -39,7 +41,7 @@ export function useSSE() {
       if (retryCountRef.current < MAX_RETRIES) {
         const delay = Math.pow(2, retryCountRef.current) * 1000; // 1s, 2s, 4s
         retryCountRef.current++;
-        retryTimerRef.current = setTimeout(connect, delay);
+        retryTimerRef.current = setTimeout(() => connectRef.current(), delay);
       }
       // 超过最大重试次数后静默降级，依赖 TanStack Query 的 staleTime 自动刷新
     };
@@ -50,6 +52,7 @@ export function useSSE() {
   }, [invalidateNews]);
 
   useEffect(() => {
+    connectRef.current = connect; // ref 赋值放在 effect 内（渲染期禁止写 ref）
     connect();
 
     // 页面可见性变化时重连

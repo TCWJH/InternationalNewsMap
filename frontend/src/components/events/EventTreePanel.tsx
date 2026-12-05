@@ -45,14 +45,29 @@ export function EventTreePanel() {
 
   const [days, setDays] = useState(14);
   const [events, setEvents] = useState<EventSummary[]>([]);
-  const [loading, setLoading] = useState(false);
   const [expandedId, setExpandedId] = useState<number | null>(null);
   const [detail, setDetail] = useState<EventSummary | null>(null);
+
+  // 打开面板时重置选中态并重新拉取（渲染期调整模式，避免 effect 内同步 setState）
+  const [wasOpen, setWasOpen] = useState(isOpen);
+  const [openSeq, setOpenSeq] = useState(0);
+  if (wasOpen !== isOpen) {
+    setWasOpen(isOpen);
+    if (isOpen) {
+      setOpenSeq((c) => c + 1);
+      setExpandedId(null);
+      setDetail(null);
+    }
+  }
+
+  // loading 派生自 loadedKey：key 不匹配当前 openSeq+days 即视为加载中
+  const [loadedKey, setLoadedKey] = useState('');
+  const requestKey = `${openSeq}:${days}`;
+  const loading = isOpen && loadedKey !== requestKey;
 
   useEffect(() => {
     if (!isOpen) return;
     let alive = true;
-    setLoading(true);
     eventApi
       .list(days, 60)
       .then((res) => {
@@ -62,14 +77,12 @@ export function EventTreePanel() {
         if (alive) setEvents([]);
       })
       .finally(() => {
-        if (alive) setLoading(false);
+        if (alive) setLoadedKey(requestKey);
       });
-    setExpandedId(null);
-    setDetail(null);
     return () => {
       alive = false;
     };
-  }, [isOpen, days]);
+  }, [isOpen, days, requestKey]);
 
   // 请求序号守卫：快速连点两个事件时，只有最后一次点击的响应才会渲染
   const detailReqRef = useRef(0);

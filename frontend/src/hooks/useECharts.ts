@@ -1,4 +1,4 @@
-import { useEffect, useRef, useCallback, type RefObject, type DependencyList } from 'react';
+import { useEffect, useRef, useState, useCallback, type RefObject, type DependencyList } from 'react';
 import * as echarts from 'echarts/core';
 import { MapChart, ScatterChart, PieChart, BarChart, LineChart, GraphChart } from 'echarts/charts';
 import {
@@ -41,28 +41,36 @@ export function useECharts(
   deps: DependencyList = []
 ): UseEChartsReturn {
   const chartRef = useRef<echarts.ECharts | null>(null);
+  // 实例用 state 持有：创建/销毁触发依赖它的下游 effect 重新运行，
+  // 且避免渲染期读取 ref（react-hooks/refs 规则）
+  const [chartInstance, setChartInstance] = useState<echarts.ECharts | null>(null);
 
-  // 初始化
+  // 初始化（容器在首次渲染时即挂载，mount-only 即可）
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
 
     const chart = echarts.init(container, undefined, { renderer: 'canvas' });
     chartRef.current = chart;
+    setChartInstance(chart);
     // 调试钩子：暴露实例供控制台排查（同名实例互相覆盖，取最后创建的）
-    (window as unknown as Record<string, unknown>).__inmChart = chart;
+    const debugWindow = window as unknown as Record<string, unknown>;
+    debugWindow.__inmChart = chart;
 
     return () => {
       chart.dispose();
       chartRef.current = null;
+      if (debugWindow.__inmChart === chart) delete debugWindow.__inmChart;
     };
-  }, [containerRef.current]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- containerRef.current 在挂载时即稳定，无需作为依赖
+  }, []);
 
   // 更新 options
   useEffect(() => {
     const chart = chartRef.current;
     if (!chart || !options) return;
     chart.setOption(options, false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- deps 由调用方显式声明
   }, [options, ...deps]);
 
   // 响应式 resize
@@ -92,9 +100,5 @@ export function useECharts(
     chartRef.current?.resize();
   }, []);
 
-  return {
-    chartInstance: chartRef.current,
-    setOption,
-    resize,
-  };
+  return { chartInstance, setOption, resize };
 }

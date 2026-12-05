@@ -1,6 +1,5 @@
 package com.mohong.newsmap.controller;
 
-import com.mohong.newsmap.config.OnlineUserListener;
 import com.mohong.newsmap.dto.ChangePasswordRequest;
 import com.mohong.newsmap.dto.UpdateProfileRequest;
 import com.mohong.newsmap.dto.UserProfileDTO;
@@ -257,20 +256,6 @@ public class AuthController {
         Map<String, Object> result = authService.changePassword(username, request);
         boolean success = Boolean.TRUE.equals(result.get("success"));
         return success ? ResponseEntity.ok(result) : ResponseEntity.badRequest().body(result);
-    }
-
-    // ============ 在线用户 ============
-
-    /**
-     * GET /api/auth/online
-     * 返回当前在线用户数量和会话信息。
-     */
-    @GetMapping("/online")
-    public ResponseEntity<Map<String, Object>> getOnlineUsers() {
-        Map<String, Object> result = new LinkedHashMap<>();
-        result.put("onlineCount", OnlineUserListener.getOnlineCount());
-        result.put("onlineSessions", OnlineUserListener.getOnlineSessions().size());
-        return ResponseEntity.ok(result);
     }
 
     // ============ 唯一性检查 ============

@@ -48,13 +48,15 @@ export function SearchOverlay() {
   // 二次过滤：分类 + 国家（基于当前结果集）
   const [tagFilter, setTagFilter] = useState('ALL');
   const [countryFilter, setCountryFilter] = useState('ALL');
-  useEffect(() => {
-    // 关闭弹窗时重置过滤
+  // 关闭弹窗时重置过滤（渲染期调整模式，避免 effect 内同步 setState）
+  const [wasOpen, setWasOpen] = useState(isOpen);
+  if (wasOpen !== isOpen) {
+    setWasOpen(isOpen);
     if (!isOpen) {
       setTagFilter('ALL');
       setCountryFilter('ALL');
     }
-  }, [isOpen]);
+  }
 
   const tagOptions = useMemo(
     () => Array.from(new Set((results ?? []).map((r) => r.tag))),
