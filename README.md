@@ -1,6 +1,6 @@
 # International News Map · PRTS 全球情报终端
 
-> 一个仿《明日方舟》官方官网视觉风格的国际新闻可视化监控系统。基于 **Spring Boot 3 + React 19 + TypeScript + MySQL + ECharts** 构建，在交互式世界地图上实时呈现全球热点新闻、风险评级与数据分析。
+> 一个仿 fz.wiki 终端视觉风格的国际新闻可视化监控系统。基于 **Spring Boot 3 + React 19 + TypeScript + MySQL + ECharts** 构建，在交互式世界地图上实时呈现全球热点新闻、风险评级与数据分析。
 
 ![tech](https://img.shields.io/badge/Java-17-orange) ![tech](https://img.shields.io/badge/Spring%20Boot-3.4.5-green) ![tech](https://img.shields.io/badge/MySQL-8.0-blue) ![tech](https://img.shields.io/badge/React-19-61DAFB) ![tech](https://img.shields.io/badge/TypeScript-6.0-3178C6) ![tech](https://img.shields.io/badge/ECharts-6.1-red)
 
@@ -8,15 +8,16 @@
 
 ## ✨ 项目简介
 
-本项目将国际新闻数据以「明日方舟 PRTS 终端」的赛博军事美学呈现：
+本项目将国际新闻数据以 fz.wiki 终端美学呈现：
 
-- **世界地图情报中枢** — 点击大洲进入区域视图，点击国家查看实时新闻
+- **世界地图情报中枢** — 自由缩放拖拽（roam），按缩放比例逐层显示：世界视角看大洲 → 大洲视角浮现国家名与国家筹码条 → 国家视角全量标注；任意层级 hover 国家出情报框、单击国家一步直达新闻面板
 - **事件语义聚合** — 词面 + 语义向量双通道增量聚类，同一事件的多国报道自动聚合为事件卡片；事件内部分节展示主题小节；跨事件对齐输出合并审查建议
 - **全球聚合流** — 推断不出归属国的新闻统一归入 GLOBAL 虚拟国家展示；独立上游 Yonhap / AllAfrica / GDELT world 流补充全球覆盖
 - **风险热力图** — 根据新闻频次与严重度自动渲染各国风险等级
 - **实时数据流** — RSS 自动采集 + SSE 推送，无需手动刷新
 - **采集健康度** — 每轮采集三通道新增量落库 `fetch_round` 表，管理端堆叠柱状图呈现近 7/14 日采集趋势
 - **数据分析面板** — 标签分布、严重度统计、趋势折线、国家关联力导向图
+- **收藏云同步** — 登录用户收藏走后端 `/api/bookmarks`（按用户隔离），未登录降级本地；未登录点击收藏引导登录
 - **每日简报 / 周报** — 事件打分排序 + TextRank/LLM 摘要 + 周度环比综述，预生成快照
 - **历史回放** — 滑动时间轴查看任意日期的全球新闻快照
 - **后台管理** — 新闻 CRUD + 配图上传、用户管理、聚类质检、采集健康度、角色权限控制
@@ -26,18 +27,19 @@
 
 ## 🎨 视觉设计
 
-整体沿用明日方舟官网 `#world` / `#media` 板块的**深黑 + 冰蓝青色赛博终端**风格：
+整体采用 **fz.wiki 终端硬边风格**，支持**暗色 / 亮色双主题**一键切换（顶栏 ☾/☀ 按钮，持久化到 localStorage）：
 
 | 设计元素 | 实现 |
 |---------|------|
-| 配色体系 | 深黑底色 `#0d1117` + 青色强调 `#00D1FF` + 警戒色（红/橙/绿） |
-| 斜切角面板 | `clip-path: polygon()` 实现工业切角边框 |
-| 角标装饰 | L 型青色边角线（`::before` / `::after`） |
-| 终端噪点 | 固定层半透明纹理叠加，营造 CRT 质感 |
-| 加载序列 | 仿方舟启动动画 + 进度条 + 版权信息 |
-| 字体 | JetBrains Mono（技术标签）+ Noto Sans SC（中文正文） |
+| 配色体系 | 暗色：深黑纸面 + 实心黄 `#f2cc00` 强调；亮色：纸白 `#ececea` + 暗金 `#a68500` |
+| 直角硬边 | 全站无圆角（--radius 0/2/3/4/6），面板直角硬边 + 1px 边框 |
+| 标签系统 | 分类/严重度标签：专属色 + `color-mix` 派生同色底/边框 + 实心方块标记 |
+| 等高线装饰 | 激活态背景叠加等高线纹理（`deco/contour-lines.png`）+ 滑入动画 |
+| mono 编号 | `NEWS-0001` 档案编号、`// SOURCE` 字段标头、mono 大写代号 |
+| 等宽字体 | JetBrains Mono（技术标签/编号）+ Noto Sans SC（中文正文） |
+| 主题机制 | `themeStore`（zustand + localStorage `newsmap_theme`）+ `data-theme` 属性 + `chartTheme()` 令牌（四组 ECharts 图表与地图配色随主题重建） |
 
-CSS 变量统一定义在 `frontend/src/styles/global.css` 的 `:root`，便于全局换肤。
+CSS 变量统一定义在 `frontend/src/styles/theme.css`（含 `[data-theme='light']` 全套覆盖），便于全局换肤。
 
 ---
 
@@ -107,6 +109,7 @@ CSS 变量统一定义在 `frontend/src/styles/global.css` 的 `:root`，便于�
 | `FollowController.java` | 关注订阅 API：列表/新增/取消/标记已读（需登录） |
 | `WeeklyController.java` | 周报 API：按周期取周报、可选周期列表 |
 | `WeeklyAdminController.java` | 周报维护 API：强制重算（需 ADMIN） |
+| `BookmarkController.java` | 收藏云同步 API：列表/切换/取消（按当前登录用户隔离） |
 | `ClusterAuditController.java` | 聚类质检 API：随机抽样活跃事件并列出归并得分（需 ADMIN） |
 | `CrossEventAlignmentController.java` | 跨事件对齐 API：跨国家流相似事件的合并审查建议（需 ADMIN） |
 | `FetchHealthController.java` | 采集健康度 API：实时状态 + 历史趋势（需 ADMIN） |
@@ -143,6 +146,7 @@ CSS 变量统一定义在 `frontend/src/styles/global.css` 的 `:root`，便于�
 | `entity/WeeklyBriefing.java` | 每周简报快照：周期起始日唯一、JSON payload |
 | `entity/FetchRound.java` | 采集轮次快照：三通道新增量、国家通道成败计数、GDELT 熔断标记（14 天过期清理） |
 | `entity/UserFollow.java` | 关注订阅：username + type(COUNTRY/TAG/EVENT) + targetValue 唯一 |
+| `entity/UserBookmark.java` | 收藏云同步：username + newsId 唯一，收藏时间 |
 | `entity/Country.java` | 国家实体：代码、名称、人口、GDP、风险评分 |
 | `entity/AdminUser.java` | 用户实体：用户名、密码（BCrypt）、邮箱、手机、角色 |
 | `repository/` | Spring Data JPA 接口，自动生成 CRUD 方法 |
@@ -176,15 +180,16 @@ CSS 变量统一定义在 `frontend/src/styles/global.css` 的 `:root`，便于�
 
 | 目录 | 文件 | 作用 |
 |------|------|------|
-| `layout/` | `Header.tsx` | 顶部导航栏：Logo、搜索框、播放按钮、时钟、用户信息 |
-| | `Sidebar.tsx` | 侧边栏：标签过滤、严重度过滤、收藏列表 |
-| | `BottomTicker.tsx` | 底部新闻滚动条：实时新闻标题滚动展示 |
+| `layout/` | `Header.tsx` | 顶部导航栏（56px）：品牌区、大搜索框（`/` 快捷键角标）、图标组（回放/简报/主题切换）、时钟、实心黄登录按钮 |
+| | `Sidebar.tsx` | 侧边栏：三分组（标签过滤/严重度/订阅）+ 分组图标 + COLLAPSE 折叠（与新闻面板高亮完全解耦） |
+| | `BottomTicker.tsx` | 底部新闻滚动条：纯黑底 + 闪烁黄方块 LIVE 标识 + `//` 分隔 + hover 暂停 |
 | | `AppLayout.tsx` | 应用布局容器：整合 Header + 主内容区 + BottomTicker |
-| `map/` | `WorldMap.tsx` | ECharts 世界地图核心组件：全球/大洲视图切换、风险热力图、国家点击 |
-| `news/` | `NewsPanel.tsx` | 新闻列表面板：按国家分组展示新闻 |
-| | `NewsDetail.tsx` | 新闻详情弹窗：标题、内容、来源链接 |
-| | `NewsItemCard.tsx` | 单条新闻卡片：标签、严重度、时间、标题 |
+| `map/` | `WorldMap.tsx` | ECharts 世界地图核心组件：roam 自由缩放拖拽、LOD 三档逐层显示（WORLD/CONTINENT/COUNTRY）、国家直选、大洲筹码条、缩放层级指示器、hover 情报框、模式图例 |
+| `news/` | `NewsPanel.tsx` | 新闻列表面板：按国家分组展示新闻，支持只看未读/只看收藏过滤 |
+| | `NewsDetail.tsx` | 新闻详情档案卡：NEWS-编号、SUMMARY 区块、SOURCE 字段、READ 戳、相关新闻、←→ 队列导航 |
+| | `NewsItemCard.tsx` | 单条新闻卡片：分类/严重度标签、时间、标题、收藏（未登录引导登录） |
 | | `CountryDetailCard.tsx` | 国家详情卡片：风险评分、新闻数量 |
+| `overview/` | `OverviewPanel.tsx` | 分类/区域新闻总览覆盖层：分类切换、统计条、已读灰显 + READ 戳、←→ 队列导航 |
 | `analytics/` | `AnalyticsPanel.tsx` | 数据分析面板容器：统计概览、趋势、关联图 |
 | | `OverviewTab.tsx` | 统计概览：标签分布、严重度统计、大洲分布 |
 | | `TrendTab.tsx` | 趋势图表：按日期+标签聚合的折线图 |
@@ -196,17 +201,20 @@ CSS 变量统一定义在 `frontend/src/styles/global.css` 的 `:root`，便于�
 | `playback/` | `PlaybackControls.tsx` | 历史回放控制器：时间轴滑动、日期选择、日/周粒度切换 |
 | `auth/` | `LoginOverlay.tsx` | 登录弹窗：用户名/密码登录、免密登录、注册 |
 | | `UserDropdown.tsx` | 用户下拉菜单：个人资料、后台管理、退出登录 |
-| `common/` | `LoadingScreen.tsx` | 启动加载动画：仿明日方舟启动序列 |
-| | `SearchOverlay.tsx` | 搜索弹窗：全局关键词搜索 |
+| `common/` | `LoadingScreen.tsx` | 启动加载动画：等高线随进度 blur 渐显 + 寰宇志 Logo + 黄色进度条 |
+| | `Toast.tsx` | 全局轻提示：右下角 mono 黄框播报（收藏/订阅/登录登出等操作反馈），3s 自动消失 |
+| | `SearchOverlay.tsx` | 搜索弹窗：全局关键词搜索 + 命中词 mark 高亮 + 分类/国家二次过滤 |
 
 **状态管理 (`stores/`)**
 | 文件 | 作用 |
 |------|------|
 | `authStore.ts` | 认证状态：登录状态、用户信息、CSRF Token、登录/登出/注册方法 |
 | `mapStore.ts` | 地图状态：视图模式（全球/大洲）、选中国家、风险地图数据、图层数据 |
-| `newsStore.ts` | 新闻状态：标签过滤、严重度过滤、收藏列表、搜索关键词、回放日期 |
+| `newsStore.ts` | 新闻状态：标签过滤、严重度过滤、收藏（登录态走云端 API + 本地降级合并）、搜索关键词、回放日期 |
 | `readStore.ts` | 已读状态：localStorage 持久化、未读计数、批量标记、容量淘汰 |
-| `uiStore.ts` | UI 状态：面板开关（新闻/分析/搜索/登录）、分析标签页、加载状态 |
+| `themeStore.ts` | 主题状态：暗色/亮色切换、localStorage 持久化（`newsmap_theme`）、`chartTheme()` 图表配色令牌 |
+| `toastStore.ts` | 轻提示状态：消息队列、自动消失计时 |
+| `uiStore.ts` | UI 状态：面板开关（互斥）、分析标签页、新闻详情导航队列（newsQueue）、Esc 分层关闭优先级 |
 
 **数据获取 (`hooks/`)**
 | 文件 | 作用 |
@@ -217,7 +225,8 @@ CSS 变量统一定义在 `frontend/src/styles/global.css` 的 `:root`，便于�
 | `useWeekly.ts` | 周报 hook：周报内容 + 可选周期列表 |
 | `useCountryData.ts` | 国家数据 hook：获取风险地图、图层数据 |
 | `useAdminData.ts` | 后台数据 hook：获取用户列表、新闻管理数据 |
-| `useECharts.ts` | ECharts 初始化 hook：创建图表实例、响应式更新 |
+| `useECharts.ts` | ECharts 初始化 hook：创建图表实例、响应式更新、暴露 `window.__inmChart` 调试钩子 |
+| `useFocusTrap.ts` | 焦点陷阱 hook：弹窗内 Tab/Shift+Tab 循环拦截 |
 | `useSSE.ts` | SSE 连接 hook：实时推送订阅、自动重连、轮询降级 |
 
 **API 封装 (`api/`)**
@@ -230,6 +239,7 @@ CSS 变量统一定义在 `frontend/src/styles/global.css` 的 `:root`，便于�
 | `follows.ts` | 关注订阅 API：列表/新增/取消/已读 |
 | `weekly.ts` | 周报 API：按周期取周报、周期列表 |
 | `country.ts` | 国家 API：列表、详情、风险地图、图层 |
+| `bookmarks.ts` | 收藏 API：云端收藏列表/切换/取消（独立 axios client + CSRF 拦截器） |
 | `admin.ts` | 后台 API：用户管理、新闻管理、聚类质检、跨事件对齐建议、采集健康度趋势 |
 | `upload.ts` | 上传 API：图片上传 |
 
@@ -237,6 +247,7 @@ CSS 变量统一定义在 `frontend/src/styles/global.css` 的 `:root`，便于�
 | 文件 | 作用 |
 |------|------|
 | `continents.ts` | 大洲配置：名称、中心坐标、缩放级别 |
+| `tagLabels.ts` | 分类中英文标签共享映射：`TAG_LABELS`（完整名）与 `TAG_LABELS_SHORT`（短名），全站唯一定义 |
 | `countryToContinent.ts` | 国家→大洲映射表：ISO 代码到大洲名称 |
 | `countryAliases.ts` | 国家别名映射：处理不同数据源的国家名称差异 |
 | `area-data.json` | 大洲区域数据：大洲视图的地理区域定义 |
@@ -258,18 +269,25 @@ CSS 变量统一定义在 `frontend/src/styles/global.css` 的 `:root`，便于�
 
 **实现流程：**
 
-1. **GeoJSON 加载**（`WorldMap.tsx:43-75`）：依次尝试从本地静态资源 `/data/world.json`、阿里云 CDN、jsDelivr CDN 加载世界地图 GeoJSON 数据
-2. **视图模式切换**：
-   - **全局视图**：显示 6 个大洲的散点标记，点击散点进入大洲视图
-   - **大洲视图**：聚焦所选大洲，显示国家名称和边界，支持风险热力图渲染
-3. **风险评分计算**（`CountryService.java`）：根据新闻数量和严重度计算每个国家的风险评分
-4. **热力图渲染**（`WorldMap.tsx:87-117`）：根据风险评分/新闻密度/人口/GDP 动态计算颜色透明度
+1. **GeoJSON 加载**（`WorldMap.tsx`）：依次尝试从本地静态资源 `/data/world.json`、阿里云 CDN、jsDelivr CDN 加载世界地图 GeoJSON 数据
+2. **roam 自由缩放**：开启 `roam: true`，滚轮缩放（1x~8x）+ 鼠标拖拽平移；监听 `georoam` 事件实时读取 zoom/center，驱动 LOD 层级切换与筹码条跟随
+3. **LOD 三档逐层显示**（按缩放比例自动切换，透明度渐变过渡）：
+   - **WORLD**（zoom < 2x）：大洲名标签 + 有新闻国家热力着色
+   - **CONTINENT**（2x~3.5x）：大洲标签淡出，有新闻国家浮现名称；底部浮出**国家筹码条**（当前大洲内有新闻国家按条数降序 top16，点筹码直达新闻）
+   - **COUNTRY**（≥3.5x）：所有国家名称全量显示
+4. **国家直选**：任意层级 hover 国家出情报框（国家名/中文名/新闻数/模式数值），单击国家一步直达新闻面板；大洲标签保留为快捷缩放入口但不再是必经之路
+5. **缩放视角保持**：用户手动缩放/拖拽的视角记录在 ref 中，数据刷新 re-setOption 时不打回预设视角
+6. **风险评分计算**（`CountryService.java`）：根据新闻数量和严重度计算每个国家的风险评分
+7. **热力图渲染**：根据风险评分/新闻密度/人口/GDP 动态计算颜色，配色随主题（`chartTheme()` 令牌）
 
 **交互逻辑：**
-- 点击大洲散点 → 切换到大洲视图
-- 点击国家 → 选中该国家并打开新闻面板
-- 点击空白区域 → 返回全球视图
-- 鼠标悬停国家 → 显示国家名称和新闻数量弹窗
+- 滚轮缩放 / 拖拽平移 → 自由浏览，LOD 逐层展开
+- 点击大洲标签 → 快捷飞到该大洲
+- hover 国家 → 情报框预览（不动页面）
+- 单击国家 → 选中并打开新闻面板（主路径，1 步）
+- 点击筹码条国家 → 直达该国新闻（小国难点中的可靠入口）
+- 右下角层级指示器 WORLD/CONTINENT/COUNTRY + RESET 一键回全球
+- 拖拽位移 >6px 不触发点击，防止拖动误选国家
 
 ### 2. 实时新闻推送（SSE）
 
@@ -407,27 +425,36 @@ curl -sL -o model.onnx $base/onnx/model.onnx
 
 1. 按 `Ctrl+K` 或 `/` 打开搜索弹窗
 2. 输入关键词，实时调用 `/api/news/search?keyword=xxx`
-3. 搜索结果按匹配度排序，显示标题、国家、标签、时间
-4. 点击结果打开新闻详情
+3. 搜索结果按匹配度排序，显示标题、国家、标签、时间，**命中词 mark 高亮**
+4. 支持**二次过滤**：结果内按分类/国家下拉再筛（`// FILTER`）
+5. 点击结果打开新闻详情
 
-### 9. 收藏功能
+**键盘快捷键**（`App.tsx` 全局监听）：
 
-**实现逻辑**（`newsStore.ts`）：
+| 按键 | 行为 |
+|------|------|
+| `/` 或 `Ctrl+K` | 打开全局搜索 |
+| `Esc` | 分层关闭最顶层浮层（优先级：登录 > 搜索 > 新闻详情 > 总览 > 面板），只关一层不误伤 |
+| `←` / `→` | 新闻详情内按当前来源列表顺序切换上一篇/下一篇（导航队列） |
 
-1. 用户点击新闻卡片的收藏按钮
-2. `toggleBookmark(id)` 切换收藏状态
-3. 收藏列表持久化到 localStorage（`news_bookmarks`）
-4. 侧边栏显示收藏列表
-5. 支持"只看收藏"过滤模式
+### 9. 收藏功能（云同步）
+
+**实现逻辑**（`newsStore.ts` + `BookmarkController.java` + `user_bookmark` 表）：
+
+1. 用户点击新闻卡片/详情页的收藏按钮（星标）
+2. **未登录**：点击即引导登录（打开登录弹窗），本地收藏仅作降级浏览
+3. **已登录**：`toggleBookmark(id)` 调用 `/api/bookmarks`（POST 切换 / DELETE 取消），后端按当前用户隔离存储
+4. 登录后 `syncBookmarksFromCloud()` 拉取云端收藏并与本地合并
+5. API 失败时自动降级本地 localStorage（`news_bookmarks`），恢复后可用"只看收藏"过滤
+6. 侧边栏显示收藏列表，支持"只看收藏"过滤模式
 
 ### 10. 加载动画
 
 **启动序列**（`LoadingScreen.tsx`）：
 
-1. 仿明日方舟启动动画：背景渐变 + 进度条
-2. 显示"初始化系统..."、"加载地图数据..."等提示文字
-3. 进度条完成后自动隐藏
-4. 支持手动跳过
+1. 等高线装饰随加载进度 blur 渐显 + 寰宇志 Logo 白字 + 黄色进度条
+2. 进度条完成后自动隐藏
+3. 支持手动跳过
 
 
 ### 11. 事件脉络（词面规则 + 向量语义双通道聚类）
@@ -607,6 +634,14 @@ curl -sL -o model.onnx $base/onnx/model.onnx
 | GET | `/api/admin/health/fetch` | 采集健康度实时状态 |
 | GET | `/api/admin/health/fetch/history?days=N` | 采集健康度按日聚合历史 |
 
+### 收藏云同步（需登录）
+
+| 方法 | 路径 | 说明 | 权限 |
+|------|------|------|------|
+| GET | `/api/bookmarks` | 当前用户收藏列表（新闻 id 集合） | 登录 |
+| POST | `/api/bookmarks` | 切换收藏（已收藏则取消，未收藏则添加） | 登录 |
+| DELETE | `/api/bookmarks/{newsId}` | 取消收藏指定新闻 | 登录 |
+
 ---
 
 ## 🚀 快速开始
@@ -648,7 +683,8 @@ npm run build
 ### 测试
 
 ```bash
-mvn test  # 运行后端单元测试
+mvn test          # 运行后端单元测试
+npm run smoke     # 前端全站冒烟测试（frontend/ 内执行，9 项：页面加载/地图/覆盖层/详情/Esc 分层/简报/搜索/亮暗主题切换；playwright-core + 系统 Edge）
 ```
 
 ---
@@ -821,14 +857,14 @@ security:
 
 ## 🛠️ 维护笔记
 
-### 数据模型（精简后）
+### 数据模型
 
-经过冗余代码清理后，实体精简为 **3 个**：
-- `AdminUser`（用户）
-- `Country`（国家，含人口、GDP、风险评分）
-- `NewsItem`（新闻，含分类、严重度、来源、摘要）
+当前实体：
+- `AdminUser`（用户）/ `Country`（国家，含人口、GDP、风险评分）/ `NewsItem`（新闻，含分类、严重度、来源、摘要、语义向量）
+- `NewsEvent`（事件聚类）/ `DailyBriefing` + `WeeklyBriefing`（简报快照）/ `FetchRound`（采集轮次快照）
+- `UserFollow`（关注订阅）/ `UserBookmark`（收藏云同步）
 
-国家→大洲的归属关系通过 `util/ContinentInference` 工具类静态推断（替代原 `Continent` 实体 + `CountryAlias` 实体 + `/api/countries/resolve` 端点）。
+国家→大洲的归属关系通过 `util/ContinentInference` 工具类静态推断。
 
 ### 已知限制
 
@@ -843,10 +879,37 @@ security:
 
 ## 📄 许可
 
-本项目为学习/个人作品，视觉设计参考《明日方舟》官方官网风格，版权归鹰角网络所有。新闻数据来源于 Google News（公开 RSS）。
+本项目为学习/个人作品，视觉设计参考 fz.wiki 终端风格。新闻数据来源于 Google News（公开 RSS）。
 ---
 
 ## 更新日志
+
+### 2026-12-05 fz.wiki 风格改造 + 地图 LOD 交互批次
+
+**视觉体系**
+- 全站 fz.wiki 终端硬边风格：直角标签系统（专属色 + color-mix 派生底/边框 + 方块标记）、等高线装饰（`deco/contour-lines.png`，SecurityConfig 放行 `/deco/**`）、mono 编号语言
+- **暗色/亮色双主题**：`themeStore`（zustand + localStorage）+ `data-theme` + `chartTheme()` 令牌，四组 ECharts 图表与地图配色随主题重建；顶栏 ☾/☀ 切换
+- 新闻详情重写为**档案卡**：NEWS-编号 / SUMMARY / SOURCE / READ 戳 / 相关新闻
+- 顶栏重做（56px）：品牌区、大搜索框、图标组、实心黄登录按钮；底部滚动条终端化（LIVE 闪烁方块 + hover 暂停）
+
+**地图 LOD 交互**
+- roam 自由缩放（1x~8x）+ 拖拽平移，`georoam` 事件驱动 LOD 三档：WORLD（大洲标签）→ CONTINENT（国家标名 + 筹码条）→ COUNTRY（全量标名）
+- 国家直选（任意层级单击直达新闻）、hover 情报框、大洲筹码条（top16 降序）、右下角层级指示器 + RESET
+- 缩放视角 ref 保持：数据刷新不打回预设视角；拖拽位移 >6px 防误触
+
+**交互修复**
+- Esc 分层关闭（getState() 优先级链：登录 > 搜索 > 详情 > 总览 > 面板）；←→ 按来源列表队列导航（`uiStore.newsQueue`）
+- Sidebar 与新闻面板高亮彻底解耦；未登录点收藏引导登录；LoginOverlay 层级修复（--z-modal-top）
+- 焦点陷阱（`useFocusTrap`）；窄屏媒体查询（1440/1280 侧栏收窄）
+
+**功能新增**
+- **收藏云同步**：后端 `BookmarkController` + `UserBookmark`（按用户隔离，`/api/bookmarks`），前端登录态走云端 + 本地降级合并，Toast 操作反馈（`toastStore` + `Toast.tsx`）
+- 搜索命中词 mark 高亮 + 分类/国家二次过滤；地图 hover 情报卡 + 模式图例；已读状态贯通（覆盖层灰显 + READ 戳）
+- React.lazy 面板代码分割（首屏 gzip 364→319KB）；调试钩子（`window.__inmChart/__mapStore/__continents`）
+
+**工程**
+- 冗余清理：死 CSS 41 块、`authApi.getOnline` 移除、`TAG_LABELS` 四处重复收敛到 `data/tagLabels.ts`
+- 测试设施：`npm run smoke` 全站冒烟（9 项，playwright-core + 系统 Edge）
 
 ### 2026-11-07 智能化升级批次
 
