@@ -3,6 +3,7 @@ import { useUiStore } from '@/stores/uiStore';
 import { useAuthStore } from '@/stores/authStore';
 import { captchaApi, fetchAndSaveCsrf, authApi } from '@/api/client';
 import styles from './LoginOverlay.module.css';
+import { toast } from '@/stores/toastStore';
 
 type CheckState = { status: 'idle' | 'checking' | 'ok' | 'taken' | 'invalid'; message?: string };
 type Tab = 'login' | 'register' | 'code';
@@ -201,6 +202,7 @@ export function LoginOverlay() {
     setError('');
     const success = await login(username, password, captchaKey, captchaCode, rememberMe);
     if (success) {
+      toast(`欢迎回来，${username}`);
       closeLogin();
     } else {
       setError('登录失败，请检查用户名、密码和验证码');

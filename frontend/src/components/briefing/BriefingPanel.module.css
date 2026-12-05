@@ -6,8 +6,8 @@
   bottom: var(--ticker-h);
   background: var(--bg-primary);
   background-image:
-    linear-gradient(rgba(0, 209, 255, 0.035) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(0, 209, 255, 0.035) 1px, transparent 1px);
+    linear-gradient(rgba(242, 204, 0, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(242, 204, 0, 0.035) 1px, transparent 1px);
   background-size: 40px 40px;
   z-index: calc(var(--z-panel) + 1);
   display: flex;
@@ -150,16 +150,34 @@
 .dateChipActive {
   border-color: var(--accent-primary);
   background: var(--accent-bg-08);
+  position: relative;
+}
+
+/* 当前日强调：底部黄色 marker 条（fz.wiki sidebar-marker 手法） */
+.dateChipActive::after {
+  content: '';
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 2px;
+  height: 2px;
+  border-radius: 999px;
+  background: var(--accent-primary);
+  box-shadow: 0 0 6px rgba(242, 204, 0, 0.5);
 }
 
 .dateChipDay {
   font-family: var(--font-mono);
   font-size: 11px;
   color: var(--text-primary);
+  transition: all var(--transition-fast);
 }
 
 .dateChipActive .dateChipDay {
   color: var(--accent-primary);
+  font-size: 12px;
+  font-weight: 700;
+  transform: scale(1.06);
 }
 
 .dateChipCount {
@@ -234,7 +252,7 @@
   gap: var(--space-md);
   padding: var(--space-sm) var(--space-md);
   border-left: 2px solid var(--accent-primary);
-  background: rgba(0, 209, 255, 0.04);
+  background: rgba(242, 204, 0, 0.04);
   margin-bottom: var(--space-md);
 }
 
@@ -287,6 +305,8 @@
 /* ---------- 看点卡片 ---------- */
 
 .card {
+  position: relative;
+  overflow: hidden;
   display: flex;
   gap: var(--space-sm);
   padding: var(--space-sm) var(--space-md);
@@ -296,6 +316,35 @@
   border-left: 2px solid var(--border-primary);
   cursor: pointer;
   transition: all var(--transition-fast);
+}
+
+/* 卡片右上角等高线角饰：把开屏/侧栏的等高线语言延伸到内容卡片 */
+.card::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 76px;
+  height: 44px;
+  background: rgba(242, 204, 0, 0.16);
+  mask-image: url('/deco/contour-lines.png');
+  mask-size: auto 44px;
+  mask-repeat: repeat;
+  mask-position: 0 100%;
+  -webkit-mask-image: url('/deco/contour-lines.png');
+  -webkit-mask-size: auto 44px;
+  -webkit-mask-repeat: repeat;
+  -webkit-mask-position: 0 100%;
+  pointer-events: none;
+  transition: background var(--transition-fast);
+}
+
+.card:hover::after {
+  background: rgba(242, 204, 0, 0.32);
+}
+
+.cardRead::after {
+  opacity: 0.3;
 }
 
 .card:hover {
@@ -344,7 +393,7 @@
 
 .badgeNEW {
   color: var(--accent-primary);
-  border-color: rgba(0, 209, 255, 0.5);
+  border-color: rgba(242, 204, 0, 0.5);
   background: var(--accent-bg-10);
 }
 
@@ -360,66 +409,40 @@
 }
 
 .tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
   font-family: var(--font-mono);
   font-size: 9px;
   font-weight: 700;
-  padding: 1px 5px;
-  border-radius: var(--radius-sm);
+  letter-spacing: 0.06em;
+  padding: 1px 6px;
+  border-radius: 0;
+  color: var(--tag-c, var(--accent-primary));
+  background: color-mix(in srgb, var(--tag-c, var(--accent-primary)) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--tag-c, var(--accent-primary)) 40%, transparent);
 }
 
-.tagTech {
-  color: var(--tag-tech);
-  background: rgba(121, 192, 255, 0.1);
+.tag::before {
+  content: '';
+  width: 4px;
+  height: 4px;
+  flex-shrink: 0;
+  background: currentColor;
 }
 
-.tagEconomy {
-  color: var(--tag-economy);
-  background: rgba(255, 165, 87, 0.1);
-}
-
-.tagEnergy {
-  color: var(--tag-energy);
-  background: rgba(86, 211, 100, 0.1);
-}
-
-.tagPolitics {
-  color: var(--tag-politics);
-  background: rgba(210, 168, 255, 0.1);
-}
-
-.tagHealth {
-  color: var(--tag-health);
-  background: rgba(247, 120, 186, 0.1);
-}
-
-.tagDefense {
-  color: var(--tag-defense);
-  background: rgba(227, 179, 65, 0.1);
-}
-
-.tagGeneral {
-  color: var(--tag-general);
-  background: rgba(139, 148, 158, 0.1);
-}
-.tagSports {
-  color: var(--tag-sports);
-  background: rgba(134, 239, 172, 0.1);
-}
-
-.tagEntertainment {
-  color: var(--tag-entertainment);
-  background: rgba(249, 168, 212, 0.1);
-}
-
-.tagDisaster {
-  color: var(--tag-disaster);
-  background: rgba(253, 186, 116, 0.1);
-}
-
-.tagJustice {
-  color: var(--tag-justice);
-  background: rgba(125, 211, 252, 0.1);
-}
+.tagTech { --tag-c: var(--tag-tech); }
+.tagEconomy { --tag-c: var(--tag-economy); }
+.tagEnergy { --tag-c: var(--tag-energy); }
+.tagPolitics { --tag-c: var(--tag-politics); }
+.tagHealth { --tag-c: var(--tag-health); }
+.tagDefense { --tag-c: var(--tag-defense); }
+.tagGeneral { --tag-c: var(--tag-general); }
+.tagSports { --tag-c: var(--tag-sports); }
+.tagEntertainment { --tag-c: var(--tag-entertainment); }
+.tagDisaster { --tag-c: var(--tag-disaster); }
+.tagJustice { --tag-c: var(--tag-justice); }
 
 .sevDot {
   width: 6px;
@@ -487,7 +510,7 @@
   font-family: var(--font-mono);
   font-size: 9px;
   color: var(--accent-primary);
-  border: 1px solid rgba(0, 209, 255, 0.4);
+  border: 1px solid rgba(242, 204, 0, 0.4);
   border-radius: var(--radius-sm);
   padding: 1px 5px;
   white-space: nowrap;

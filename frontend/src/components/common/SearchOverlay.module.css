@@ -83,3 +83,48 @@
   text-align: center;
   padding: var(--space-xl);
 }
+/* 关键词高亮标记：黄底黑字直角 */
+.mark {
+  background: var(--accent-primary);
+  color: #141414;
+  padding: 0 2px;
+}
+
+/* 二次过滤条 */
+.filterBar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: var(--space-xs) var(--space-md);
+  border-bottom: 1px solid var(--border-secondary);
+}
+
+.filterLabel {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: var(--accent-primary);
+}
+
+.filterSelect {
+  appearance: none;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border-primary);
+  border-radius: var(--radius-sm);
+  padding: 3px 20px 3px 8px;
+  cursor: pointer;
+  background-image: linear-gradient(45deg, transparent 50%, var(--text-muted) 50%),
+    linear-gradient(135deg, var(--text-muted) 50%, transparent 50%);
+  background-position: calc(100% - 12px) 55%, calc(100% - 8px) 55%;
+  background-size: 4px 4px;
+  background-repeat: no-repeat;
+}
+
+.filterSelect:hover {
+  border-color: var(--accent-primary);
+  color: var(--text-primary);
+}

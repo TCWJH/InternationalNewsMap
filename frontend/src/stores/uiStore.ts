@@ -4,6 +4,12 @@ import { useReadStore } from './readStore';
 
 type AnalyticsTab = 'overview' | 'trend' | 'correlation';
 
+/** 分类/区域/态势新闻总览覆盖层：mode tag=新闻分类，region=区域视角，sev=态势等级 */
+export interface OverviewTarget {
+  mode: 'tag' | 'region' | 'sev';
+  key: string;
+}
+
 interface UiState {
   isNewsPanelOpen: boolean;
   isAnalyticsOpen: boolean;
@@ -16,9 +22,14 @@ interface UiState {
   isLoginOpen: boolean;
   isNewsDetailOpen: boolean;
   newsDetailId: number | null;
+  /** 详情 ←→ 导航队列：按打开来源（覆盖层/新闻列表）的显示顺序切换；null = 退回全量列表 */
+  newsQueue: number[] | null;
   isPlaybackActive: boolean;
   isLoadingScreenVisible: boolean;
+  overview: OverviewTarget | null;
 
+  openOverview: (target: OverviewTarget) => void;
+  closeOverview: () => void;
   openNewsPanel: () => void;
   closeNewsPanel: () => void;
   toggleAnalytics: () => void;
@@ -37,7 +48,7 @@ interface UiState {
   closeSearch: () => void;
   openLogin: () => void;
   closeLogin: () => void;
-  openNewsDetail: (id: number) => void;
+  openNewsDetail: (id: number, queue?: number[]) => void;
   closeNewsDetail: () => void;
   togglePlayback: () => void;
   hideLoadingScreen: () => void;
@@ -55,8 +66,25 @@ export const useUiStore = create<UiState>((set, get) => ({
   isLoginOpen: false,
   isNewsDetailOpen: false,
   newsDetailId: null,
+  newsQueue: null,
   isPlaybackActive: false,
   isLoadingScreenVisible: true,
+  overview: null,
+
+  // 分类/区域总览：覆盖层形式。全站覆盖层互斥——打开时收起所有其它面板，
+  // 避免两层覆盖层叠在同一 z-index 上互相遮挡（表现为点击"没反应"）
+  openOverview: (target) => {
+    set({
+      overview: target,
+      isNewsPanelOpen: false,
+      isAnalyticsOpen: false,
+      isEventPanelOpen: false,
+      isBriefingOpen: false,
+      isFollowsOpen: false,
+      isWeeklyOpen: false,
+    });
+  },
+  closeOverview: () => set({ overview: null }),
 
   openNewsPanel: () => {
     // 打开新闻面板时自动关闭"只看收藏/只看未读"过滤，确保显示当前选中国家/大洲的新闻
@@ -72,6 +100,7 @@ export const useUiStore = create<UiState>((set, get) => ({
       isBriefingOpen: false,
       isFollowsOpen: false,
       isWeeklyOpen: false,
+      overview: null,
     });
   },
   closeNewsPanel: () => {
@@ -88,7 +117,7 @@ export const useUiStore = create<UiState>((set, get) => ({
       set({ isAnalyticsOpen: false });
     } else {
       // 右侧同时只保留一个面板
-      set({ isAnalyticsOpen: true, isEventPanelOpen: false, isBriefingOpen: false, isFollowsOpen: false, isWeeklyOpen: false, analyticsTab: 'overview' });
+      set({ isAnalyticsOpen: true, isEventPanelOpen: false, isBriefingOpen: false, isFollowsOpen: false, isWeeklyOpen: false, analyticsTab: 'overview', overview: null });
     }
   },
 
@@ -99,14 +128,14 @@ export const useUiStore = create<UiState>((set, get) => ({
     if (isOpen) {
       set({ isEventPanelOpen: false });
     } else {
-      set({ isEventPanelOpen: true, isAnalyticsOpen: false, isNewsPanelOpen: false, isBriefingOpen: false, isFollowsOpen: false, isWeeklyOpen: false });
+      set({ isEventPanelOpen: true, isAnalyticsOpen: false, isNewsPanelOpen: false, isBriefingOpen: false, isFollowsOpen: false, isWeeklyOpen: false, overview: null });
     }
   },
 
   // 幂等打开：跳转类入口（关注列表「查看动态」等）应打开而非翻转
   openEventPanel: () => {
     if (get().isEventPanelOpen) return;
-    set({ isEventPanelOpen: true, isAnalyticsOpen: false, isNewsPanelOpen: false, isBriefingOpen: false, isFollowsOpen: false, isWeeklyOpen: false });
+    set({ isEventPanelOpen: true, isAnalyticsOpen: false, isNewsPanelOpen: false, isBriefingOpen: false, isFollowsOpen: false, isWeeklyOpen: false, overview: null });
   },
 
   closeEventPanel: () => set({ isEventPanelOpen: false }),
@@ -116,7 +145,7 @@ export const useUiStore = create<UiState>((set, get) => ({
       set({ isBriefingOpen: false });
     } else {
       // 简报是全天候视图，打开时收起其它侧栏，避免地图被挤成一条缝
-      set({ isBriefingOpen: true, isAnalyticsOpen: false, isEventPanelOpen: false, isNewsPanelOpen: false, isFollowsOpen: false, isWeeklyOpen: false });
+      set({ isBriefingOpen: true, isAnalyticsOpen: false, isEventPanelOpen: false, isNewsPanelOpen: false, isFollowsOpen: false, isWeeklyOpen: false, overview: null });
     }
   },
 
@@ -126,7 +155,7 @@ export const useUiStore = create<UiState>((set, get) => ({
     if (get().isFollowsOpen) {
       set({ isFollowsOpen: false });
     } else {
-      set({ isFollowsOpen: true, isAnalyticsOpen: false, isEventPanelOpen: false, isNewsPanelOpen: false, isBriefingOpen: false, isWeeklyOpen: false });
+      set({ isFollowsOpen: true, isAnalyticsOpen: false, isEventPanelOpen: false, isNewsPanelOpen: false, isBriefingOpen: false, isWeeklyOpen: false, overview: null });
     }
   },
 
@@ -136,7 +165,7 @@ export const useUiStore = create<UiState>((set, get) => ({
     if (get().isWeeklyOpen) {
       set({ isWeeklyOpen: false });
     } else {
-      set({ isWeeklyOpen: true, isAnalyticsOpen: false, isEventPanelOpen: false, isNewsPanelOpen: false, isBriefingOpen: false, isFollowsOpen: false });
+      set({ isWeeklyOpen: true, isAnalyticsOpen: false, isEventPanelOpen: false, isNewsPanelOpen: false, isBriefingOpen: false, isFollowsOpen: false, overview: null });
     }
   },
 
@@ -150,12 +179,13 @@ export const useUiStore = create<UiState>((set, get) => ({
   openLogin: () => set({ isLoginOpen: true }),
   closeLogin: () => set({ isLoginOpen: false }),
 
-  openNewsDetail: (id) => {
+  openNewsDetail: (id, queue) => {
     // 打开详情即视为已读（已读状态存在浏览器本地，见 readStore）
     useReadStore.getState().markRead(id);
-    set({ isNewsDetailOpen: true, newsDetailId: id });
+    // 记录来源列表顺序（覆盖层/新闻面板传入），← → 导航按该顺序切换
+    set((s) => ({ isNewsDetailOpen: true, newsDetailId: id, newsQueue: queue ?? s.newsQueue }));
   },
-  closeNewsDetail: () => set({ isNewsDetailOpen: false, newsDetailId: null }),
+  closeNewsDetail: () => set({ isNewsDetailOpen: false, newsDetailId: null, newsQueue: null }),
 
   togglePlayback: () => set((s) => {
     if (s.isPlaybackActive) {

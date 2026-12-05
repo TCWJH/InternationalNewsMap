@@ -1,18 +1,23 @@
 import { useNewsStore } from '@/stores/newsStore';
 import { useReadStore } from '@/stores/readStore';
 import { useUiStore } from '@/stores/uiStore';
+import { useAuthStore } from '@/stores/authStore';
 import type { NewsItemDTO } from '@/types';
 import styles from './NewsItemCard.module.css';
 
 interface Props {
   item: NewsItemDTO;
+  /** 所在列表的显示顺序：详情 ← → 按此顺序切换（不传则退回全量新闻） */
+  queue?: number[];
 }
 
-export function NewsItemCard({ item }: Props) {
+export function NewsItemCard({ item, queue }: Props) {
   const toggleBookmark = useNewsStore((s) => s.toggleBookmark);
   // 细粒度订阅：只关注本条的收藏状态，isBookmarked 函数引用变化不会触发重渲染
   const bookmarked = useNewsStore((s) => s.bookmarkedIds.has(item.id));
   const openNewsDetail = useUiStore((s) => s.openNewsDetail);
+  const openLogin = useUiStore((s) => s.openLogin);
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const read = useReadStore((s) => s.readNews[String(item.id)] !== undefined);
 
   const tagClasses: Record<string, string> = {
@@ -37,7 +42,7 @@ export function NewsItemCard({ item }: Props) {
   return (
     <div
       className={`${styles.item} ${read ? styles.itemRead : ''}`}
-      onClick={() => openNewsDetail(item.id)}
+      onClick={() => openNewsDetail(item.id, queue)}
     >
       <div className={styles.header}>
         <span className={`${styles.tag} ${tagClass}`}>{item.tag}</span>
@@ -45,8 +50,14 @@ export function NewsItemCard({ item }: Props) {
         {read && <span className={styles.readTag}>已读</span>}
         <span
           className={`${styles.bookmarkBtn} ${bookmarked ? styles.active : ''}`}
+          title={isAuthenticated ? (bookmarked ? '取消收藏' : '收藏') : '登录后才能收藏'}
           onClick={(e) => {
             e.stopPropagation();
+            // 收藏需登录：未登录时弹出登录框而不执行收藏
+            if (!isAuthenticated) {
+              openLogin();
+              return;
+            }
             toggleBookmark(item.id);
           }}
         >

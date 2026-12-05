@@ -4,6 +4,7 @@ import { useAuthStore } from '@/stores/authStore';
 import { useUiStore } from '@/stores/uiStore';
 import { useNewsStore } from '@/stores/newsStore';
 import styles from './UserDropdown.module.css';
+import { toast } from '@/stores/toastStore';
 
 export function UserDropdown() {
   const [visible, setVisible] = useState(false);
@@ -29,6 +30,7 @@ export function UserDropdown() {
   const handleLogout = async () => {
     await logout();
     setVisible(false);
+    toast('已退出登录');
     navigate('/');
   };
 

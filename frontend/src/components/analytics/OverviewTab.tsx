@@ -1,6 +1,7 @@
 import { useRef, useEffect } from 'react';
 import { useNewsStatistics } from '@/hooks/useNewsData';
 import { echarts } from '@/hooks/useECharts';
+import { useThemeStore, chartTheme } from '@/stores/themeStore';
 import styles from './OverviewTab.module.css';
 
 export function OverviewTab() {
@@ -10,6 +11,9 @@ export function OverviewTab() {
   const contChartRef = useRef<HTMLDivElement>(null);
 
   const { data: stats, isLoading } = useNewsStatistics();
+  // 订阅主题：切换亮暗时用对应色板重建图表文字/网格线
+  const theme = useThemeStore((s) => s.theme);
+  const ct = chartTheme(theme);
 
   useEffect(() => {
     if (!stats) return;
@@ -23,7 +27,7 @@ export function OverviewTab() {
           type: 'pie',
           radius: ['35%', '65%'],
           center: ['50%', '50%'],
-          label: { color: '#8b949e', fontSize: 9 },
+          label: { color: ct.textSecondary, fontSize: 9 },
           data: [
             { value: stats.tagDistribution.TECH || 0, name: '科技', itemStyle: { color: '#79c0ff' } },
             { value: stats.tagDistribution.ECONOMY || 0, name: '经济', itemStyle: { color: '#ffa657' } },
@@ -47,8 +51,8 @@ export function OverviewTab() {
       chart.setOption({
         backgroundColor: 'transparent',
         grid: { left: 50, right: 15, top: 15, bottom: 15 },
-        xAxis: { type: 'value', splitLine: { lineStyle: { color: 'rgba(255,255,255,0.05)' } }, axisLabel: { color: '#484f58', fontSize: 8 } },
-        yAxis: { type: 'category', data: ['稳定', '警告', '危急'], axisLabel: { color: '#8b949e', fontSize: 9 } },
+        xAxis: { type: 'value', splitLine: { lineStyle: { color: ct.splitLine } }, axisLabel: { color: ct.axisLabel, fontSize: 8 } },
+        yAxis: { type: 'category', data: ['稳定', '警告', '危急'], axisLabel: { color: ct.textSecondary, fontSize: 9 } },
         series: [{
           type: 'bar',
           barWidth: 12,
@@ -68,13 +72,13 @@ export function OverviewTab() {
       chart.setOption({
         backgroundColor: 'transparent',
         grid: { left: 60, right: 15, top: 15, bottom: 15 },
-        xAxis: { type: 'value', splitLine: { lineStyle: { color: 'rgba(255,255,255,0.05)' } } },
-        yAxis: { type: 'category', data: topCountries.map(c => c.nameCn).reverse(), axisLabel: { color: '#8b949e', fontSize: 9 } },
+        xAxis: { type: 'value', splitLine: { lineStyle: { color: ct.splitLine } } },
+        yAxis: { type: 'category', data: topCountries.map(c => c.nameCn).reverse(), axisLabel: { color: ct.textSecondary, fontSize: 9 } },
         series: [{
           type: 'bar',
           barWidth: 10,
           data: topCountries.map(c => c.count).reverse(),
-          itemStyle: { color: '#00D1FF' },
+          itemStyle: { color: '#f2cc00' },
         }],
       });
     }
@@ -83,7 +87,7 @@ export function OverviewTab() {
     if (contChartRef.current) {
       const chart = echarts.getInstanceByDom(contChartRef.current) ?? echarts.init(contChartRef.current);
       const names: Record<string, string> = { ASIA: '亚洲', EUROPE: '欧洲', AFRICA: '非洲', NORTHAMERICA: '北美', SOUTHAMERICA: '南美', OCEANIA: '大洋洲' };
-      const colors = ['#00D1FF', '#ffa657', '#56d364', '#d29922', '#f85149', '#8b949e'];
+      const colors = ['#f2cc00', '#ffa657', '#56d364', '#d29922', '#f85149', '#8b949e'];
       const data = Object.entries(stats.continentDistribution).map(([key, value], i) => ({
         value,
         name: names[key] || key,
@@ -95,7 +99,7 @@ export function OverviewTab() {
           type: 'pie',
           radius: ['30%', '55%'],
           center: ['50%', '50%'],
-          label: { color: '#8b949e', fontSize: 9 },
+          label: { color: ct.textSecondary, fontSize: 9 },
           data,
         }],
       });
@@ -116,7 +120,7 @@ export function OverviewTab() {
         if (ref.current) echarts.getInstanceByDom(ref.current)?.dispose();
       });
     };
-  }, [stats]);
+  }, [stats, ct]);
 
   if (isLoading) {
     return <div className={styles.loading}>Loading statistics...</div>;

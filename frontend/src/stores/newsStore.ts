@@ -1,5 +1,8 @@
 import { create } from 'zustand';
 import type { Tag, Severity } from '@/types';
+import { bookmarkApi } from '@/api/bookmarks';
+import { toast } from '@/stores/toastStore';
+import { useAuthStore } from '@/stores/authStore';
 
 interface NewsState {
   activeTag: Tag;
@@ -10,6 +13,8 @@ interface NewsState {
   unreadOnly: boolean;
   searchKeyword: string;
   playbackDate: string | null;
+  /** 收藏云同步是否完成过一次（避免登录瞬间重复拉取） */
+  bookmarkSynced: boolean;
 
   setTag: (tag: Tag) => void;
   setSeverity: (severity: Severity | 'ALL') => void;
@@ -18,6 +23,8 @@ interface NewsState {
   toggleUnreadOnly: () => void;
   setSearch: (keyword: string) => void;
   setPlaybackDate: (date: string | null) => void;
+  /** 登录后调用：拉取服务端收藏并与本地合并（本地优先，服务端补差集） */
+  syncBookmarksFromCloud: () => Promise<void>;
 }
 
 function loadBookmarks(): Set<number> {
@@ -34,6 +41,11 @@ function saveBookmarks(ids: Set<number>) {
   } catch { /* ignore */ }
 }
 
+/** 判断当前是否已登录（authStore 不依赖本 store，无循环） */
+function isLoggedIn(): boolean {
+  return useAuthStore.getState().isAuthenticated;
+}
+
 export const useNewsStore = create<NewsState>((set, get) => ({
   activeTag: 'ALL',
   activeSeverity: 'ALL',
@@ -42,6 +54,7 @@ export const useNewsStore = create<NewsState>((set, get) => ({
   unreadOnly: false,
   searchKeyword: '',
   playbackDate: null,
+  bookmarkSynced: false,
 
   setTag: (tag) => set({ activeTag: tag }),
 
@@ -49,13 +62,23 @@ export const useNewsStore = create<NewsState>((set, get) => ({
 
   toggleBookmark: (id) => {
     const ids = new Set(get().bookmarkedIds);
-    if (ids.has(id)) {
-      ids.delete(id);
-    } else {
+    const adding = !ids.has(id);
+    if (adding) {
       ids.add(id);
+    } else {
+      ids.delete(id);
     }
     saveBookmarks(ids);
     set({ bookmarkedIds: ids });
+
+    // 操作反馈
+    toast(adding ? '已收藏' : '已取消收藏');
+
+    // 已登录 → 同步到服务端（fire-and-forget，失败静默，本地为准）
+    if (isLoggedIn()) {
+      const call = adding ? bookmarkApi.add(id) : bookmarkApi.remove(id);
+      call.catch(() => toast(adding ? '收藏云端同步失败' : '取消云端同步失败', 'err'));
+    }
   },
 
   setBookmarkFilter: (active) => set({ bookmarkFilterActive: active }),
@@ -65,4 +88,20 @@ export const useNewsStore = create<NewsState>((set, get) => ({
   setSearch: (keyword) => set({ searchKeyword: keyword }),
 
   setPlaybackDate: (date) => set({ playbackDate: date }),
+
+  syncBookmarksFromCloud: async () => {
+    if (!isLoggedIn()) return;
+    if (get().bookmarkSynced) return;
+    try {
+      const serverIds = await bookmarkApi.list();
+      const merged = new Set(get().bookmarkedIds);
+      // 本地收藏优先保留，服务端有而本地没有的补进来（换设备场景）
+      serverIds.forEach((id) => merged.add(id));
+      saveBookmarks(merged);
+      set({ bookmarkedIds: merged, bookmarkSynced: true });
+    } catch {
+      // 服务端不可达时静默降级为纯本地
+      set({ bookmarkSynced: true });
+    }
+  },
 }));

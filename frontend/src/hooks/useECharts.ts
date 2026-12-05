@@ -49,6 +49,8 @@ export function useECharts(
 
     const chart = echarts.init(container, undefined, { renderer: 'canvas' });
     chartRef.current = chart;
+    // 调试钩子：暴露实例供控制台排查（同名实例互相覆盖，取最后创建的）
+    (window as unknown as Record<string, unknown>).__inmChart = chart;
 
     return () => {
       chart.dispose();

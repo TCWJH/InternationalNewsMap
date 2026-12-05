@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { TAG_LABELS_SHORT as TAG_LABELS } from '@/data/tagLabels';
 import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuthStore } from '@/stores/authStore';
@@ -249,19 +250,6 @@ function NewsAdminTab({ page, setPage }: { page: number; setPage: (p: number) =>
   );
 }
 
-const TAG_LABELS: Record<string, string> = {
-  TECH: '科技',
-  ECONOMY: '经济',
-  ENERGY: '能源',
-  POLITICS: '政治',
-  HEALTH: '卫生',
-  DEFENSE: '防务',
-  DISASTER: '灾害',
-  JUSTICE: '司法',
-  SPORTS: '体育',
-  ENTERTAINMENT: '娱乐',
-  GENERAL: '综合',
-};
 
 function emptyNewsForm(): CreateNewsRequest {
   return { countryCode: '', title: '', timeDesc: '', tag: 'TECH', severity: 'STBL', sourceUrl: '' };

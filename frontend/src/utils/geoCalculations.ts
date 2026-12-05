@@ -129,7 +129,7 @@ export function calculateCountryLevels(
   const q4 = Math.floor(len * 0.8);
 
   const fontSizeRegions: FontSizeRegion[] = countryAreas.map((item, index) => {
-    let fontSize = 9;
+    let fontSize: number;
     if (index >= q4) fontSize = 15;
     else if (index >= q3) fontSize = 13;
     else if (index >= q2) fontSize = 11;

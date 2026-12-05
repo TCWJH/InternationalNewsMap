@@ -1,18 +1,90 @@
-import { useMapStore } from '@/stores/mapStore';
-import { useNewsStore } from '@/stores/newsStore';
+import { useEffect, useMemo, useState } from 'react';
+import type { ReactNode } from 'react';
 import { useUiStore } from '@/stores/uiStore';
 import { useAllNews } from '@/hooks/useNewsData';
 import { continents } from '@/data/continents';
+import {
+  IconGlobe, IconCpu, IconChart, IconBolt, IconBank, IconHealth,
+  IconShield, IconAlert, IconScale, IconTrophy, IconTv, IconHex,
+  IconCompass,
+  IconDoc, IconCalendar, IconStar, IconTrend, IconBranch, IconChevron,
+} from './sidebarIcons';
 import styles from './Sidebar.module.css';
 
+/* ---- 侧边栏链接（fz.wiki sidebar-link 结构：marker + icon + 双行标签 + 计数） ---- */
+function NavLink({
+  icon, label, sub, count, active, tone, dim, title, onClick,
+}: {
+  icon: ReactNode;
+  label: string;
+  sub: string;
+  count?: number;
+  active?: boolean;
+  tone?: string;
+  dim?: boolean;
+  title?: string;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      className={`${styles.link} ${active ? styles.linkActive : ''} ${dim ? styles.linkDim : ''}`}
+      onClick={onClick}
+      title={title}
+    >
+      <span className={styles.linkIcon}>{icon}</span>
+      <span className={styles.labelCol}>
+        <span className={styles.labelMain}>{label}</span>
+        <span className={styles.labelSub}>{sub}</span>
+      </span>
+      {typeof count === 'number' && count > 0 && (
+        <span className={styles.linkCount}>{count}</span>
+      )}
+      {tone && <span className={styles.toneDot} style={{ background: tone }} />}
+    </button>
+  );
+}
+
+/* ---- 分组（fz.wiki sidebar-section：菱形点 + 标题 + 旋转箭头 + grid-rows 折叠动画；
+   Rail 模式下标题换为分组图标，保持三个分组可辨识） ---- */
+function Section({
+  label, sub, icon, collapsed, onToggle, children,
+}: {
+  label: string;
+  sub: string;
+  icon: ReactNode;
+  collapsed: boolean;
+  onToggle: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <div className={styles.section}>
+      <button
+        type="button"
+        className={styles.sectionHeader}
+        onClick={onToggle}
+        aria-expanded={!collapsed}
+        title={`${label} ${sub}`}
+      >
+        <span className={styles.diamond} />
+        <span className={styles.sectionRailIcon}>{icon}</span>
+        <span className={styles.sectionLabel}>
+          {label}
+          <span className={styles.sectionSub}>{sub}</span>
+        </span>
+        <span className={`${styles.chevron} ${collapsed ? styles.chevronCollapsed : ''}`}>
+          <IconChevron />
+        </span>
+      </button>
+      <div className={styles.sectionItems} data-collapsed={collapsed}>
+        <div className={styles.sectionItemsInner}>{children}</div>
+      </div>
+    </div>
+  );
+}
+
 export function Sidebar() {
-  const activeTag = useNewsStore((s) => s.activeTag);
-  const setTag = useNewsStore((s) => s.setTag);
-  const activeSeverity = useNewsStore((s) => s.activeSeverity);
-  const setSeverity = useNewsStore((s) => s.setSeverity);
-  const isGlobalView = useMapStore((s) => s.isGlobalView);
-  const setViewport = useMapStore((s) => s.setViewport);
-  const resetToGlobal = useMapStore((s) => s.resetToGlobal);
+  // 区域视角高亮：由 uiStore.overview 驱动（不再联动地图视口，地图始终保持完整世界地图）
+  const overview = useUiStore((s) => s.overview);
   const { data: newsMap } = useAllNews();
   const isAnalyticsOpen = useUiStore((s) => s.isAnalyticsOpen);
   const toggleAnalytics = useUiStore((s) => s.toggleAnalytics);
@@ -24,10 +96,28 @@ export function Sidebar() {
   const toggleFollows = useUiStore((s) => s.toggleFollows);
   const isWeeklyOpen = useUiStore((s) => s.isWeeklyOpen);
   const toggleWeekly = useUiStore((s) => s.toggleWeekly);
+  const openOverview = useUiStore((s) => s.openOverview);
+
+  // 分组折叠状态：新闻分类默认展开，其余三组默认收起（分层次浏览）
+  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({
+    feed: false,
+    viewport: true,
+    terminal: true,
+  });
+  const toggleSection = (key: string) =>
+    setCollapsed((s) => ({ ...s, [key]: !s[key] }));
+
+  // Rail 模式（fz.wiki data-sidebar=rail：214px ↔ 80px 图标轨切换）
+  const [isRail, setIsRail] = useState(false);
+  useEffect(() => {
+    document.documentElement.dataset.sidebar = isRail ? 'rail' : 'full';
+    return () => {
+      delete document.documentElement.dataset.sidebar;
+    };
+  }, [isRail]);
 
   // 计算各标签计数
   const counts: Record<string, number> = { ALL: 0, TECH: 0, ECONOMY: 0, ENERGY: 0, POLITICS: 0, HEALTH: 0, DEFENSE: 0, DISASTER: 0, JUSTICE: 0, SPORTS: 0, ENTERTAINMENT: 0, GENERAL: 0 };
-  const sevCounts = { CRIT: 0, WARN: 0, STBL: 0 };
   if (newsMap) {
     Object.values(newsMap).forEach((items) => {
       items.forEach((item) => {
@@ -35,134 +125,113 @@ export function Sidebar() {
         if (counts[item.tag as keyof typeof counts] !== undefined) {
           counts[item.tag as keyof typeof counts]++;
         }
-        if (sevCounts[item.severity as keyof typeof sevCounts] !== undefined) {
-          sevCounts[item.severity as keyof typeof sevCounts]++;
-        }
       });
     });
   }
 
+  // 分类元数据：全部固定第一、其他固定最后，中间按计数降序（高频分类排前）
+  const categoryMeta = [
+    { key: 'TECH', label: '科技动态', sub: 'TECH', icon: <IconCpu /> },
+    { key: 'ECONOMY', label: '经济金融', sub: 'ECONOMY', icon: <IconChart /> },
+    { key: 'ENERGY', label: '能源供应', sub: 'ENERGY', icon: <IconBolt /> },
+    { key: 'POLITICS', label: '政治局势', sub: 'POLITICS', icon: <IconBank /> },
+    { key: 'HEALTH', label: '卫生疫情', sub: 'HEALTH', icon: <IconHealth /> },
+    { key: 'DEFENSE', label: '防务安全', sub: 'DEFENSE', icon: <IconShield /> },
+    { key: 'DISASTER', label: '灾害事故', sub: 'DISASTER', icon: <IconAlert /> },
+    { key: 'JUSTICE', label: '司法法治', sub: 'JUSTICE', icon: <IconScale /> },
+    { key: 'SPORTS', label: '体育赛事', sub: 'SPORTS', icon: <IconTrophy /> },
+    { key: 'ENTERTAINMENT', label: '文娱产业', sub: 'ENTERTAINMENT', icon: <IconTv /> },
+    { key: 'GENERAL', label: '其他', sub: 'GENERAL', icon: <IconHex /> },
+  ];
+  const categories = useMemo(() => {
+    const middle = categoryMeta
+      .filter((c) => c.key !== 'GENERAL')
+      .sort((a, b) => counts[b.key] - counts[a.key]);
+    return [
+      { key: 'ALL', label: '全部情报', sub: 'ALL', icon: <IconGlobe />, dim: false },
+      ...middle.map((c) => ({ ...c, dim: false })),
+      { ...categoryMeta.find((c) => c.key === 'GENERAL')!, dim: true },
+    ];
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [counts.ALL, counts.TECH, counts.ECONOMY, counts.ENERGY, counts.POLITICS, counts.HEALTH, counts.DEFENSE, counts.DISASTER, counts.JUSTICE, counts.SPORTS, counts.ENTERTAINMENT, counts.GENERAL]);
+
+  const viewportItems = [
+    { key: 'GLOBAL', label: '全球视图', sub: 'GLOBAL', icon: <IconCompass /> },
+    ...Object.entries(continents).map(([key, conf]) => ({
+      key,
+      label: conf.name,
+      sub: key.toUpperCase(),
+      icon: <IconCompass />,
+    })),
+  ];
+
+  const terminalItems = [
+    { key: 'brief', label: '今日简报', sub: 'BRIEF', icon: <IconDoc />, active: isBriefingOpen, onClick: toggleBriefing },
+    { key: 'weekly', label: '每周简报', sub: 'WEEKLY', icon: <IconCalendar />, active: isWeeklyOpen, onClick: toggleWeekly },
+    { key: 'follows', label: '关注订阅', sub: 'FOLLOW', icon: <IconStar />, active: isFollowsOpen, onClick: toggleFollows },
+    { key: 'analytics', label: '数据分析', sub: 'ANALYTICS', icon: <IconTrend />, active: isAnalyticsOpen, onClick: toggleAnalytics },
+    { key: 'events', label: '事件脉络', sub: 'EVENTS', icon: <IconBranch />, active: isEventPanelOpen, onClick: toggleEventPanel },
+  ];
+
   return (
-    <aside className={styles.sidebar}>
-      {/* 分类过滤器 */}
-      {([
-        { key: 'ALL' as const, label: '全部' },
-        { key: 'TECH' as const, label: '科技' },
-        { key: 'ECONOMY' as const, label: '经济' },
-        { key: 'ENERGY' as const, label: '能源' },
-        { key: 'POLITICS' as const, label: '政治' },
-        { key: 'HEALTH' as const, label: '卫生' },
-        { key: 'DEFENSE' as const, label: '防务' },
-        { key: 'DISASTER' as const, label: '灾害' },
-        { key: 'JUSTICE' as const, label: '司法' },
-        { key: 'SPORTS' as const, label: '体育' },
-        { key: 'ENTERTAINMENT' as const, label: '娱乐' },
-        { key: 'GENERAL' as const, label: '综合' },
-      ]).map(({ key, label }) => (
-        <button
-          key={key}
-          className={`${styles.filterBtn} ${activeTag === key ? styles.active : ''}`}
-          onClick={() => setTag(key)}
-          title={label}
-        >
-          {label}
-          {counts[key] > 0 && <span className={styles.badge}>{counts[key]}</span>}
-        </button>
-      ))}
+    <aside className={`${styles.sidebar} ${isRail ? styles.sidebarRail : ''}`}>
+      <nav className={styles.nav}>
+        {/* 新闻分类 —— 点击弹出总览覆盖层（显示该分类全部新闻） */}
+        <Section label="新闻分类" sub="CATEGORIES" icon={<IconGlobe />} collapsed={collapsed.feed} onToggle={() => toggleSection('feed')}>
+          {categories.map(({ key, label, sub, icon, dim }) => (
+            <NavLink
+              key={key}
+              icon={icon}
+              label={label}
+              sub={sub}
+              count={counts[key]}
+              dim={dim}
+              /* 高亮由覆盖层驱动（与区域视角一致）：覆盖层关闭即熄灭。
+                 不调 setTag——侧边栏与右侧 NewsPanel 的分类过滤完全独立 */
+              active={overview?.mode === 'tag' && overview.key === key}
+              onClick={() => openOverview({ mode: 'tag', key })}
+            />
+          ))}
+        </Section>
 
-      <div className={styles.divider} />
+        {/* 态势等级已并入总览覆盖层（级别筛选条），侧边栏不再单独分组 */}
 
-      {/* 严重度标签 */}
-      {([
-        { key: 'CRIT' as const, label: '危急' },
-        { key: 'WARN' as const, label: '警告' },
-        { key: 'STBL' as const, label: '稳定' },
-      ]).map(({ key, label }) => (
-        <button
-          key={key}
-          className={`${styles.severityBtn} ${
-            key === 'CRIT' ? styles.severityCrit :
-            key === 'WARN' ? styles.severityWarn : styles.severityStbl
-          } ${activeSeverity === key ? styles.active : ''}`}
-          onClick={() => setSeverity(activeSeverity === key ? 'ALL' : key)}
-          title={label}
-        >
-          {label}
-        </button>
-      ))}
+        {/* 区域视角 —— 只弹总览覆盖层，不切换地图视口（地图保持完整世界地图，国家点击仍走右侧面板） */}
+        <Section label="区域视角" sub="VIEWPORT" icon={<IconCompass />} collapsed={collapsed.viewport} onToggle={() => toggleSection('viewport')}>
+          {viewportItems.map(({ key, label, sub, icon }) => (
+            <NavLink
+              key={key}
+              icon={icon}
+              label={label}
+              sub={sub}
+              active={overview?.mode === 'region' && overview.key === key}
+              onClick={() => openOverview({ mode: 'region', key })}
+            />
+          ))}
+        </Section>
 
-      <div className={styles.divider} />
+        {/* 终端功能 */}
+        <Section label="终端功能" sub="TERMINAL" icon={<IconTrend />} collapsed={collapsed.terminal} onToggle={() => toggleSection('terminal')}>
+          {terminalItems.map(({ key, label, sub, icon, active, onClick }) => (
+            <NavLink key={key} icon={icon} label={label} sub={sub} active={active} onClick={onClick} />
+          ))}
+        </Section>
+      </nav>
 
-      {/* 视口切换 */}
-      {Object.entries(continents).map(([key, conf]) => (
-        <button
-          key={key}
-          className={styles.viewportBtn}
-          onClick={() => setViewport(conf)}
-          title={conf.name}
-        >
-          {conf.name.length > 2 ? conf.name.slice(0, 2) : conf.name}
-        </button>
-      ))}
-
-      {/* 重置按钮 */}
+      {/* Rail 切换（收起为 80px 图标轨） */}
       <button
-        className={styles.resetBtn}
-        onClick={resetToGlobal}
-        title={isGlobalView ? 'RESET' : 'BACK'}
+        className={styles.railToggle}
+        onClick={() => setIsRail((v) => !v)}
+        title={isRail ? '展开侧边栏 EXPAND' : '收起侧边栏 COLLAPSE'}
       >
-        {isGlobalView ? '◉' : '←'}
+        <span className={styles.railToggleIcon} style={{ transform: isRail ? 'rotate(180deg)' : 'none' }}>
+          <IconChevron />
+        </span>
+        {!isRail && <span className={styles.railToggleLabel}>COLLAPSE</span>}
       </button>
 
-      <div className={styles.divider} />
-
-      {/* 每日简报按钮 */}
-      <button
-        className={`${styles.briefBtn} ${isBriefingOpen ? styles.briefActive : ''}`}
-        onClick={toggleBriefing}
-        title="今日简报 DAILY BRIEF"
-      >
-        <span className={styles.briefIcon}>▤</span>
-        <span className={styles.briefLabel}>BRIEF</span>
-      </button>
-
-      {/* 周报入口 */}
-      <button
-        className={`${styles.briefBtn} ${isWeeklyOpen ? styles.briefActive : ''}`}
-        onClick={toggleWeekly}
-        title="每周简报 WEEKLY"
-      >
-        <span className={styles.briefIcon}>▥</span>
-        <span className={styles.briefLabel}>WEEK</span>
-      </button>
-
-      {/* 关注订阅入口 */}
-      <button
-        className={`${styles.briefBtn} ${isFollowsOpen ? styles.briefActive : ''}`}
-        onClick={toggleFollows}
-        title="关注订阅 FOLLOW"
-      >
-        <span className={styles.briefIcon}>✦</span>
-        <span className={styles.briefLabel}>FOLLOW</span>
-      </button>
-
-      {/* 分析面板按钮 */}
-      <button
-        className={`${styles.filterBtn} ${isAnalyticsOpen ? styles.active : ''}`}
-        onClick={toggleAnalytics}
-        title="ANALYTICS"
-      >
-        ANALYTICS
-      </button>
-
-      {/* 事件脉络按钮 */}
-      <button
-        className={`${styles.filterBtn} ${isEventPanelOpen ? styles.active : ''}`}
-        onClick={toggleEventPanel}
-        title="EVENT CHAIN"
-      >
-        EVENTS
-      </button>
+      {/* 底部等高线装饰（fz.wiki sidebar-shell:before 同款遮罩手法） */}
+      <div className={styles.shellDeco} aria-hidden="true" />
     </aside>
   );
 }

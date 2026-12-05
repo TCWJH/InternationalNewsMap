@@ -44,18 +44,17 @@ export function WeeklyPanel() {
   const maxCountry = Math.max(1, ...(data?.topCountries ?? []).map((c) => c.count));
 
   return (
-    <div className={`${styles.overlay} ${isOpen ? styles.open : ''}`}>
-      <div className={styles.header}>
-        <div>
-          <h2 className={styles.title}>每周简报 WEEKLY REPORT</h2>
-          {data && !data.empty && (
-            <p className={styles.subtitle}>
-              {shortDate(data.weekStart)} – {shortDate(data.weekEnd)}
-              {data.frozen ? ' · 已定稿' : ` · 数据截至 ${data.generatedAt?.slice(11, 16)}`}
-            </p>
-          )}
-        </div>
-        <button className={styles.closeBtn} onClick={closeWeekly}>✕</button>
+    <div className={`ovl ${isOpen ? 'ovl-open' : 'ovl-hidden'}`}>
+      <div className="ovl-header">
+        <span className="ovl-title">每周简报</span>
+        <span className="ovl-sub">WEEKLY REPORT</span>
+        {data && !data.empty && (
+          <span className="ovl-stamp">
+            {shortDate(data.weekStart)} – {shortDate(data.weekEnd)}
+            {data.frozen ? ' · 已定稿' : ` · 数据截至 ${data.generatedAt?.slice(11, 16)}`}
+          </span>
+        )}
+        <button className="ovl-close" onClick={closeWeekly} title="关闭">✕</button>
       </div>
 
       {/* 周期切换轨 */}
@@ -155,9 +154,10 @@ export function WeeklyPanel() {
               </section>
             </div>
 
-            {/* Top 事件 */}
-            <section className={styles.section}>
-              <h3 className={styles.sectionTitle}>本周 Top 事件</h3>
+            {/* Top 事件 + 区域热度 并排（宽屏填充，避免右侧留白） */}
+            <div className={styles.twoCol}>
+              <section className={styles.section}>
+                <h3 className={styles.sectionTitle}>本周 Top 事件</h3>
               <ol className={styles.eventList}>
                 {data.topEvents.map((e, i) => (
                   <li
@@ -180,27 +180,28 @@ export function WeeklyPanel() {
               </ol>
             </section>
 
-            {/* 区域热度 */}
-            <section className={styles.section}>
-              <h3 className={styles.sectionTitle}>区域热度 Top 10（含上周对照）</h3>
-              <div className={styles.countryRows}>
-                {data.topCountries.map((c) => {
-                  const diff = c.count - c.prevCount;
-                  return (
-                    <div key={c.code} className={styles.countryRow}>
-                      <span className={styles.countryName}>{c.nameCn}</span>
-                      <div className={styles.countryBarWrap}>
-                        <div className={styles.countryBar} style={{ width: `${(c.count / maxCountry) * 100}%` }} />
+              {/* 区域热度 */}
+              <section className={styles.section}>
+                <h3 className={styles.sectionTitle}>区域热度 Top 10（含上周对照）</h3>
+                <div className={styles.countryRows}>
+                  {data.topCountries.map((c) => {
+                    const diff = c.count - c.prevCount;
+                    return (
+                      <div key={c.code} className={styles.countryRow}>
+                        <span className={styles.countryName}>{c.nameCn}</span>
+                        <div className={styles.countryBarWrap}>
+                          <div className={styles.countryBar} style={{ width: `${(c.count / maxCountry) * 100}%` }} />
+                        </div>
+                        <span className={styles.countryNum}>{c.count}</span>
+                        <span className={`${styles.countryDiff} ${diff > 0 ? styles.up : diff < 0 ? styles.down : ''}`}>
+                          {c.prevCount > 0 ? (diff > 0 ? `+${diff}` : String(diff)) : 'new'}
+                        </span>
                       </div>
-                      <span className={styles.countryNum}>{c.count}</span>
-                      <span className={`${styles.countryDiff} ${diff > 0 ? styles.up : diff < 0 ? styles.down : ''}`}>
-                        {c.prevCount > 0 ? (diff > 0 ? `+${diff}` : String(diff)) : 'new'}
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
-            </section>
+                    );
+                  })}
+                </div>
+              </section>
+            </div>
           </>
         )}
       </div>

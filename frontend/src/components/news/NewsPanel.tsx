@@ -138,7 +138,7 @@ export function NewsPanel() {
           <div className={styles.empty}>暂无相关新闻</div>
         ) : (
           filteredItems.map((item) => (
-            <NewsItemCard key={item.id} item={item} />
+            <NewsItemCard key={item.id} item={item} queue={filteredItems.map((n) => n.id)} />
           ))
         )}
       </div>

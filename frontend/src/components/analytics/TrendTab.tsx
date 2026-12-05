@@ -2,11 +2,14 @@ import { useRef, useEffect, useState } from 'react';
 import { useNewsTrends } from '@/hooks/useNewsData';
 import { useCountries } from '@/hooks/useCountryData';
 import { echarts } from '@/hooks/useECharts';
+import { useThemeStore, chartTheme } from '@/stores/themeStore';
 import styles from './TrendTab.module.css';
 
 export function TrendTab() {
   const chartRef = useRef<HTMLDivElement>(null);
   const [countryCode, setCountryCode] = useState<string>('');
+  const theme = useThemeStore((s) => s.theme);
+  const ct = chartTheme(theme);
 
   const { data: trend, isLoading } = useNewsTrends(7, countryCode || undefined);
   const { data: countries } = useCountries();
@@ -35,27 +38,27 @@ export function TrendTab() {
       backgroundColor: 'transparent',
       tooltip: {
         trigger: 'axis',
-        backgroundColor: 'rgba(13,17,23,0.9)',
-        borderColor: 'rgba(88,166,255,0.2)',
-        textStyle: { color: '#8b949e' },
+        backgroundColor: ct.tooltipBg,
+        borderColor: ct.tooltipBorder,
+        textStyle: { color: ct.textSecondary },
       },
       legend: {
         data: ['科技', '经济', '能源', '政治', '卫生', '防务', '灾害', '司法', '体育', '娱乐', '综合'],
         top: 0,
-        textStyle: { color: '#8b949e', fontSize: 9 },
+        textStyle: { color: ct.textSecondary, fontSize: 9 },
       },
       grid: { left: 30, right: 15, top: 35, bottom: 30 },
       xAxis: {
         type: 'category',
         data: dates,
         boundaryGap: false,
-        axisLabel: { color: '#484f58', fontSize: 8 },
+        axisLabel: { color: ct.axisLabel, fontSize: 8 },
       },
       yAxis: {
         type: 'value',
         minInterval: 1,
-        splitLine: { lineStyle: { color: 'rgba(255,255,255,0.05)' } },
-        axisLabel: { color: '#484f58', fontSize: 8 },
+        splitLine: { lineStyle: { color: ct.splitLine } },
+        axisLabel: { color: ct.axisLabel, fontSize: 8 },
       },
       series: [
         { name: '科技', type: 'line', data: techData, lineStyle: { color: '#79c0ff' }, itemStyle: { color: '#79c0ff' } },
@@ -78,7 +81,7 @@ export function TrendTab() {
       window.removeEventListener('resize', handleResize);
       if (chartRef.current) echarts.getInstanceByDom(chartRef.current)?.dispose();
     };
-  }, [trend]);
+  }, [trend, ct]);
 
   if (isLoading) {
     return <div className={styles.loading}>Loading trends...</div>;

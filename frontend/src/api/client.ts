@@ -79,8 +79,6 @@ export const authApi = {
   changePassword: (data: ChangePasswordRequest) =>
     apiClient.put<{ success: boolean; message: string }>('/auth/password', data),
 
-  getOnline: () => apiClient.get<{ onlineCount: number; onlineSessions: number }>('/auth/online'),
-
   checkUsername: (username: string) =>
     apiClient.get<{ available: boolean; message: string }>('/auth/check-username', { params: { username } }),
 

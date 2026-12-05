@@ -1,0 +1,1 @@
+var e={ALL:`全部新闻`,TECH:`科技动态`,ECONOMY:`经济金融`,ENERGY:`能源供应`,POLITICS:`政治局势`,HEALTH:`卫生疫情`,DEFENSE:`防务安全`,DISASTER:`灾害事故`,JUSTICE:`司法法治`,SPORTS:`体育赛事`,ENTERTAINMENT:`文娱产业`,GENERAL:`其他`},t={TECH:`科技`,ECONOMY:`经济`,ENERGY:`能源`,POLITICS:`政治`,HEALTH:`卫生`,DEFENSE:`防务`,DISASTER:`灾害`,JUSTICE:`司法`,SPORTS:`体育`,ENTERTAINMENT:`娱乐`,GENERAL:`综合`};export{t as n,e as t};

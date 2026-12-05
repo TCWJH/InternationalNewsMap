@@ -21,38 +21,42 @@ export function AnalyticsPanel() {
   ];
 
   return (
-    <div className={`${styles.panel} ${isOpen ? styles.open : ''}`}>
-      <div className={styles.header}>
-        <span className={styles.title}>数据分析</span>
-        <span className={styles.closeBtn} onClick={closeAnalytics}>✕</span>
+    <div className={`ovl ${isOpen ? 'ovl-open' : 'ovl-hidden'}`}>
+      <div className="ovl-header">
+        <span className="ovl-title">数据分析</span>
+        <span className="ovl-sub">ANALYTICS</span>
+        <span className="ovl-stamp">风险热力 / 密度 / 人口 / GDP 图层切换</span>
+        <button className="ovl-close" onClick={closeAnalytics} title="关闭">✕</button>
       </div>
 
-      <div className={styles.layerControls}>
-        {modes.map((m) => (
-          <button
-            key={m.key}
-            className={`${styles.layerBtn} ${riskMapMode === m.key ? styles.active : ''}`}
-            onClick={() => setRiskMapMode(m.key)}
-          >
-            {m.label}
-          </button>
-        ))}
-      </div>
-
-      <div className={styles.tabs}>
-        {([
-          { key: 'overview' as const, label: '概览' },
-          { key: 'trend' as const, label: '趋势' },
-          { key: 'correlation' as const, label: '关联' },
-        ]).map((t) => (
-          <button
-            key={t.key}
-            className={`${styles.tab} ${tab === t.key ? styles.active : ''}`}
-            onClick={() => setTab(t.key)}
-          >
-            {t.label}
-          </button>
-        ))}
+      <div className={styles.toolbar}>
+        <div className={styles.tabs}>
+          {([
+            { key: 'overview' as const, label: '概览' },
+            { key: 'trend' as const, label: '趋势' },
+            { key: 'correlation' as const, label: '关联' },
+          ]).map((t) => (
+            <button
+              key={t.key}
+              className={`${styles.tab} ${tab === t.key ? styles.active : ''}`}
+              onClick={() => setTab(t.key)}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+        <div className={styles.layerControls}>
+          <span className={styles.layerLabel}>地图图层</span>
+          {modes.map((m) => (
+            <button
+              key={m.key}
+              className={`${styles.layerBtn} ${riskMapMode === m.key ? styles.active : ''}`}
+              onClick={() => setRiskMapMode(m.key)}
+            >
+              {m.label}
+            </button>
+          ))}
+        </div>
       </div>
 
       <div className={styles.content}>

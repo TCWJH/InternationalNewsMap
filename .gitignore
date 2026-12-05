@@ -62,3 +62,4 @@ README.md
 stop
 ### 本地向量模型（90MB ONNX，从 hf-mirror 下载）###
 models/
+screenshot-main-fz.png

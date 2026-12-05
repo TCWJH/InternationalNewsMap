@@ -1,3 +1,9 @@
+/* ============================================================
+   大侧边栏 —— 完整套用 fz.wiki sidebar 设计代码
+   214px 宽 / 分组折叠（grid-rows 动画）/ 左侧黄色 marker 条 /
+   双行标签（中文 + 英文大写副标）/ 激活态黄色渐变 + 等高线纹理
+   ============================================================ */
+
 .sidebar {
   position: fixed;
   top: var(--header-h);
@@ -8,181 +14,425 @@
   border-right: 1px solid var(--border-primary);
   display: flex;
   flex-direction: column;
-  align-items: center;
-  padding: var(--space-sm) 0;
-  gap: var(--space-xs);
   z-index: var(--z-panel);
-  overflow-y: auto;
+  overflow: hidden;
+  transition: width 200ms ease;
 }
 
-.filterBtn {
-  width: 64px;
-  height: 34px;
+/* ---- Rail 模式（fz.wiki data-sidebar=rail：80px 图标轨） ---- */
+.sidebarRail .sectionLabel,
+.sidebarRail .chevron,
+.sidebarRail .labelCol,
+.sidebarRail .linkCount,
+.sidebarRail .diamond {
+  display: none;
+}
+
+/* Rail 模式：分组标题换为分组图标（三个分组可辨识） */
+.sectionRailIcon {
+  display: none;
+}
+
+.sidebarRail .sectionRailIcon {
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  border-radius: var(--radius-md);
-  background: transparent;
-  color: var(--text-secondary);
-  font-size: 11px;
-  font-family: var(--font-mono);
-  font-weight: 600;
-  cursor: pointer;
-  transition: all var(--transition-fast);
-  border: 1px solid transparent;
-  position: relative;
-  flex-shrink: 0;
-}
-
-.filterBtn:hover {
-  background: var(--bg-tertiary);
-  color: var(--text-primary);
-}
-
-.filterBtn.active {
-  background: var(--accent-bg-10);
+  width: 22px;
+  height: 22px;
   color: var(--accent-primary);
-  border-color: var(--accent-primary);
 }
 
-.filterBtn .badge {
+.sidebarRail .sectionHeader {
+  justify-content: center;
+  padding: 12px 0 8px;
+}
+
+.sidebarRail .link {
+  justify-content: center;
+  padding: 10px 0;
+}
+
+.sidebarRail .toneDot {
   position: absolute;
-  top: 2px;
-  right: 2px;
-  min-width: 14px;
-  height: 14px;
-  border-radius: 7px;
-  background: var(--bg-elevated);
-  color: var(--text-secondary);
-  font-size: 9px;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+/* Rail 切换按钮（固定在侧栏底部，不随导航滚动） */
+.railToggle {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 0 3px;
-}
-
-.divider {
-  width: 48px;
-  height: 1px;
-  background: var(--border-primary);
-  margin: var(--space-xs) 0;
-}
-
-.severityBtn {
-  width: 64px;
-  height: 28px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: var(--radius-sm);
-  font-size: 11px;
-  font-family: var(--font-mono);
-  font-weight: 700;
-  cursor: pointer;
-  transition: all var(--transition-fast);
-  border: 1px solid transparent;
-}
-
-.severityBtn:hover {
-  opacity: 0.8;
-}
-
-.severityBtn.active {
-  border-color: currentColor;
-  box-shadow: 0 0 6px currentColor;
-}
-
-.severityCrit {
-  color: var(--sev-crit);
-  background: rgba(248, 81, 73, 0.1);
-}
-
-.severityWarn {
-  color: var(--sev-warn);
-  background: rgba(210, 153, 34, 0.1);
-}
-
-.severityStbl {
-  color: var(--sev-stbl);
-  background: rgba(63, 185, 80, 0.1);
-}
-
-.viewportBtn {
-  width: 64px;
-  height: 28px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: var(--radius-sm);
-  font-size: 11px;
-  font-family: var(--font-mono);
+  gap: 8px;
+  width: 100%;
+  height: 40px;
+  border: none;
+  border-top: 1px solid var(--border-primary);
+  background: var(--bg-primary);
   color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.14em;
   cursor: pointer;
-  transition: all var(--transition-fast);
+  transition: color var(--transition-fast), background var(--transition-fast);
+  z-index: 2;
 }
 
-.viewportBtn:hover {
+.railToggle:hover {
   color: var(--accent-primary);
+  background: var(--bg-secondary);
+}
+
+.railToggleIcon {
+  display: flex;
+  align-items: center;
+  transition: transform 200ms ease;
+}
+
+.nav {
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 10px 0 16px;
+  scrollbar-width: thin;
+  scrollbar-color: #3d3d3b transparent;
+}
+
+.nav::-webkit-scrollbar {
+  width: 4px;
+}
+
+.nav::-webkit-scrollbar-thumb {
+  background: #3d3d3b;
+  border-radius: 2px;
+}
+
+.nav::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* ---- 分组容器 ---- */
+.section {
+  margin-bottom: 2px;
+}
+
+.sectionHeader {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 9px;
+  padding: 12px 8px 8px 16px;
+  cursor: pointer;
+  background: transparent;
+  border: none;
+  text-align: left;
+}
+
+/* fz.wiki：size-1.5 rotate-45 bg-accent，hover 放大 */
+.diamond {
+  width: 7px;
+  height: 7px;
+  flex-shrink: 0;
+  background: var(--accent-primary);
+  transform: rotate(45deg);
+  transition: transform 150ms ease;
+}
+
+.sectionHeader:hover .diamond {
+  transform: rotate(45deg) scale(1.3);
+}
+
+.sectionLabel {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-primary);
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.sectionSub {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 500;
+  color: var(--text-muted);
+  letter-spacing: 0.14em;
+}
+
+/* fz.wiki：chevron -rotate-90 折叠 */
+.chevron {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  color: var(--text-muted);
+  transition: transform 200ms ease;
+}
+
+.chevronCollapsed {
+  transform: rotate(-90deg);
+}
+
+/* fz.wiki：grid-template-rows 1fr → 0fr 折叠动画 */
+.sectionItems {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition: grid-template-rows 200ms ease;
+}
+
+.sectionItems[data-collapsed='true'] {
+  grid-template-rows: 0fr;
+}
+
+.sectionItemsInner {
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ---- 链接（fz.wiki sidebar-link） ---- */
+.link {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 12px 10px 18px;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  color: var(--text-secondary);
+  transition:
+    background-color 150ms ease,
+    color 150ms ease;
+}
+
+/* 左侧黄色 marker 条（fz.wiki sidebar-marker:before） */
+.link::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 30%;
+  bottom: 30%;
+  width: 2px;
+  border-radius: 999px;
+  background: var(--accent-primary);
+  opacity: 0;
+  transform: scaleY(0.45);
+  transform-origin: 50%;
+  transition:
+    opacity 150ms ease,
+    transform 150ms ease;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.link:hover::before {
+  opacity: 0.85;
+  transform: scaleY(1);
+}
+
+.link:hover {
+  color: var(--text-primary);
   background: var(--bg-tertiary);
 }
 
-.resetBtn {
-  width: 64px;
-  height: 40px;
+/* 激活态：fz.wiki 暗色主题参数 tint 17% / mid 6% / 文字转黄 */
+.linkActive {
+  color: var(--accent-primary);
+  background: linear-gradient(
+    90deg,
+    rgba(242, 204, 0, 0.17) 0%,
+    rgba(242, 204, 0, 0.06) 52%,
+    transparent 100%
+  );
+}
+
+.linkActive::before {
+  opacity: 1;
+  transform: scaleY(1);
+}
+
+/* 激活态等高线纹理（fz.wiki 原版：contour-lines.png + 滑入动画） */
+.linkActive::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--accent-primary) var(--active-contour, 55%), transparent);
+  mask-image: url('/deco/contour-lines.png'), linear-gradient(90deg, rgba(0, 0, 0, 0.22) 0%, rgba(0, 0, 0, 0.34) 32%, #000 58% 78%, transparent 98%);
+  mask-size: auto 96px, 100% 100%;
+  mask-repeat: repeat, no-repeat;
+  mask-position: var(--active-contour-x, 0px) 0, 0 0;
+  mask-composite: intersect;
+  -webkit-mask-image: url('/deco/contour-lines.png'), linear-gradient(90deg, rgba(0, 0, 0, 0.22) 0%, rgba(0, 0, 0, 0.34) 32%, #000 58% 78%, transparent 98%);
+  -webkit-mask-size: auto 96px, 100% 100%;
+  -webkit-mask-repeat: repeat, no-repeat;
+  -webkit-mask-position: var(--active-contour-x, 0px) 0, 0 0;
+  -webkit-mask-composite: source-in;
+  pointer-events: none;
+  z-index: 1;
+  animation: sidebar-contour-in 0.42s cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+
+/* fz 原版入场：纹理从右侧 88px 处滑入 + 淡入 */
+@keyframes sidebar-contour-in {
+  0% {
+    opacity: 0;
+    -webkit-mask-position: calc(var(--active-contour-x, 0px) + 88px) 0, -200px 0;
+    mask-position: calc(var(--active-contour-x, 0px) + 88px) 0, -200px 0;
+  }
+  100% {
+    opacity: 1;
+    -webkit-mask-position: var(--active-contour-x, 0px) 0, 0 0;
+    mask-position: var(--active-contour-x, 0px) 0, 0 0;
+  }
+}
+
+.linkIcon {
+  position: relative;
+  z-index: 2;
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: var(--radius-md);
-  font-size: 12px;
-  font-family: var(--font-mono);
-  font-weight: 700;
-  color: var(--text-secondary);
-  cursor: pointer;
-  margin-top: auto;
-  transition: all var(--transition-fast);
-  border: 1px solid var(--border-primary);
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  color: var(--text-muted);
+  transition: transform 150ms ease;
 }
 
-.resetBtn:hover {
+.link:hover .linkIcon {
+  color: var(--text-primary);
+  transform: translateX(2px);
+}
+
+.linkActive .linkIcon {
   color: var(--accent-primary);
-  border-color: var(--accent-primary);
 }
 
-/* 每日简报：整宽强调入口，与工具类按钮区分 */
-.briefBtn {
-  width: 64px;
-  padding: 6px 0;
+.linkActive:hover .linkIcon {
+  color: var(--accent-primary);
+  transform: translateX(2px);
+}
+
+/* 双行标签：中文主标 text-sm + 英文副标 text-xs uppercase */
+.labelCol {
+  position: relative;
+  z-index: 2;
+  flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
-  align-items: center;
   gap: 1px;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--border-accent);
-  background: var(--accent-bg-06);
-  color: var(--accent-primary);
-  font-family: var(--font-mono);
-  font-size: 9px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  transition: all var(--transition-fast);
+  text-align: left;
 }
 
-.briefBtn:hover {
-  background: var(--accent-bg-14);
-  box-shadow: var(--shadow-glow);
-}
-
-.briefIcon {
+.labelMain {
+  font-family: var(--font-sans);
   font-size: 14px;
-  line-height: 1;
+  font-weight: 500;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.briefLabel {
+.linkActive .labelMain {
+  font-weight: 700;
+}
+
+.labelSub {
+  font-family: var(--font-mono);
+  font-size: 11px;
   line-height: 1.2;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.briefActive {
-  background: var(--accent-bg-18);
-  box-shadow: var(--shadow-glow);
+.link:hover .labelSub {
+  color: var(--text-secondary);
+}
+
+.linkActive .labelSub {
+  color: rgba(242, 204, 0, 0.58);
+}
+
+/* 计数徽标 */
+.linkCount {
+  position: relative;
+  z-index: 2;
+  flex-shrink: 0;
+  min-width: 18px;
+  height: 16px;
+  padding: 0 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--text-muted);
+  background: var(--bg-primary);
+  border-radius: 2px;
+}
+
+.linkActive .linkCount {
+  color: var(--accent-primary);
+  background: rgba(242, 204, 0, 0.12);
+}
+
+/* 「其他」弱化（大杂烩分类降权显示） */
+.linkDim {
+  opacity: 0.55;
+}
+
+.linkDim:hover,
+.linkDim.linkActive {
+  opacity: 1;
+}
+
+/* 态势色点 */
+.toneDot {
+  position: relative;
+  z-index: 2;
+  width: 6px;
+  height: 6px;
+  flex-shrink: 0;
+  border-radius: 999px;
+  box-shadow: 0 0 5px currentColor;
+}
+
+/* ---- 底部等高线装饰（fz.wiki sidebar-shell:before 同款） ---- */
+.shellDeco {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  background: rgba(10, 12, 14, 0.55);
+  mask-image: url('/deco/contour-lines.png'), linear-gradient(transparent calc(100% - 96px), #000 calc(100% - 20px));
+  mask-size: auto 96px, 100% 100%;
+  mask-repeat: repeat, no-repeat;
+  mask-position: 0 100%, 0 0;
+  mask-composite: intersect;
+  -webkit-mask-image: url('/deco/contour-lines.png'), linear-gradient(transparent calc(100% - 96px), #000 calc(100% - 20px));
+  -webkit-mask-size: auto 96px, 100% 100%;
+  -webkit-mask-repeat: repeat, no-repeat;
+  -webkit-mask-position: 0 100%, 0 0;
+  -webkit-mask-composite: source-in;
+}
+
+/* 亮色主题：底部等高线装饰用浅色遮罩 */
+:global([data-theme='light']) .shellDeco {
+  background: rgba(240, 240, 236, 0.6);
 }

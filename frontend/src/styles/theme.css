@@ -1,34 +1,34 @@
 :root {
-  /* ---- Core palette ---- */
-  --bg-primary: #0d1117;
-  --bg-secondary: #161b22;
-  --bg-tertiary: #1c2128;
-  --bg-elevated: #21262d;
+  /* ---- Core palette（对齐 fz.wiki 深色主题：#181818 底 / #1f1f1f 次面 / #232323 浮起） ---- */
+  --bg-primary: #181818;
+  --bg-secondary: #1f1f1f;
+  --bg-tertiary: #232323;
+  --bg-elevated: #2a2a28;
 
-  /* ---- Accent（PRTS 冰蓝青） ---- */
-  --accent-primary: #00D1FF;
-  --accent-secondary: #00A8D2;
-  --accent-tertiary: #0085AB;
+  /* ---- Accent（fz.wiki 警示黄：#f2cc00 / dark #d8bf00） ---- */
+  --accent-primary: #f2cc00;
+  --accent-secondary: #d9ad00;
+  --accent-tertiary: #b99b00;
 
   /* 强调色底色梯度：统一激活态/悬停态的高亮底，禁止散落硬编码 */
-  --accent-bg-06: rgba(0, 209, 255, 0.06);
-  --accent-bg-08: rgba(0, 209, 255, 0.08);
-  --accent-bg-10: rgba(0, 209, 255, 0.1);
-  --accent-bg-12: rgba(0, 209, 255, 0.12);
-  --accent-bg-14: rgba(0, 209, 255, 0.14);
-  --accent-bg-18: rgba(0, 209, 255, 0.18);
-  --accent-ring: rgba(0, 209, 255, 0.15);
+  --accent-bg-06: rgba(242, 204, 0, 0.06);
+  --accent-bg-08: rgba(242, 204, 0, 0.08);
+  --accent-bg-10: rgba(242, 204, 0, 0.1);
+  --accent-bg-12: rgba(242, 204, 0, 0.12);
+  --accent-bg-14: rgba(242, 204, 0, 0.14);
+  --accent-bg-18: rgba(242, 204, 0, 0.18);
+  --accent-ring: rgba(242, 204, 0, 0.18);
 
   /* ---- Layout chrome（全局框架尺寸：改这里即可全站生效） ---- */
-  --header-h: 48px;
+  --header-h: 56px;
   --ticker-h: 32px;
-  --sidebar-w: 80px;
+  --sidebar-w: 214px;
 
-  /* ---- Status colors ---- */
-  --color-success: #3fb950;
+  /* ---- Status colors（fz.wiki：success 青绿 #00c7bd） ---- */
+  --color-success: #00c7bd;
   --color-warning: #d29922;
   --color-danger: #f85149;
-  --color-info: #00D1FF;
+  --color-info: #f2cc00;
 
   /* ---- Tag colors ---- */
   --tag-tech: #79c0ff;
@@ -46,24 +46,24 @@
   /* ---- Severity colors ---- */
   --sev-crit: #f85149;
   --sev-warn: #d29922;
-  --sev-stbl: #3fb950;
+  --sev-stbl: #00c7bd;
 
-  /* ---- Text ---- */
-  --text-primary: #e6edf3;
-  --text-secondary: #8b949e;
-  --text-muted: #484f58;
-  --text-inverse: #0d1117;
+  /* ---- Text（fz.wiki：ink #cfcfcf / muted #a8b0b7 / subtle #91918e） ---- */
+  --text-primary: #eaeae8;
+  --text-secondary: #a8b0b7;
+  --text-muted: #6f6f6c;
+  --text-inverse: #181818;
 
-  /* ---- Borders ---- */
-  --border-primary: #30363d;
-  --border-secondary: #21262d;
-  --border-accent: #00D1FF;
+  /* ---- Borders（fz.wiki：#2b3136 / strong #41484f） ---- */
+  --border-primary: #2b3136;
+  --border-secondary: #232323;
+  --border-accent: #f2cc00;
 
   /* ---- Shadows ---- */
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
   --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.4);
   --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.5);
-  --shadow-glow: 0 0 12px rgba(0, 209, 255, 0.22);
+  --shadow-glow: 0 0 12px rgba(242, 204, 0, 0.22);
 
   /* ---- Spacing scale ---- */
   --space-xs: 4px;
@@ -73,22 +73,22 @@
   --space-xl: 32px;
   --space-2xl: 48px;
 
-  /* ---- Typography ---- */
+  /* ---- Typography（fz.wiki 同款 JetBrains Mono 等宽） ---- */
   --font-sans: 'Inter', 'Noto Sans SC', system-ui, -apple-system, sans-serif;
   --font-mono: 'JetBrains Mono', 'Fira Code', ui-monospace, monospace;
 
-  --text-xs: 0.75rem;
-  --text-sm: 0.8125rem;
-  --text-base: 0.875rem;
-  --text-lg: 1rem;
+  --text-xs: 0.8125rem;   /* 13px（对齐 fz.wiki 基准字号） */
+  --text-sm: 0.875rem;    /* 14px */
+  --text-base: 0.9375rem; /* 15px */
+  --text-lg: 1.125rem;    /* 18px */
   --text-xl: 1.25rem;
   --text-2xl: 1.5rem;
 
-  /* ---- Border radius ---- */
-  --radius-sm: 4px;
-  --radius-md: 6px;
-  --radius-lg: 8px;
-  --radius-xl: 12px;
+  /* ---- Border radius（fz.wiki --ef-radius:0 硬边精神：全站直角/近直角） ---- */
+  --radius-sm: 2px;
+  --radius-md: 3px;
+  --radius-lg: 4px;
+  --radius-xl: 6px;
 
   /* ---- Transitions ---- */
   --transition-fast: 150ms ease;
@@ -101,5 +101,74 @@
   --z-header: 200;
   --z-overlay: 500;
   --z-modal: 600;
+  /* 登录框等强制交互弹窗：必须压住其它 modal（如新闻详情），否则从详情点星标唤起登录时会被遮住 */
+  --z-modal-top: 650;
   --z-toast: 700;
+}
+
+/* fz.wiki rail 模式：侧栏收起为图标轨（Sidebar 设置 documentElement.dataset.sidebar） */
+:root[data-sidebar='rail'] {
+  --sidebar-w: 80px;
+}
+
+/* ---- 亮色主题（Header ☀/☾ 切换，themeStore 持久化到 localStorage） ----
+   策略：底色反转为纸面灰白系，强调黄加深为暗金保证文字可读；分类/严重度色
+   换 GitHub Light 同亮度档位；结构类变量（间距/字号/圆角/z-index）不随主题变化。 */
+:root[data-theme='light'] {
+  --bg-primary: #ececea;
+  --bg-secondary: #f4f4f1;
+  --bg-tertiary: #fafaf8;
+  --bg-elevated: #ffffff;
+
+  --accent-primary: #a68500;
+  --accent-secondary: #8f7200;
+  --accent-tertiary: #756000;
+
+  --color-success: #0d8a83;
+  --color-warning: #9a6700;
+  --color-danger: #cf222e;
+  --color-info: #a68500;
+
+  --tag-tech: #0969da;
+  --tag-economy: #bc4c00;
+  --tag-energy: #1a7f37;
+  --tag-politics: #8250df;
+  --tag-health: #bf3989;
+  --tag-defense: #9a6700;
+  --tag-sports: #1a7f37;
+  --tag-entertainment: #c2498f;
+  --tag-disaster: #bc4c00;
+  --tag-justice: #0550ae;
+  --tag-general: #57606a;
+
+  --sev-crit: #cf222e;
+  --sev-warn: #9a6700;
+  --sev-stbl: #0d7a72;
+
+  --text-primary: #1c1c1a;
+  --text-secondary: #55544f;
+  --text-muted: #8c8c88;
+  --text-inverse: #141414;
+
+  --border-primary: #d0d0cb;
+  --border-secondary: #dededa;
+  --border-accent: #a68500;
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.08);
+  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.12);
+  --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.16);
+  --shadow-glow: 0 0 12px rgba(166, 133, 0, 0.18);
+}
+
+/* 窄屏适配（1366×768 笔记本等）：侧边栏自动收窄，降低面板挤压 */
+@media (max-width: 1440px) {
+  :root:not([data-sidebar='rail']) {
+    --sidebar-w: 178px;
+  }
+}
+
+@media (max-width: 1280px) {
+  :root {
+    --sidebar-w: 80px; /* 更窄时直接进入图标轨宽度 */
+  }
 }

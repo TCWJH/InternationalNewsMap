@@ -60,17 +60,16 @@ export function FollowsPanel() {
   const totalNew = items.reduce((acc, f) => acc + f.newCount, 0);
 
   return (
-    <div className={`${styles.overlay} ${isOpen ? styles.open : ''}`}>
-      <div className={styles.header}>
-        <div>
-          <h2 className={styles.title}>关注订阅 FOLLOW</h2>
-          <p className={styles.subtitle}>
-            {isAuthenticated
-              ? `共 ${items.length} 项关注${totalNew > 0 ? ` · ${totalNew} 条新进展` : ''}`
-              : '登录后可关注国家 / 主题 / 事件，有新进展时提示'}
-          </p>
-        </div>
-        <button className={styles.closeBtn} onClick={closeFollows}>✕</button>
+    <div className={`ovl ${isOpen ? 'ovl-open' : 'ovl-hidden'}`}>
+      <div className="ovl-header">
+        <span className="ovl-title">关注订阅</span>
+        <span className="ovl-sub">FOLLOW</span>
+        <span className="ovl-stamp">
+          {isAuthenticated
+            ? `共 ${items.length} 项关注${totalNew > 0 ? ` · ${totalNew} 条新进展` : ''}`
+            : '登录后可关注国家 / 主题 / 事件，有新进展时提示'}
+        </span>
+        <button className="ovl-close" onClick={closeFollows} title="关闭">✕</button>
       </div>
 
       <div className={styles.body}>

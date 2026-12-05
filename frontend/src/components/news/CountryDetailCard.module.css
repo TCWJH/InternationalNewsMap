@@ -1,7 +1,30 @@
 .card {
+  position: relative;
+  overflow: hidden;
   padding: var(--space-md);
   background: var(--bg-tertiary);
+  border-top: 2px solid var(--accent-primary);
   border-bottom: 1px solid var(--border-secondary);
+}
+
+/* 右上角等高线角饰（与简报卡片同语言） */
+.card::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 64px;
+  height: 36px;
+  background: rgba(242, 204, 0, 0.14);
+  mask-image: url('/deco/contour-lines.png');
+  mask-size: auto 36px;
+  mask-repeat: repeat;
+  mask-position: 0 100%;
+  -webkit-mask-image: url('/deco/contour-lines.png');
+  -webkit-mask-size: auto 36px;
+  -webkit-mask-repeat: repeat;
+  -webkit-mask-position: 0 100%;
+  pointer-events: none;
 }
 
 .flagRow {

@@ -13,4 +13,5 @@
   margin-left: var(--sidebar-w);
   position: relative;
   overflow: hidden;
+  transition: margin-left 200ms ease;
 }

@@ -18,12 +18,15 @@ export function BottomTicker() {
 
   if (!newsMap) return <div className={styles.ticker} />;
 
-  const items: { title: string; country: string }[] = [];
+  const items: { title: string; country: string; tag: string }[] = [];
   Object.entries(newsMap).forEach(([country, newsItems]) => {
     newsItems.forEach((item) => {
-      items.push({ title: item.title, country });
+      items.push({ title: item.title, country, tag: item.tag || 'GENERAL' });
     });
   });
+
+  // 分类色点：每条新闻前显示所属分类的 tag 色
+  const tagColor = (tag: string) => `var(--tag-${tag.toLowerCase()})`;
 
   // 根据新闻数量计算滚动时间（每条新闻停留5秒）
   const scrollDuration = Math.max(60, items.length * 5);
@@ -44,9 +47,13 @@ export function BottomTicker() {
 
   return (
     <div className={styles.ticker}>
-      <span className={styles.tickerLabel}>● LIVE</span>
-      <div 
-        className={styles.tickerTrack} 
+      <span className={styles.tickerLabel}>
+        <span className={styles.liveDot} />
+        LIVE
+      </span>
+      <span className={styles.tickerDivider} />
+      <div
+        className={styles.tickerTrack}
         style={{ animationDuration: `${scrollDuration}s` }}
       >
         {doubled.map((item, i) => (
@@ -55,8 +62,12 @@ export function BottomTicker() {
             className={styles.tickerItem}
             onClick={() => handleClick(item.country)}
           >
+            <span
+              className={styles.tickerDot}
+              style={{ background: tagColor(item.tag) }}
+            />
             {item.title}
-            <span className={styles.tickerCountry}>({item.country})</span>
+            <span className={styles.tickerCountry}>[{item.country}]</span>
           </span>
         ))}
       </div>

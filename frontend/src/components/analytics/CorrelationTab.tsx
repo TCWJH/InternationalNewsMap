@@ -2,12 +2,15 @@ import { useRef, useEffect } from 'react';
 import { useNewsCorrelations } from '@/hooks/useNewsData';
 import { useMapStore } from '@/stores/mapStore';
 import { echarts } from '@/hooks/useECharts';
+import { useThemeStore, chartTheme } from '@/stores/themeStore';
 import styles from './CorrelationTab.module.css';
 
 export function CorrelationTab() {
   const chartRef = useRef<HTMLDivElement>(null);
   const { data: correlations, isLoading } = useNewsCorrelations();
   const countryToContinentMap = useMapStore((s) => s.countryToContinentMap);
+  const theme = useThemeStore((s) => s.theme);
+  const ct = chartTheme(theme);
 
   useEffect(() => {
     if (!correlations || !chartRef.current) return;
@@ -22,7 +25,7 @@ export function CorrelationTab() {
     });
 
     const contColors: Record<string, string> = {
-      asia: '#00D1FF',
+      asia: '#f2cc00',
       europe: '#ffa657',
       africa: '#56d364',
       northamerica: '#d29922',
@@ -33,7 +36,7 @@ export function CorrelationTab() {
     const nodes = Object.entries(nodeSet).map(([code]) => ({
       name: code,
       label: code,
-      itemStyle: { color: contColors[countryToContinentMap[code] || 'asia'] || '#00D1FF' },
+      itemStyle: { color: contColors[countryToContinentMap[code] || 'asia'] || '#f2cc00' },
       symbolSize: 18,
     }));
 
@@ -43,7 +46,7 @@ export function CorrelationTab() {
       value: link.count,
       lineStyle: {
         width: Math.min(link.count * 1.2, 6),
-        color: 'rgba(88, 166, 255, 0.25)',
+        color: 'rgba(242, 204, 0, 0.25)',
         curveness: 0.2,
       },
     }));
@@ -58,9 +61,9 @@ export function CorrelationTab() {
           }
           return p.data?.name || '';
         },
-        backgroundColor: 'rgba(13,17,23,0.9)',
-        borderColor: 'rgba(88,166,255,0.2)',
-        textStyle: { color: '#8b949e' },
+        backgroundColor: ct.tooltipBg,
+        borderColor: ct.tooltipBorder,
+        textStyle: { color: ct.textSecondary },
       },
       series: [{
         type: 'graph',
@@ -69,9 +72,9 @@ export function CorrelationTab() {
         links,
         roam: true,
         draggable: true,
-        label: { show: true, fontSize: 9, color: '#e6edf3', fontFamily: 'monospace' },
+        label: { show: true, fontSize: 9, color: ct.textPrimary, fontFamily: 'monospace' },
         force: { repulsion: 100, edgeLength: [50, 120], gravity: 0.1 },
-        emphasis: { focus: 'adjacency', lineStyle: { width: 4, color: '#00D1FF' } },
+        emphasis: { focus: 'adjacency', lineStyle: { width: 4, color: '#f2cc00' } },
       }],
     });
 
@@ -81,7 +84,7 @@ export function CorrelationTab() {
       window.removeEventListener('resize', handleResize);
       if (chartRef.current) echarts.getInstanceByDom(chartRef.current)?.dispose();
     };
-  }, [correlations, countryToContinentMap]);
+  }, [correlations, countryToContinentMap, ct]);
 
   if (isLoading) {
     return <div className={styles.loading}>Loading correlations...</div>;

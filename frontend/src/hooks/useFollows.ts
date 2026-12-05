@@ -1,4 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { toast } from '@/stores/toastStore';
 import { followApi } from '@/api/follows';
 import type { FollowType } from '@/types';
 import { useAuthStore } from '@/stores/authStore';
@@ -26,12 +27,20 @@ export function useFollowMutations() {
   const add = useMutation({
     mutationFn: ({ type, targetValue }: { type: FollowType; targetValue: string }) =>
       followApi.add(type, targetValue),
-    onSuccess: invalidate,
+    onSuccess: () => {
+      invalidate();
+      toast('订阅成功');
+    },
+    onError: () => toast('订阅失败', 'err'),
   });
 
   const remove = useMutation({
     mutationFn: (id: number) => followApi.remove(id),
-    onSuccess: invalidate,
+    onSuccess: () => {
+      invalidate();
+      toast('已取消订阅');
+    },
+    onError: () => toast('取消订阅失败', 'err'),
   });
 
   const markSeen = useMutation({
@@ -41,7 +50,10 @@ export function useFollowMutations() {
 
   const markAllSeen = useMutation({
     mutationFn: () => followApi.markAllSeen(),
-    onSuccess: invalidate,
+    onSuccess: () => {
+      invalidate();
+      toast('全部标记为已读');
+    },
   });
 
   return { add, remove, markSeen, markAllSeen };

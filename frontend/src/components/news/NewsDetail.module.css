@@ -1,10 +1,14 @@
+/*
+ * 新闻详情档案卡：接入终端骨架（网格底纹 + L 角标 + 白色大标题 + 严重度色条 + 等高线装饰带）
+ */
+
 .overlay {
   position: fixed;
   top: 0;
   left: 0;
   right: 0;
   bottom: 0;
-  background: rgba(0, 0, 0, 0.7);
+  background: rgba(0, 0, 0, 0.72);
   z-index: var(--z-modal);
   display: none;
   align-items: center;
@@ -16,13 +20,19 @@
 }
 
 .detail {
-  width: 600px;
-  max-height: 80vh;
+  width: 720px;
+  max-width: calc(100vw - 80px);
+  max-height: 82vh;
   background: var(--bg-secondary);
+  background-image:
+    linear-gradient(rgba(242, 204, 0, 0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(242, 204, 0, 0.03) 1px, transparent 1px);
+  background-size: 40px 40px;
   border: 1px solid var(--border-accent);
-  border-radius: 0;
-  overflow-y: auto;
-  padding: var(--space-lg);
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  overflow: hidden;
   /* PRTS 工业切角：左上/右下 */
   clip-path: polygon(
     16px 0,
@@ -32,106 +42,379 @@
     0 100%,
     0 16px
   );
+  animation: detail-in 0.2s ease;
 }
 
-.detailHeader {
+@keyframes detail-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+}
+
+/* 左侧严重度色条：贯穿全文（--sev-c 由 sevClass 提供） */
+.detail::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: var(--sev-c, var(--accent-primary));
+  z-index: 2;
+  pointer-events: none;
+}
+
+/* 底部等高线装饰带（fz 原版纹理） */
+.detail::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 55%;
+  height: 26px;
+  background: rgba(242, 204, 0, 0.26);
+  mask-image: url('/deco/contour-lines.png');
+  mask-size: auto 26px;
+  mask-repeat: repeat-x;
+  mask-position: right bottom;
+  -webkit-mask-image: url('/deco/contour-lines.png');
+  -webkit-mask-size: auto 26px;
+  -webkit-mask-repeat: repeat-x;
+  -webkit-mask-position: right bottom;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.sevCrit {
+  --tag-c: var(--sev-crit);
+  --sev-c: var(--sev-crit);
+}
+
+.sevWarn {
+  --tag-c: var(--sev-warn);
+  --sev-c: var(--sev-warn);
+}
+
+.sevStbl {
+  --tag-c: var(--sev-stbl);
+  --sev-c: var(--sev-stbl);
+}
+
+/* ---- 头部 ---- */
+
+.serial {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--accent-primary);
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+
+/* 已读戳：档案已阅标记 */
+.readStamp {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  color: var(--text-muted);
+  border: 1px solid var(--border-primary);
+  padding: 1px 6px;
+}
+
+/* 上一条/下一条导航 */
+.navGroup {
+  display: inline-flex;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.navBtn {
+  width: 28px;
+  height: 28px;
   display: flex;
   align-items: center;
-  gap: var(--space-sm);
-  margin-bottom: var(--space-md);
+  justify-content: center;
+  font-size: 9px;
+  color: var(--text-muted);
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border-primary);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.navBtn:hover:not(:disabled) {
+  color: #141414;
+  background: var(--accent-primary);
+  border-color: var(--accent-primary);
+}
+
+.navDisabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+/* 分类专属色的小方块角饰 */
+.tagAccent {
+  width: 8px;
+  height: 8px;
+  flex-shrink: 0;
+  background: var(--tag-c, var(--accent-primary));
 }
 
 .detailTag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
   font-family: var(--font-mono);
   font-size: 10px;
   font-weight: 700;
-  padding: 3px 8px;
-  border-radius: var(--radius-sm);
+  letter-spacing: 0.06em;
+  padding: 2px 7px;
+  border-radius: 0;
+  color: var(--tag-c, var(--accent-primary));
+  background: color-mix(in srgb, var(--tag-c, var(--accent-primary)) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--tag-c, var(--accent-primary)) 40%, transparent);
 }
 
-.tagTech { color: var(--tag-tech); background: rgba(121, 192, 255, 0.1); }
-.tagEconomy { color: var(--tag-economy); background: rgba(255, 165, 87, 0.1); }
-.tagEnergy { color: var(--tag-energy); background: rgba(86, 211, 100, 0.1); }
-.tagPolitics { color: var(--tag-politics); background: rgba(210, 168, 255, 0.1); }
-.tagHealth { color: var(--tag-health); background: rgba(247, 120, 186, 0.1); }
-.tagDefense { color: var(--tag-defense); background: rgba(227, 179, 65, 0.1); }
-.tagGeneral { color: var(--tag-general); background: rgba(139, 148, 158, 0.1); }
-.tagSports {
-  color: var(--tag-sports);
-  background: rgba(134, 239, 172, 0.1);
+.detailTag::before {
+  content: '';
+  width: 4px;
+  height: 4px;
+  flex-shrink: 0;
+  background: currentColor;
 }
 
-.tagEntertainment {
-  color: var(--tag-entertainment);
-  background: rgba(249, 168, 212, 0.1);
-}
-
-.tagDisaster {
-  color: var(--tag-disaster);
-  background: rgba(253, 186, 116, 0.1);
-}
-
-.tagJustice {
-  color: var(--tag-justice);
-  background: rgba(125, 211, 252, 0.1);
-}
+.tagTech { --tag-c: var(--tag-tech); }
+.tagEconomy { --tag-c: var(--tag-economy); }
+.tagEnergy { --tag-c: var(--tag-energy); }
+.tagPolitics { --tag-c: var(--tag-politics); }
+.tagHealth { --tag-c: var(--tag-health); }
+.tagDefense { --tag-c: var(--tag-defense); }
+.tagGeneral { --tag-c: var(--tag-general); }
+.tagSports { --tag-c: var(--tag-sports); }
+.tagEntertainment { --tag-c: var(--tag-entertainment); }
+.tagDisaster { --tag-c: var(--tag-disaster); }
+.tagJustice { --tag-c: var(--tag-justice); }
 
 .detailSev {
   font-family: var(--font-mono);
   font-size: 10px;
   font-weight: 700;
-  padding: 3px 8px;
+  letter-spacing: 0.06em;
+  padding: 2px 7px;
+  border-radius: 0;
+  color: var(--tag-c, var(--accent-primary));
+  background: color-mix(in srgb, var(--tag-c, var(--accent-primary)) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--tag-c, var(--accent-primary)) 40%, transparent);
+}
+
+/* 收藏按钮：直角方框，hover 黄边；已收藏黄底 */
+.bmBtn {
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  color: var(--text-muted);
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border-primary);
   border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: all var(--transition-fast);
 }
 
-.sevCrit { color: var(--sev-crit); background: rgba(248, 81, 73, 0.1); }
-.sevWarn { color: var(--sev-warn); background: rgba(210, 153, 34, 0.1); }
-.sevStbl { color: var(--sev-stbl); background: rgba(63, 185, 80, 0.1); }
-
-.closeBtn {
-  color: var(--text-muted);
-  cursor: pointer;
-  font-size: var(--text-lg);
+.bmBtn:hover {
+  color: var(--accent-primary);
+  border-color: var(--accent-primary);
 }
 
-.bookmarkBtn {
-  margin-left: auto;
+.bmActive {
+  color: var(--accent-primary);
+  border-color: var(--accent-primary);
+  background: var(--accent-bg-10);
+}
+
+/* ---- 正文 ---- */
+
+.body {
+  position: relative;
+  z-index: 1;
+  padding: var(--space-lg);
+}
+
+.title {
+  margin: 0 0 4px;
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1.5;
+}
+
+/* 区块小标题：灰字宽字距 + 右侧延伸细线 */
+.secLabel {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 22px 0 10px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
   color: var(--text-muted);
+  letter-spacing: 0.22em;
+  white-space: nowrap;
+}
+
+.secLabel span {
+  letter-spacing: 0.1em;
+  color: var(--text-secondary);
+}
+
+.secLabel::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--border-secondary);
+}
+
+.summary {
+  font-size: 13px;
+  color: var(--text-secondary);
+  line-height: 1.7;
+  padding: 10px 14px;
+  border-left: 2px solid var(--accent-bg-18);
+  background: rgba(242, 204, 0, 0.02);
+}
+
+/* 摘要前缀终端提示符 */
+.summary::before {
+  content: '> ';
+  font-family: var(--font-mono);
+  color: var(--accent-primary);
+  font-weight: 700;
+}
+
+/* 元信息：终端字段 // SOURCE / // TIME / // PUB */
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin-top: 16px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-muted);
+  letter-spacing: 0.04em;
+}
+
+.meta i {
+  font-style: normal;
+  color: var(--accent-primary);
+  margin-right: 4px;
+}
+
+.actions {
+  margin-top: 18px;
+  display: flex;
+  align-items: center;
+}
+
+/* 查看来源：fz 式实心黄按钮，hover 反色 */
+.srcBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 18px;
+  background: var(--accent-primary);
+  color: #141414;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-decoration: none;
+  border: 1px solid var(--accent-primary);
+  border-radius: 0;
+  transition: all var(--transition-fast);
+}
+
+.srcBtn:hover {
+  background: transparent;
+  color: var(--accent-primary);
+}
+
+.noSrc {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+/* ---- 相关新闻 ---- */
+
+.relList {
+  display: flex;
+  flex-direction: column;
+}
+
+.relItem {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border-secondary);
+  margin-top: -1px;
   cursor: pointer;
-  font-size: var(--text-lg);
+  transition: all var(--transition-fast);
+}
+
+.relItem:hover {
+  border-color: var(--accent-primary);
+  background: var(--accent-bg-10);
+  position: relative;
+  z-index: 1;
+}
+
+.relIdx {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--accent-primary);
+  flex-shrink: 0;
+}
+
+.relTitle {
+  flex: 1;
+  font-size: 12px;
+  color: var(--text-secondary);
+  line-height: 1.4;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   transition: color var(--transition-fast);
 }
 
-.bookmarkBtn:hover {
-  color: var(--accent-primary);
-}
-
-.detailTitle {
-  font-size: var(--text-xl);
+.relItem:hover .relTitle {
   color: var(--text-primary);
-  line-height: 1.4;
-  margin-bottom: var(--space-md);
 }
 
-/* 摘要：详情页展开全文，与正文区分（次要色、稍小字号、左竖线） */
-.detailSummary {
-  font-size: var(--text-sm);
-  color: var(--text-secondary);
-  line-height: 1.65;
-  padding-left: var(--space-md);
-  border-left: 2px solid var(--accent-bg-18);
-  margin-bottom: var(--space-md);
-}
-
-.detailMeta {
-  display: flex;
-  gap: var(--space-md);
-  font-size: var(--text-sm);
-  color: var(--text-secondary);
+.relMeta {
   font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-muted);
+  flex-shrink: 0;
 }
 
-.detailLink {
-  color: var(--accent-primary);
-  font-size: var(--text-sm);
+/* 窄屏：档案卡宽度收缩 */
+@media (max-width: 1440px) {
+  .detail {
+    width: 600px;
+  }
+
+  .title {
+    font-size: 17px;
+  }
 }

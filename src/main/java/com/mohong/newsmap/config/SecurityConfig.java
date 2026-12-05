@@ -70,8 +70,8 @@ public class SecurityConfig {
                 // 未认证时入口点重定向到 "/"（index.html），由前端 LoginOverlay
                 // 弹出登录框——不会形成重定向循环（此前重定向回 /admin 自身才会）
                 .requestMatchers("/admin", "/profile").authenticated()
-                // 静态资源
-                .requestMatchers("/css/**", "/js/**", "/audio/**", "/data/**", "/lib/**", "/uploads/**", "/static/**", "/assets/**").permitAll()
+                // 静态资源（/deco/** 为等高线纹理等 UI 装饰素材）
+                .requestMatchers("/css/**", "/js/**", "/audio/**", "/data/**", "/lib/**", "/uploads/**", "/static/**", "/assets/**", "/deco/**", "/icons.svg").permitAll()
                 .requestMatchers("/index.html", "/", "/*.ico", "/*.png", "/*.svg", "/*.jpg", "/*.jpeg", "/*.webp").permitAll()
                 // Admin API 需要管理员角色
                 .requestMatchers("/api/admin/**").hasRole("ADMIN")

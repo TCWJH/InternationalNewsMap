@@ -3,22 +3,9 @@ import { useUiStore } from '@/stores/uiStore';
 import { useAuthStore } from '@/stores/authStore';
 import { useFollows, useFollowMutations } from '@/hooks/useFollows';
 import { eventApi } from '@/api/events';
+import { TAG_LABELS_SHORT as TAG_LABELS } from '@/data/tagLabels';
 import type { EventSummary, NewsItemDTO } from '@/types';
 import styles from './EventTreePanel.module.css';
-
-const TAG_LABELS: Record<string, string> = {
-  TECH: '科技',
-  ECONOMY: '经济',
-  ENERGY: '能源',
-  POLITICS: '政治',
-  HEALTH: '卫生',
-  DEFENSE: '防务',
-  DISASTER: '灾害',
-  JUSTICE: '司法',
-  SPORTS: '体育',
-  ENTERTAINMENT: '娱乐',
-  GENERAL: '综合',
-};
 
 const DAY_OPTIONS = [7, 14, 30];
 
@@ -129,11 +116,11 @@ export function EventTreePanel() {
   };
 
   return (
-    <div className={`${styles.panel} ${isOpen ? styles.open : ''}`}>
-      <div className={styles.header}>
-        <span className={styles.title}>事件脉络</span>
-        <span className={styles.subtitle}>EVENT CHAIN</span>
-        <span className={styles.closeBtn} onClick={closeEventPanel}>✕</span>
+    <div className={`ovl ${isOpen ? 'ovl-open' : 'ovl-hidden'}`}>
+      <div className="ovl-header">
+        <span className="ovl-title">事件脉络</span>
+        <span className="ovl-sub">EVENT CHAIN</span>
+        <button className="ovl-close" onClick={closeEventPanel} title="关闭">✕</button>
       </div>
 
       <div className={styles.filters}>
