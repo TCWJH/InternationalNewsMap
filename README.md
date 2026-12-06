@@ -202,7 +202,7 @@ CSS 变量统一定义在 `frontend/src/styles/theme.css`（含 `[data-theme='li
 | `playback/` | `PlaybackControls.tsx` | 历史回放控制器：时间轴滑动、日期选择、日/周粒度切换 |
 | `auth/` | `LoginOverlay.tsx` | 登录弹窗：用户名/密码登录、免密登录、注册 |
 | | `UserDropdown.tsx` | 用户下拉菜单：个人资料、后台管理、退出登录 |
-| `common/` | `LoadingScreen.tsx` | 启动加载动画：等高线随进度 blur 渐显 + 寰宇志 Logo + 黄色进度条 |
+| `common/` | `LoadingScreen.tsx` | 启动加载动画：等高线背景 CSS 关键帧 blur 渐显 + 寰宇志 Logo + 黄色进度条；开屏期间主界面懒加载不挂载 |
 | | `Toast.tsx` | 全局轻提示：右下角 mono 黄框播报（收藏/订阅/登录登出等操作反馈），3s 自动消失 |
 | | `SearchOverlay.tsx` | 搜索弹窗：全局关键词搜索 + 命中词 mark 高亮 + 分类/国家二次过滤 |
 
@@ -403,8 +403,8 @@ curl -sL -o model.onnx $base/onnx/model.onnx
 
 1. 用户通过时间轴选择日期，支持**按日 / 按周**两种粒度（按周=步长 7 天，展示该周结束时的累积快照，后端无需配合）
 2. 调用 `/api/news/history?date=YYYY-MM-DD` 获取该日期之前的所有活跃新闻
-3. 前端切换到历史数据模式，地图和新闻面板显示历史快照
-4. 关闭回放后恢复实时数据
+3. 前端切换到历史数据模式：地图、侧栏、底栏、总览**和右侧新闻面板统一读取同一份历史快照**——`useCountryNews` 在回放态从 `useAllNews` 的历史数据按国家/标签/严重度派生（复用相同 queryKey，不额外发请求），避免"地图是历史、列表是实时"的数据不一致
+4. 关闭回放后恢复实时数据（退出路径统一由 `togglePlayback` 清除 `playbackDate`）
 
 ### 7. 后台管理
 
@@ -461,9 +461,15 @@ curl -sL -o model.onnx $base/onnx/model.onnx
 
 **启动序列**（`LoadingScreen.tsx`）：
 
-1. 等高线装饰随加载进度 blur 渐显 + 寰宇志 Logo 白字 + 黄色进度条
-2. 进度条完成后自动隐藏
+1. 等高线背景随加载进度 blur 渐显（8→0px）+ 寰宇志 Logo 白字 + 黄色进度条
+2. 进度条完成后短暂停留即淡出（0.6s）并自动卸载
 3. 支持手动跳过
+
+**流畅度设计**（曾出现"开屏卡顿/进度条冻结后突跳"，已修复）：
+
+1. **blur 走 CSS 关键帧动画**：背景模糊度由 `@keyframes bgFocus` 在 GPU 合成层完成，不再随每帧进度在 JS 里重算 `filter`（配合 `will-change` 会导致全屏重合成抢占主线程）
+2. **主界面延迟挂载**：开屏期间 `DashboardPage` 不渲染且改为 lazy chunk， echarts（~648KB）与地图初始化不占用开屏动画的主线程——这是进度条冻结/突跳的真正根因；开屏结束后再加载主界面
+3. **离场时序对齐**：淡出动画（0.6s）与组件 `hide()` 时机一致，避免淡出没播完就硬切卸载
 
 
 ### 11. 事件脉络（词面规则 + 向量语义双通道聚类）
@@ -894,6 +900,20 @@ security:
 ---
 
 ## 更新日志
+
+### 2026-12-06 开屏流畅度 + 历史回放数据一致性修复
+
+**开屏卡顿修复**
+- 根因：开屏遮罩覆盖期间主界面（WorldMap + echarts ~648KB + 多面板）已全量挂载初始化，抢占 JS 主线程，`setInterval` 回调积压导致进度条冻结后突跳
+- 修复：`DashboardPage` 改为 lazy chunk 且在开屏结束前不渲染（echarts/地图不再占用动画主线程）；背景 blur 改为纯 CSS 关键帧（GPU 合成，不随每帧重算 `filter`）；离场淡出 0.6s 与卸载时机对齐
+- 效果：进度到 100 从 ~4.6s 降至 ~3.1s，采样突跳从 1~2 次降为 0~1 次，进度推进平滑
+
+**历史回放数据一致性修复**
+- 修复：`useCountryNews` 在回放态改为从 `useAllNews` 历史快照按国家/标签/严重度派生（复用相同 queryKey 不额外请求），右侧新闻面板不再读取实时 `/news/{code}`
+- 效果：回放时地图与新闻列表同源（实测实时 213 条 → 历史 160 条 → 关闭恢复 213 条），回放期间 0 个新增实时请求
+
+**测试**
+- 冒烟脚本页面加载等待改为 `waitForSelector('canvas')` 以适配 DashboardPage 延迟挂载（仍 15 项全 PASS）
 
 ### 2026-12-06 收藏中心 + 工程收尾批次
 

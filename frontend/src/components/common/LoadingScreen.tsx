@@ -20,6 +20,8 @@ export function LoadingScreen() {
 
   useEffect(() => {
     if (!isVisible) return;
+    // 卡顿根因是每帧 JS 重算全屏 blur，已改为纯 CSS animation（见 module.css）。
+    // 进度间隔保持 60ms，与 blur 动画(1.8s)同步走完；数字/竖条由 CSS transition 平滑跟随。
     const timer = setInterval(() => {
       setProgress((prev) => {
         const next = prev + Math.floor(Math.random() * 6) + 1;
@@ -32,20 +34,18 @@ export function LoadingScreen() {
   useEffect(() => {
     if (progress < 100) return;
     if (valueRef.current) valueRef.current.textContent = '100';
-    const t1 = setTimeout(() => setHidden(true), 1500);
-    const t2 = setTimeout(() => hide(), 2400);
+    // 到 100% 后短暂停留即开始淡出；hide 时机与 leaving 动画时长(0.6s)对齐，避免淡出没播完就硬切卸载。
+    const t1 = setTimeout(() => setHidden(true), 350);
+    const t2 = setTimeout(() => hide(), 350 + 600);
     return () => { clearTimeout(t1); clearTimeout(t2); };
   }, [progress, hide]);
 
   if (!isVisible && hidden) return null;
 
-  // 官网 JS：blur(8 - progress/100 * 8 px)，tween .5s（CSS transition 等效）
-  const bgBlur = 8 - (progress / 100) * 8;
-
   return (
     <div className={`${styles.container} ${hidden ? styles.leaving : ''}`}>
-      {/* 官网原始等高线地形背景：模糊度随进度递减（0% 全糊 → 100% 清晰） */}
-      <div className={styles.bg} style={{ filter: `blur(${bgBlur.toFixed(2)}px)` }} />
+      {/* 官网原始等高线地形背景：模糊度递减改为 CSS animation（8→0px），不随每帧 progress 重算 filter，避免掉帧 */}
+      <div className={styles.bg} />
 
       {/* 官网 Logo 结构：白色艺术字直接压底（无白框）+ 右下角实心白色方块内嵌深色英文 */}
       <div className={styles.logo}>

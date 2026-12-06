@@ -6,7 +6,6 @@ import { useUiStore } from '@/stores/uiStore';
 import { useNewsStore } from '@/stores/newsStore';
 import { useSSE } from '@/hooks/useSSE';
 import { queryClient } from '@/api/queryClient';
-import { DashboardPage } from '@/pages/DashboardPage';
 import { LoginOverlay } from '@/components/auth/LoginOverlay';
 import { SearchOverlay } from '@/components/common/SearchOverlay';
 import { NewsDetail } from '@/components/news/NewsDetail';
@@ -15,6 +14,8 @@ import { LoadingScreen } from '@/components/common/LoadingScreen';
 import '@/styles/global.css';
 
 // 路由级/面板级代码分割：低频页面与管理后台不进首屏包体
+// DashboardPage 也懒加载：开屏期间不加载 echarts/地图等重模块，避免阻塞开屏动画主线程。
+const DashboardPage = lazy(() => import('@/pages/DashboardPage').then((m) => ({ default: m.DashboardPage })));
 const AdminPage = lazy(() => import('@/pages/AdminPage').then((m) => ({ default: m.AdminPage })));
 const ProfilePage = lazy(() => import('@/pages/ProfilePage').then((m) => ({ default: m.ProfilePage })));
 
@@ -41,6 +42,9 @@ function AppContent() {
   const loadCsrf = useAuthStore((s) => s.loadCsrf);
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const openSearch = useUiStore((s) => s.openSearch);
+  // 开屏期间不挂载主界面：WorldMap/echarts(600KB+) 与多面板初始化会抢占主线程，
+  // 导致开屏进度条定时器回调积压、冻结后突跳（卡顿根因）。开屏结束后再挂载，动画流畅独占主线程。
+  const splashVisible = useUiStore((s) => s.isLoadingScreenVisible);
 
   // 初始化认证状态和 CSRF
   useEffect(() => {
@@ -116,7 +120,14 @@ function AppContent() {
     <>
       <LoadingScreen />
       <Routes>
-        <Route path="/" element={<DashboardPage />} />
+        <Route
+          path="/"
+          element={splashVisible ? null : (
+            <Suspense fallback={null}>
+              <DashboardPage />
+            </Suspense>
+          )}
+        />
         <Route
           path="/admin"
           element={

@@ -19,7 +19,9 @@
   font-family: var(--font-sans);
 }
 
-/* 官网 bg：原始等高线地形图 cover 居中，blur 由 JS 按进度递减 */
+/* 官网 bg：原始等高线地形图 cover 居中。
+   blur 改为一次性 CSS 关键帧动画（8→0px），由 GPU 合成，不再随每帧 progress 走 JS 重算 filter/will-change，
+   这是开屏掉帧的根因——每 60ms 对全屏贴图层做高斯模糊重合成会持续抢占主线程。 */
 .bg {
   position: absolute;
   inset: 0;
@@ -27,8 +29,12 @@
   background-size: cover;
   background-position: 50% 50%;
   background-repeat: no-repeat;
-  transition: filter 0.5s ease;
-  will-change: filter;
+  animation: bgFocus 1.8s ease-out forwards;
+}
+
+@keyframes bgFocus {
+  from { filter: blur(8px); }
+  to { filter: blur(0); }
 }
 
 /* Logo 区：白色艺术字直接压深底（官网手法：无白框包字，仅右下角实心白方块） */
@@ -225,9 +231,9 @@
   color: #8a8a8a;
 }
 
-/* 官网离场：transition opacity 1s 1.4s */
+/* 离场淡出：0.6s，无延迟，与 TSX hide 时机(350ms+600ms)对齐，淡出播完再卸载 */
 .leaving {
-  transition: opacity 1s 1.4s;
+  transition: opacity 0.6s ease;
   opacity: 0;
   pointer-events: none;
 }

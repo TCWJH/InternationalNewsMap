@@ -27,7 +27,9 @@ async function main() {
   });
 
   await page.goto(BASE, { waitUntil: 'domcontentloaded', timeout: 30000 });
-  await page.waitForTimeout(4000); // 等开屏动画结束 + 地图/新闻数据就绪（SSE 长连接会阻塞 networkidle，不能用）
+  //  DashboardPage 改为开屏结束后懒加载：等待地图 canvas 出现（SSE 长连接会阻塞 networkidle，不能用）
+  await page.waitForSelector('canvas', { timeout: 15000 });
+  await page.waitForTimeout(800); // 地图数据/新闻就绪
   log('页面加载', true);
 
   // 1. 地图渲染
