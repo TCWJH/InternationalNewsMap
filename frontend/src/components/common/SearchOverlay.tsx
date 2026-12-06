@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useUiStore } from '@/stores/uiStore';
+import { useT } from '@/i18n';
 import { useNewsStore } from '@/stores/newsStore';
 import { useNewsSearch } from '@/hooks/useNewsData';
 import { useMapStore } from '@/stores/mapStore';
@@ -32,6 +33,7 @@ function Highlight({ text, keyword }: { text: string; keyword: string }) {
 }
 
 export function SearchOverlay() {
+  const t = useT();
   const isOpen = useUiStore((s) => s.isSearchOpen);
   const closeSearch = useUiStore((s) => s.closeSearch);
   const keyword = useNewsStore((s) => s.searchKeyword);
@@ -104,7 +106,7 @@ export function SearchOverlay() {
                 value={tagFilter}
                 onChange={(e) => setTagFilter(e.target.value)}
               >
-                <option value="ALL">全部分类</option>
+                <option value="ALL">{t('searchAllTags')}</option>
                 {tagOptions.map((t) => (
                   <option key={t} value={t}>{t}</option>
                 ))}
@@ -116,7 +118,7 @@ export function SearchOverlay() {
                 value={countryFilter}
                 onChange={(e) => setCountryFilter(e.target.value)}
               >
-                <option value="ALL">全部国家</option>
+                <option value="ALL">{t('searchAllCountries')}</option>
                 {countryOptions.map((c) => (
                   <option key={c} value={c}>{c}</option>
                 ))}

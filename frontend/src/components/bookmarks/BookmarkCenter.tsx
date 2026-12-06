@@ -2,6 +2,7 @@ import { useMemo, useState, type CSSProperties } from 'react';
 import { useUiStore } from '@/stores/uiStore';
 import { useNewsStore } from '@/stores/newsStore';
 import { useAuthStore } from '@/stores/authStore';
+import { useT } from '@/i18n';
 import { useAllNews } from '@/hooks/useNewsData';
 import { TAG_LABELS, TAG_LABELS_SHORT } from '@/data/tagLabels';
 import { toast } from '@/stores/toastStore';
@@ -24,6 +25,7 @@ function stamp() {
 
 /** 收藏中心：按分类整理、勾选批量取消、CSV/JSON 导出（fz 终端档案柜风格） */
 export function BookmarkCenter() {
+  const t = useT();
   const isOpen = useUiStore((s) => s.isBookmarkCenterOpen);
   const closeBookmarkCenter = useUiStore((s) => s.closeBookmarkCenter);
   const openNewsDetail = useUiStore((s) => s.openNewsDetail);
@@ -173,10 +175,10 @@ export function BookmarkCenter() {
 
       <div className={styles.bulkBar}>
         <span className={styles.bulkInfo}>
-          已选 <b>{selected.size}</b> / {visible.length}
+          {t('bulkSelected', { n: selected.size, m: visible.length })}
         </span>
-        <button className={styles.bulkBtn} onClick={selectAll} disabled={visible.length === 0}>全选当前</button>
-        <button className={styles.bulkBtn} onClick={clearSelection} disabled={selected.size === 0}>清空选择</button>
+        <button className={styles.bulkBtn} onClick={selectAll} disabled={visible.length === 0}>{t('bulkSelectAll')}</button>
+        <button className={styles.bulkBtn} onClick={clearSelection} disabled={selected.size === 0}>{t('bulkClearSel')}</button>
         <button className={styles.dangerBtn} onClick={batchRemove} disabled={selected.size === 0}>
           批量取消收藏
         </button>

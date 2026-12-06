@@ -114,7 +114,7 @@ export function NewsPanel() {
             onClick={toggleUnreadOnly}
             title={t("onlyUnread")}
           >
-            未读
+            {t('unreadBtn')}
           </button>
           <button className={styles.closeBtn} onClick={closePanel}>✕</button>
         </div>
@@ -168,7 +168,7 @@ export function NewsPanel() {
 
       <div className={styles.list}>
         {filteredItems.length === 0 ? (
-          <div className={styles.empty}>暂无相关新闻</div>
+          <div className={styles.empty}>{t('panelEmpty')}</div>
         ) : (
           filteredItems.map((item) => (
             <NewsItemCard key={item.id} item={item} queue={filteredItems.map((n) => n.id)} />

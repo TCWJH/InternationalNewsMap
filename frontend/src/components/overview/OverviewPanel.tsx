@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { TAG_LABELS } from '@/data/tagLabels';
 import { useUiStore } from '@/stores/uiStore';
+import { useT } from '@/i18n';
 import type { OverviewTarget } from '@/stores/uiStore';
 import { useMapStore } from '@/stores/mapStore';
 import { useReadStore } from '@/stores/readStore';
@@ -78,6 +79,7 @@ function fmtTime(item: NewsItemDTO): string {
 }
 
 export function OverviewPanel() {
+  const t = useT();
   const overview = useUiStore((s) => s.overview);
   const closeOverview = useUiStore((s) => s.closeOverview);
   const openNewsDetail = useUiStore((s) => s.openNewsDetail);
@@ -217,9 +219,9 @@ export function OverviewPanel() {
             className={styles.statSelect}
             value={countryFilter}
             onChange={(e) => setCountryFilter(e.target.value)}
-            title="选择具体国家/地区或全部"
+            title={t('ovCountryTitle')}
           >
-            <option value="ALL">{countryOptions.length} 个国家/地区</option>
+            <option value="ALL">{t('ovCountryOpt', { n: countryOptions.length })}</option>
             {countryOptions.map(([name, count]) => (
               <option key={name} value={name}>
                 {name}（{count}）

@@ -227,6 +227,43 @@ async function main() {
     log('设置-随笔存储分区（含清理）', false, '依赖面板未通过');
   }
 
+  // ---- 9. 英文模式抽查（反向残留：不应出现硬编码中文） ----
+  await page.evaluate(() => localStorage.setItem('newsmap_lang', 'en'));
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('canvas', { timeout: 20000 });
+  await page.waitForTimeout(2500);
+  const enSide = await page.evaluate(() => {
+    const els = Array.from(document.querySelectorAll('span,div'));
+    const vis = (e) => { const r = e.getBoundingClientRect(); return e.offsetParent && r.left >= 0 && r.left < window.innerWidth && r.top >= 0 && r.top < window.innerHeight && r.width > 0; };
+    return { hasTech: els.some((e) => e.textContent === 'TECH' && vis(e)), hasZhTech: els.some((e) => e.textContent === '科技' && vis(e)) };
+  });
+  if (!(enSide.hasTech && !enSide.hasZhTech)) {
+    const zhEls = await page.evaluate(() =>
+      Array.from(document.querySelectorAll('span,div'))
+        .filter((e) => e.textContent.trim() === '科技' && e.offsetParent)
+        .slice(0, 5)
+        .map((e) => e.tagName + '/' + String(e.className).slice(0, 40) + '/' + Math.round(e.getBoundingClientRect().left) + 'x' + Math.round(e.getBoundingClientRect().top))
+    );
+    console.log('  [debug] zh科技元素:', JSON.stringify(zhEls));
+  }
+  log('英文模式侧栏副标签（TECH/无科技）', enSide.hasTech && !enSide.hasZhTech);
+  // 打开新闻面板：未读按钮 Unread、空列表 No matching news
+  await page.click('text=Technology');
+  await page.waitForTimeout(600);
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(300);
+  const enPanel = await page.evaluate(() => {
+    const els = Array.from(document.querySelectorAll('button,div'));
+    return {
+      unread: els.some((e) => e.tagName === 'BUTTON' && e.textContent.trim() === 'Unread' && e.offsetParent),
+      zhUnread: els.some((e) => e.tagName === 'BUTTON' && e.textContent.trim() === '未读' && e.offsetParent),
+    };
+  });
+  log('英文模式未读按钮（Unread/无未读）', enPanel.unread && !enPanel.zhUnread);
+
+  // 恢复中文
+  await page.evaluate(() => localStorage.removeItem('newsmap_lang'));
+
   console.log('\nJS errors:', errors.length ? errors.join('\n') : 'none');
   await browser.close();
   const fails = results.filter((r) => r.startsWith('FAIL'));

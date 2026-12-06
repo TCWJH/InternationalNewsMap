@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useUiStore } from '@/stores/uiStore';
+import { useT, type I18nKey } from '@/i18n';
 import { useWeekly, useWeeklyWeeks } from '@/hooks/useWeekly';
 import styles from './WeeklyPanel.module.css';
 
@@ -28,6 +29,7 @@ function sevClass(severity: string): string {
 }
 
 export function WeeklyPanel() {
+  const t = useT();
   const isOpen = useUiStore((s) => s.isWeeklyOpen);
   const closeWeekly = useUiStore((s) => s.closeWeekly);
   const openNewsDetail = useUiStore((s) => s.openNewsDetail);
@@ -141,13 +143,13 @@ export function WeeklyPanel() {
               <section className={styles.section}>
                 <h3 className={styles.sectionTitle}>主题分布</h3>
                 <div className={styles.tagRows}>
-                  {data.tagDistribution.map((t) => (
-                    <div key={t.tag} className={styles.tagRow}>
-                      <span className={`${styles.tagBadge} ${TAG_CLASS[t.tag] ?? ''}`}>{t.label}</span>
+                  {data.tagDistribution.map((tg) => (
+                    <div key={tg.tag} className={styles.tagRow}>
+                      <span className={`${styles.tagBadge} ${TAG_CLASS[tg.tag] ?? ''}`}>{t(('f' + tg.tag[0].toUpperCase() + tg.tag.slice(1)) as I18nKey)}</span>
                       <div className={styles.tagBarWrap}>
-                        <div className={styles.tagBar} style={{ width: `${(t.count / maxTag) * 100}%` }} />
+                        <div className={styles.tagBar} style={{ width: `${(tg.count / maxTag) * 100}%` }} />
                       </div>
-                      <span className={styles.tagNum}>{t.count}</span>
+                      <span className={styles.tagNum}>{tg.count}</span>
                     </div>
                   ))}
                 </div>

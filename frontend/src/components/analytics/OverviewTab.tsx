@@ -1,7 +1,8 @@
-import { useRef, useEffect } from 'react';
+import { useRef, useEffect, useMemo } from 'react';
 import { useNewsStatistics } from '@/hooks/useNewsData';
 import { echarts } from '@/hooks/useECharts';
 import { useThemeStore, chartTheme } from '@/stores/themeStore';
+import { useT } from '@/i18n';
 import styles from './OverviewTab.module.css';
 
 /** 全站标签色板（与 theme.css --tag-* 暗色值一致） */
@@ -17,12 +18,6 @@ const TAG_COLORS: Record<string, string> = {
   SPORTS: '#86efac',
   ENTERTAINMENT: '#f9a8d4',
   GENERAL: '#8b949e',
-};
-
-const TAG_NAMES: Record<string, string> = {
-  TECH: '科技', ECONOMY: '经济', ENERGY: '能源', POLITICS: '政治', HEALTH: '卫生',
-  DEFENSE: '防务', DISASTER: '灾害', JUSTICE: '司法', SPORTS: '体育',
-  ENTERTAINMENT: '娱乐', GENERAL: '综合',
 };
 
 /** 大洲配色（与地图/关联图 contColors 一致） */
@@ -55,6 +50,16 @@ export function OverviewTab() {
   // 订阅主题：切换亮暗时用对应色板重建图表文字/网格线
   const theme = useThemeStore((s) => s.theme);
   const ct = chartTheme(theme);
+  const t = useT();
+  // 分类短名随界面语言（复用新闻面板 f* 键）
+  const tagNames: Record<string, string> = useMemo(
+    () => ({
+      TECH: t('fTech'), ECONOMY: t('fEconomy'), ENERGY: t('fEnergy'), POLITICS: t('fPolitics'),
+      HEALTH: t('fHealth'), DEFENSE: t('fDefense'), DISASTER: t('fDisaster'), JUSTICE: t('fJustice'),
+      SPORTS: t('fSports'), ENTERTAINMENT: t('fEntertainment'), GENERAL: t('fGeneral'),
+    }),
+    [t]
+  );
 
   useEffect(() => {
     if (!stats) return;
@@ -71,7 +76,7 @@ export function OverviewTab() {
       const tagData = Object.entries(TAG_COLORS)
         .map(([key, color]) => ({
           value: (stats.tagDistribution as Record<string, number>)[key] || 0,
-          name: TAG_NAMES[key],
+          name: tagNames[key],
           itemStyle: { color },
         }))
         .filter((d) => d.value > 0);
@@ -189,7 +194,7 @@ export function OverviewTab() {
         if (ref.current) echarts.getInstanceByDom(ref.current)?.dispose();
       });
     };
-  }, [stats, ct, theme]);
+  }, [stats, ct, theme, tagNames]);
 
   if (isLoading || !stats) {
     return <div className={styles.loading}>LOADING STATISTICS...</div>;

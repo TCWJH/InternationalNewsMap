@@ -2,6 +2,7 @@ import { useNewsStore } from '@/stores/newsStore';
 import { useReadStore } from '@/stores/readStore';
 import { useUiStore } from '@/stores/uiStore';
 import { useAuthStore } from '@/stores/authStore';
+import { useT } from '@/i18n';
 import type { NewsItemDTO } from '@/types';
 import styles from './NewsItemCard.module.css';
 
@@ -19,6 +20,7 @@ export function NewsItemCard({ item, queue }: Props) {
   const openLogin = useUiStore((s) => s.openLogin);
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const read = useReadStore((s) => s.readNews[String(item.id)] !== undefined);
+  const t = useT();
 
   const tagClasses: Record<string, string> = {
     TECH: styles.tagTech,
@@ -47,10 +49,10 @@ export function NewsItemCard({ item, queue }: Props) {
       <div className={styles.header}>
         <span className={`${styles.tag} ${tagClass}`}>{item.tag}</span>
         <span className={`${styles.severity} ${sevClass}`}>{item.severity}</span>
-        {read && <span className={styles.readTag}>已读</span>}
+        {read && <span className={styles.readTag}>{t('itemRead')}</span>}
         <span
           className={`${styles.bookmarkBtn} ${bookmarked ? styles.active : ''}`}
-          title={isAuthenticated ? (bookmarked ? '取消收藏' : '收藏') : '登录后才能收藏'}
+          title={isAuthenticated ? (bookmarked ? t('bookmarkRemove') : t('bookmarkAdd')) : t('bookmarkNeedLogin')}
           onClick={(e) => {
             e.stopPropagation();
             // 收藏需登录：未登录时弹出登录框而不执行收藏

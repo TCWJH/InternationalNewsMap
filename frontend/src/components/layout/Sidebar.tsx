@@ -135,17 +135,17 @@ export function Sidebar() {
 
   // 分类元数据：全部固定第一、其他固定最后，中间按计数降序（高频分类排前）
   const categoryMeta = [
-    { key: 'TECH', label: '科技动态', sub: t('subTECH'), icon: <IconCpu /> },
-    { key: 'ECONOMY', label: '经济金融', sub: t('subECONOMY'), icon: <IconChart /> },
-    { key: 'ENERGY', label: '能源供应', sub: t('subENERGY'), icon: <IconBolt /> },
-    { key: 'POLITICS', label: '政治局势', sub: t('subPOLITICS'), icon: <IconBank /> },
-    { key: 'HEALTH', label: '卫生疫情', sub: t('subHEALTH'), icon: <IconHealth /> },
-    { key: 'DEFENSE', label: '防务安全', sub: t('subDEFENSE'), icon: <IconShield /> },
-    { key: 'DISASTER', label: '灾害事故', sub: t('subDISASTER'), icon: <IconAlert /> },
-    { key: 'JUSTICE', label: '司法法治', sub: t('subJUSTICE'), icon: <IconScale /> },
-    { key: 'SPORTS', label: '体育赛事', sub: t('subSPORTS'), icon: <IconTrophy /> },
-    { key: 'ENTERTAINMENT', label: '文娱产业', sub: t('subENTERTAINMENT'), icon: <IconTv /> },
-    { key: 'GENERAL', label: '其他', sub: t('subGENERAL'), icon: <IconHex /> },
+    { key: 'TECH', label: t('fnTechLabel'), sub: t('subTECH'), icon: <IconCpu /> },
+    { key: 'ECONOMY', label: t('fnEconomyLabel'), sub: t('subECONOMY'), icon: <IconChart /> },
+    { key: 'ENERGY', label: t('fnEnergyLabel'), sub: t('subENERGY'), icon: <IconBolt /> },
+    { key: 'POLITICS', label: t('fnPoliticsLabel'), sub: t('subPOLITICS'), icon: <IconBank /> },
+    { key: 'HEALTH', label: t('fnHealthLabel'), sub: t('subHEALTH'), icon: <IconHealth /> },
+    { key: 'DEFENSE', label: t('fnDefenseLabel'), sub: t('subDEFENSE'), icon: <IconShield /> },
+    { key: 'DISASTER', label: t('fnDisasterLabel'), sub: t('subDISASTER'), icon: <IconAlert /> },
+    { key: 'JUSTICE', label: t('fnJusticeLabel'), sub: t('subJUSTICE'), icon: <IconScale /> },
+    { key: 'SPORTS', label: t('fnSportsLabel'), sub: t('subSPORTS'), icon: <IconTrophy /> },
+    { key: 'ENTERTAINMENT', label: t('fnEntLabel'), sub: t('subENTERTAINMENT'), icon: <IconTv /> },
+    { key: 'GENERAL', label: t('fnGeneralLabel'), sub: t('subGENERAL'), icon: <IconHex /> },
   ];
   const categories = useMemo(() => {
     const middle = categoryMeta

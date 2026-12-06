@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useUiStore } from '@/stores/uiStore';
+import { useT } from '@/i18n';
 import { useReadStore } from '@/stores/readStore';
 import { useBriefing, useBriefingDates } from '@/hooks/useBriefing';
 import { TAG_LABELS_SHORT as TAG_LABELS } from '@/data/tagLabels';
@@ -59,6 +60,7 @@ function useCountUp(target: number, duration = 900): number {
 }
 
 export function BriefingPanel() {
+  const t = useT();
   const isOpen = useUiStore((s) => s.isBriefingOpen);
   const closeBriefing = useUiStore((s) => s.closeBriefing);
   const openNewsDetail = useUiStore((s) => s.openNewsDetail);
@@ -119,7 +121,7 @@ export function BriefingPanel() {
         )}
         {data && allIds.length > 0 && (
           <span className={styles.progress}>
-            已读 <b>{allIds.length - unreadTotal}</b>/{allIds.length}
+            {t('briefRead', { done: allIds.length - unreadTotal, total: allIds.length })}
           </span>
         )}
         {data && unreadTotal > 0 && (

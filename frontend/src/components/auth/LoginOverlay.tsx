@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useUiStore } from '@/stores/uiStore';
 import { useAuthStore } from '@/stores/authStore';
+import { useT } from '@/i18n';
 import { captchaApi, fetchAndSaveCsrf, authApi } from '@/api/client';
 import styles from './LoginOverlay.module.css';
 import { toast } from '@/stores/toastStore';
@@ -9,6 +10,7 @@ type CheckState = { status: 'idle' | 'checking' | 'ok' | 'taken' | 'invalid'; me
 type Tab = 'login' | 'register' | 'code';
 
 export function LoginOverlay() {
+  const t = useT();
   const isOpen = useUiStore((s) => s.isLoginOpen);
   const closeLogin = useUiStore((s) => s.closeLogin);
   const login = useAuthStore((s) => s.login);
@@ -148,8 +150,8 @@ export function LoginOverlay() {
       const res = await authApi.checkUsername(trimmed);
       setUsernameCheck(
         res.data.available
-          ? { status: 'ok', message: '✓ 可用' }
-          : { status: 'taken', message: res.data.message || '已被占用' }
+          ? { status: 'ok' }
+          : { status: 'taken', message: res.data.message }
       );
     } catch {
       setUsernameCheck({ status: 'idle' });
@@ -352,7 +354,7 @@ export function LoginOverlay() {
               />
               {usernameCheck.status !== 'idle' && (
                 <div style={checkStyle(usernameCheck.status)}>
-                  {usernameCheck.status === 'checking' ? '校验中...' : usernameCheck.message}
+                  {usernameCheck.status === 'checking' ? t('checkChecking') : usernameCheck.status === 'ok' ? t('nameAvailable') : usernameCheck.message || t('nameTaken')}
                 </div>
               )}
             </div>
@@ -384,7 +386,7 @@ export function LoginOverlay() {
               />
               {emailCheck.status !== 'idle' && (
                 <div style={checkStyle(emailCheck.status)}>
-                  {emailCheck.status === 'checking' ? '校验中...' : emailCheck.message}
+                  {emailCheck.status === 'checking' ? t('checkChecking') : emailCheck.status === 'ok' ? t('nameAvailable') : emailCheck.message || t('nameTaken')}
                 </div>
               )}
             </div>
@@ -398,7 +400,7 @@ export function LoginOverlay() {
               />
               {phoneCheck.status !== 'idle' && (
                 <div style={checkStyle(phoneCheck.status)}>
-                  {phoneCheck.status === 'checking' ? '校验中...' : phoneCheck.message}
+                  {phoneCheck.status === 'checking' ? t('checkChecking') : phoneCheck.status === 'ok' ? t('nameAvailable') : phoneCheck.message || t('nameTaken')}
                 </div>
               )}
             </div>
