@@ -19,6 +19,8 @@ interface UiState {
   isWeeklyOpen: boolean;
   isBookmarkCenterOpen: boolean;
   isSettingsOpen: boolean;
+  /** 随笔面板（终端功能）：文档列表 + 可拖拽缩放的写作弹窗 */
+  isNotesOpen: boolean;
   analyticsTab: AnalyticsTab;
   isSearchOpen: boolean;
   isLoginOpen: boolean;
@@ -49,6 +51,8 @@ interface UiState {
   closeBookmarkCenter: () => void;
   toggleSettings: () => void;
   closeSettings: () => void;
+  toggleNotes: () => void;
+  closeNotes: () => void;
   setAnalyticsTab: (tab: AnalyticsTab) => void;
   openSearch: () => void;
   closeSearch: () => void;
@@ -68,7 +72,7 @@ export const useUiStore = create<UiState>((set, get) => ({
   isFollowsOpen: false,
   isWeeklyOpen: false,
   isBookmarkCenterOpen: false,
-  isSettingsOpen: false,
+  isSettingsOpen: false, isNotesOpen: false,
   analyticsTab: 'overview',
   isSearchOpen: false,
   isLoginOpen: false,
@@ -89,7 +93,7 @@ export const useUiStore = create<UiState>((set, get) => ({
       isEventPanelOpen: false,
       isBriefingOpen: false,
       isFollowsOpen: false,
-      isWeeklyOpen: false, isBookmarkCenterOpen: false, isSettingsOpen: false,
+      isWeeklyOpen: false, isBookmarkCenterOpen: false, isSettingsOpen: false, isNotesOpen: false,
     });
   },
   closeOverview: () => set({ overview: null }),
@@ -107,7 +111,7 @@ export const useUiStore = create<UiState>((set, get) => ({
       isEventPanelOpen: false,
       isBriefingOpen: false,
       isFollowsOpen: false,
-      isWeeklyOpen: false, isBookmarkCenterOpen: false, isSettingsOpen: false,
+      isWeeklyOpen: false, isBookmarkCenterOpen: false, isSettingsOpen: false, isNotesOpen: false,
       overview: null,
     });
   },
@@ -125,7 +129,7 @@ export const useUiStore = create<UiState>((set, get) => ({
       set({ isAnalyticsOpen: false });
     } else {
       // 右侧同时只保留一个面板
-      set({ isAnalyticsOpen: true, isEventPanelOpen: false, isBriefingOpen: false, isFollowsOpen: false, isWeeklyOpen: false, isBookmarkCenterOpen: false, isSettingsOpen: false, analyticsTab: 'overview', overview: null });
+      set({ isAnalyticsOpen: true, isEventPanelOpen: false, isBriefingOpen: false, isFollowsOpen: false, isWeeklyOpen: false, isBookmarkCenterOpen: false, isSettingsOpen: false, isNotesOpen: false, analyticsTab: 'overview', overview: null });
     }
   },
 
@@ -136,14 +140,14 @@ export const useUiStore = create<UiState>((set, get) => ({
     if (isOpen) {
       set({ isEventPanelOpen: false });
     } else {
-      set({ isEventPanelOpen: true, isAnalyticsOpen: false, isNewsPanelOpen: false, isBriefingOpen: false, isFollowsOpen: false, isWeeklyOpen: false, isBookmarkCenterOpen: false, isSettingsOpen: false, overview: null });
+      set({ isEventPanelOpen: true, isAnalyticsOpen: false, isNewsPanelOpen: false, isBriefingOpen: false, isFollowsOpen: false, isWeeklyOpen: false, isBookmarkCenterOpen: false, isSettingsOpen: false, isNotesOpen: false, overview: null });
     }
   },
 
   // 幂等打开：跳转类入口（关注列表「查看动态」等）应打开而非翻转
   openEventPanel: () => {
     if (get().isEventPanelOpen) return;
-    set({ isEventPanelOpen: true, isAnalyticsOpen: false, isNewsPanelOpen: false, isBriefingOpen: false, isFollowsOpen: false, isWeeklyOpen: false, isBookmarkCenterOpen: false, isSettingsOpen: false, overview: null });
+    set({ isEventPanelOpen: true, isAnalyticsOpen: false, isNewsPanelOpen: false, isBriefingOpen: false, isFollowsOpen: false, isWeeklyOpen: false, isBookmarkCenterOpen: false, isSettingsOpen: false, isNotesOpen: false, overview: null });
   },
 
   closeEventPanel: () => set({ isEventPanelOpen: false }),
@@ -153,7 +157,7 @@ export const useUiStore = create<UiState>((set, get) => ({
       set({ isBriefingOpen: false });
     } else {
       // 简报是全天候视图，打开时收起其它侧栏，避免地图被挤成一条缝
-      set({ isBriefingOpen: true, isAnalyticsOpen: false, isEventPanelOpen: false, isNewsPanelOpen: false, isFollowsOpen: false, isWeeklyOpen: false, isBookmarkCenterOpen: false, isSettingsOpen: false, overview: null });
+      set({ isBriefingOpen: true, isAnalyticsOpen: false, isEventPanelOpen: false, isNewsPanelOpen: false, isFollowsOpen: false, isWeeklyOpen: false, isBookmarkCenterOpen: false, isSettingsOpen: false, isNotesOpen: false, overview: null });
     }
   },
 
@@ -163,7 +167,7 @@ export const useUiStore = create<UiState>((set, get) => ({
     if (get().isFollowsOpen) {
       set({ isFollowsOpen: false });
     } else {
-      set({ isFollowsOpen: true, isAnalyticsOpen: false, isEventPanelOpen: false, isNewsPanelOpen: false, isBriefingOpen: false, isWeeklyOpen: false, isBookmarkCenterOpen: false, isSettingsOpen: false, overview: null });
+      set({ isFollowsOpen: true, isAnalyticsOpen: false, isEventPanelOpen: false, isNewsPanelOpen: false, isBriefingOpen: false, isWeeklyOpen: false, isBookmarkCenterOpen: false, isSettingsOpen: false, isNotesOpen: false, overview: null });
     }
   },
 
@@ -173,7 +177,7 @@ export const useUiStore = create<UiState>((set, get) => ({
     if (get().isWeeklyOpen) {
       set({ isWeeklyOpen: false });
     } else {
-      set({ isWeeklyOpen: true, isAnalyticsOpen: false, isEventPanelOpen: false, isNewsPanelOpen: false, isBriefingOpen: false, isFollowsOpen: false, isSettingsOpen: false, overview: null });
+      set({ isWeeklyOpen: true, isAnalyticsOpen: false, isEventPanelOpen: false, isNewsPanelOpen: false, isBriefingOpen: false, isFollowsOpen: false, isSettingsOpen: false, isNotesOpen: false, overview: null });
     }
   },
 
@@ -192,7 +196,7 @@ export const useUiStore = create<UiState>((set, get) => ({
         isBriefingOpen: false,
         isFollowsOpen: false,
         isWeeklyOpen: false,
-        isSettingsOpen: false,
+        isSettingsOpen: false, isNotesOpen: false,
         overview: null,
       });
     }
@@ -218,6 +222,27 @@ export const useUiStore = create<UiState>((set, get) => ({
     }
   },
   closeSettings: () => set({ isSettingsOpen: false }),
+
+  // 随笔面板：与其余面板互斥（编辑弹窗是面板内部状态，不影响互斥链）
+  toggleNotes: () => {
+    if (get().isNotesOpen) {
+      set({ isNotesOpen: false });
+    } else {
+      set({
+        isNotesOpen: true,
+        isNewsPanelOpen: false,
+        isAnalyticsOpen: false,
+        isEventPanelOpen: false,
+        isBriefingOpen: false,
+        isFollowsOpen: false,
+        isWeeklyOpen: false,
+        isBookmarkCenterOpen: false,
+        isSettingsOpen: false,
+        overview: null,
+      });
+    }
+  },
+  closeNotes: () => set({ isNotesOpen: false }),
 
   setAnalyticsTab: (tab) => set({ analyticsTab: tab }),
 

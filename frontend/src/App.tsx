@@ -19,6 +19,7 @@ const DashboardPage = lazy(() => import('@/pages/DashboardPage').then((m) => ({ 
 const AdminPage = lazy(() => import('@/pages/AdminPage').then((m) => ({ default: m.AdminPage })));
 const ProfilePage = lazy(() => import('@/pages/ProfilePage').then((m) => ({ default: m.ProfilePage })));
 const SettingsOverlay = lazy(() => import('@/components/layout/SettingsOverlay').then((m) => ({ default: m.SettingsOverlay })));
+const NotesPanel = lazy(() => import('@/components/notes/NotesPanel').then((m) => ({ default: m.NotesPanel })));
 
 function ProtectedRoute({ children, requireAdmin = false }: { children: React.ReactNode; requireAdmin?: boolean }) {
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
@@ -110,6 +111,8 @@ function AppContent() {
           ui.closeEventPanel();
         } else if (ui.isFollowsOpen) {
           ui.closeFollows();
+        } else if (ui.isNotesOpen) {
+          ui.closeNotes();
         } else if (ui.isNewsPanelOpen) {
           ui.closeNewsPanel();
         }
@@ -159,6 +162,11 @@ function AppContent() {
       {splashVisible ? null : (
         <Suspense fallback={null}>
           <SettingsOverlay />
+        </Suspense>
+      )}
+      {splashVisible ? null : (
+        <Suspense fallback={null}>
+          <NotesPanel />
         </Suspense>
       )}
       <Toast />

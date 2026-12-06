@@ -198,6 +198,8 @@ CSS 变量统一定义在 `frontend/src/styles/theme.css`（含 `[data-theme='li
 | | `TrendTab.tsx` | 趋势图表：按日期+标签聚合的折线图 |
 | | `CorrelationTab.tsx` | 关联图表：国家间新闻共现力导向图 |
 | `events/` | `EventTreePanel.tsx` | 事件脉络面板：活跃事件列表 + 可展开报道树 + 天数筛选 |
+| `notes/` | `NotesPanel.tsx` | 随笔面板：本地文档列表（标题/摘要/更新时间/字数）、新建文档弹窗、二次确认删除 |
+| | `NoteEditor.tsx` | 随笔写作弹窗：可拖拽（标题栏）+ 可缩放（右下角手柄）、Ctrl+S 保存、Esc 关闭（拦截冒泡不关面板） |
 | `briefing/` | `BriefingPanel.tsx` | 每日简报页：数字概览、信号、Top 8 看点、主题速览、区域热度、日期切换 |
 | `follows/` | `FollowsPanel.tsx` | 关注订阅面板：订阅列表、未读进展数、查看动态直达、取消关注、登录引导 |
 | `weekly/` | `WeeklyPanel.tsx` | 每周简报页：环比概览、7 天趋势、主题分布、Top 事件、区域热度对照 |
@@ -217,6 +219,7 @@ CSS 变量统一定义在 `frontend/src/styles/theme.css`（含 `[data-theme='li
 | `readStore.ts` | 已读状态：localStorage 持久化、未读计数、批量标记、容量淘汰 |
 | `themeStore.ts` | 主题状态：暗色/亮色切换、localStorage 持久化（`newsmap_theme`）、`chartTheme()` 图表配色令牌 |
 | `settingsStore.ts` | 偏好设置：界面语言（中/英）、localStorage 持久化（`newsmap_lang`），仅存当前浏览器 |
+| `notesStore.ts` | 随笔存储：文档 CRUD、localStorage 持久化（`newsmap_notes.v1`）、占用估算、按 UA 推断物理目录说明 |
 | `toastStore.ts` | 轻提示状态：消息队列、自动消失计时 |
 | `uiStore.ts` | UI 状态：面板开关（互斥）、分析标签页、新闻详情导航队列（newsQueue）、Esc 分层关闭优先级 |
 
@@ -903,6 +906,19 @@ security:
 ---
 
 ## 更新日志
+
+### 2026-12-06 大洲级地图交互 + 随笔功能
+
+**地图（WorldMap）**
+- WORLD 层级（只显示大洲名）恢复交互：悬浮国家弹出**大洲情报框**（大洲英文名/中文名/覆盖国家数/新闻总量），边框与标题使用**大洲主色**（亚洲金/欧洲橙/非洲绿/北美棕/南美红/大洋洲天蓝），同时整洲国家高亮描边形成"大洲边界"；点击弹出该大洲**全部新闻**（右侧新闻面板大洲模式，标题为大洲名，与回放快照同源）
+- 放大层级（CONTINENT/COUNTRY）悬浮仍为国家情报框，此时点击才选中国家——与"国家信息框才能选中国家"的规则一致
+- **删除点击国家滑动动画**（原 600ms zoom+center 过渡为卡顿根源）：点击直接选中并打开面板；全局更新动画 600→200ms，切换国家更流畅
+
+**随笔功能（终端功能组）**
+- 侧栏终端功能新增「随笔」入口（钢笔图标）：本地文档列表 + 「新建文档」按钮
+- 写作弹窗**可拖拽**（标题栏按住拖动）**可缩放**（右下角手柄，最小 420×300），Ctrl+S 保存、Esc 只关弹窗
+- 文档存储在浏览器 localStorage（`newsmap_notes.v1`），列表显示标题/摘要/更新时间/字数，删除需二次确认
+- 偏好设置新增「随笔存储」分区：文档数与占用统计、「查找文件位置」展开存储位置详情（浏览器/localStorage 键名/物理目录参考 + 复制路径）、「清理文档」一键清空（二次确认）
 
 ### 2026-12-06 地图边界拖拽
 - 平移从内置 `roam: true` 改为自定义边界拖拽（`roam: 'scale'` 保留滚轮缩放）：容器内任意位置（含海域/空白）按下即可拖动；window 级 mousemove/mouseup 使指针拖出画布后不中断；视角中心钳制在经纬度边界（lon ±180 / lat ±85）内，显示区域拖不出地图

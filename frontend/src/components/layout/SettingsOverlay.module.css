@@ -133,3 +133,81 @@
   letter-spacing: 0.08em;
   color: var(--text-muted);
 }
+
+/* ---- 随笔存储分区 ---- */
+
+.storageStats {
+  display: flex;
+  justify-content: space-between;
+  padding: 0 2px 10px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  color: var(--text-secondary);
+}
+
+.optionDanger {
+  color: var(--color-danger);
+  border-color: var(--color-danger);
+  background: rgba(248, 81, 73, 0.1);
+}
+
+.locationBox {
+  margin-top: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--border-primary);
+  background: var(--bg-tertiary);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.locationRow {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.locationLabel {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: var(--accent-primary);
+}
+
+.locationValue {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--text-primary);
+  word-break: break-all;
+}
+
+.locationHint {
+  margin-top: 4px;
+  font-size: 11px;
+  line-height: 1.6;
+  color: var(--text-secondary);
+}
+
+.copyBtn {
+  align-self: flex-start;
+  margin-top: 6px;
+  padding: 6px 14px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--text-secondary);
+  background: transparent;
+  border: 1px solid var(--border-primary);
+  cursor: pointer;
+  transition: color var(--transition-fast), border-color var(--transition-fast);
+}
+
+.copyBtn:hover {
+  color: var(--accent-primary);
+  border-color: var(--accent-primary);
+}

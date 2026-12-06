@@ -21,3 +21,14 @@ export const continentScatterData = [
   { name: '大洋洲', nameEn: 'OCEANIA', value: [135, -25], key: 'oceania' },
   { name: '南极洲', nameEn: 'ANTARCTICA', value: [0, -70], key: 'antarctica' },
 ];
+
+/** 大洲主色（与数据分析档案卡 contColors 一致），用于 WORLD 层级大洲情报框边框 */
+export const continentColors: Record<string, string> = {
+  asia: '#f2cc00',
+  europe: '#ffa657',
+  africa: '#56d364',
+  northamerica: '#d29922',
+  southamerica: '#f85149',
+  oceania: '#7dd3fc',
+  antarctica: '#8b949e',
+};

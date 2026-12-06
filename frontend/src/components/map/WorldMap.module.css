@@ -46,15 +46,16 @@
   position: absolute;
   pointer-events: none;
   background: var(--bg-secondary);
-  border: 1px solid var(--border-accent);
+  /* 情报框边框/标记条颜色随目标切换：国家 = 主题强调色，大洲 = 大洲主色（--popup-accent 由 JS 注入） */
+  border: 1px solid var(--popup-accent, var(--border-accent));
   border-radius: 0;
   padding: var(--space-sm) var(--space-md);
   z-index: var(--z-panel);
   display: none;
   /* 默认定位在鼠标右下，留 14px 间隙不遮挡指针；跟随鼠标由 JS 更新 left/top */
   transform: translate(14px, 14px);
-  /* 左侧黄色标记条 */
-  box-shadow: inset 3px 0 0 var(--accent-primary);
+  /* 左侧色条与边框同色 */
+  box-shadow: inset 3px 0 0 var(--popup-accent, var(--accent-primary));
   min-width: 120px;
   clip-path: polygon(0 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%);
 }
@@ -80,7 +81,7 @@
   font-family: var(--font-mono);
   font-size: var(--text-sm);
   font-weight: 700;
-  color: var(--accent-primary);
+  color: var(--popup-accent, var(--accent-primary));
 }
 
 .popupCn {
@@ -101,7 +102,7 @@
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.06em;
-  color: var(--accent-primary);
+  color: var(--popup-accent, var(--accent-primary));
   margin-top: 4px;
 }
 

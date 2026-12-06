@@ -9,6 +9,8 @@ interface MapState {
   isGlobalView: boolean;
   currentContinent: ContinentConfig | null;
   selectedCountry: string | null;
+  /** WORLD 层级点击选中的大洲（右侧新闻面板显示该大洲全部新闻）；选国家时自动清空 */
+  selectedContinentKey: string | null;
   geoJsonData: GeoJson | null;
   countryCenters: CountryCenterMap;
   countryToContinentMap: Record<string, string>;
@@ -20,6 +22,7 @@ interface MapState {
   setGeoJsonData: (data: GeoJson) => void;
   setViewport: (continent: ContinentConfig) => void;
   selectCountry: (country: string | null) => void;
+  selectContinent: (key: string | null) => void;
   resetToGlobal: () => void;
   setRiskMapMode: (mode: RiskMapMode) => void;
   setRiskMapData: (data: CountryRiskDTO[]) => void;
@@ -30,6 +33,7 @@ export const useMapStore = create<MapState>((set, get) => ({
   isGlobalView: true,
   currentContinent: null,
   selectedCountry: null,
+  selectedContinentKey: null,
   geoJsonData: null,
   countryCenters: {},
   countryToContinentMap: { ...initialCountryToContinentMap },
@@ -57,7 +61,12 @@ export const useMapStore = create<MapState>((set, get) => ({
   },
 
   selectCountry: (country) => {
-    set({ selectedCountry: country });
+    // 国家与大洲选中互斥：选国家即退出大洲新闻模式
+    set({ selectedCountry: country, selectedContinentKey: null });
+  },
+
+  selectContinent: (key) => {
+    set({ selectedContinentKey: key, selectedCountry: null });
   },
 
   resetToGlobal: () => {
@@ -65,6 +74,7 @@ export const useMapStore = create<MapState>((set, get) => ({
       isGlobalView: true,
       currentContinent: null,
       selectedCountry: null,
+      selectedContinentKey: null,
     });
   },
 

@@ -165,6 +165,12 @@ export const IconBranch = () => (
     <path d="M8.5 7.3c3.5 1.2 3.8 4 7 3.9M6 8.5v7" />
   </Base>
 );
+export const IconPen = () => (
+  <Base>
+    <path d="M4 20l1.2-4.2L16.4 4.6a2 2 0 0 1 2.8 0l.2.2a2 2 0 0 1 0 2.8L8.2 18.8 4 20z" />
+    <path d="M14.5 6.5l3 3" />
+  </Base>
+);
 
 /* ---- 折叠箭头 ---- */
 export const IconChevron = (props: SVGProps<SVGSVGElement>) => (

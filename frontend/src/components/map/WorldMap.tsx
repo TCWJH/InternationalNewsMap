@@ -1,14 +1,14 @@
 /* eslint-disable react-hooks/refs, react-hooks/immutability -- 视角保持模式：viewRef/viewKeyRef/lodRef 在事件处理器中写入，
    在 option 构建时读取以还原用户当前 zoom/center（避免 regions/LOD 更新触发 re-setOption 时视角被打回预设）。
    ref 只在事件回调/渲染同步中写入、渲染期只读，时序安全。 */
-import { useEffect, useRef, useState, useMemo } from 'react';
+import { useEffect, useRef, useState, useMemo, type CSSProperties } from 'react';
 import { useECharts, echarts } from '@/hooks/useECharts';
 import { useMapStore } from '@/stores/mapStore';
 import { useUiStore } from '@/stores/uiStore';
 import { useRiskMap, useLayers } from '@/hooks/useCountryData';
 import { useAllNews } from '@/hooks/useNewsData';
 import { useThemeStore, chartTheme } from '@/stores/themeStore';
-import { continentScatterData, continents } from '@/data/continents';
+import { continentScatterData, continents, continentColors } from '@/data/continents';
 import { normalizeCountryName } from '@/data/countryAliases';
 import { useT, type I18nKey } from '@/i18n';
 import type { EChartsOption } from 'echarts';
@@ -54,9 +54,12 @@ export function WorldMap() {
   const [geoJsonLoaded, setGeoJsonLoaded] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [popupPos, setPopupPos] = useState<{ x: number; y: number; flipX: boolean; flipY: boolean } | null>(null);
-  const [popupData, setPopupData] = useState<{ name: string; nameCn: string; count: number; modeLine: string } | null>(null);
-  // 当前悬浮国家（避免 mousemove 每帧重算 popup 数据）
+  const [popupData, setPopupData] = useState<{ name: string; nameCn: string; count: number; modeLine: string; color?: string; isContinent?: boolean } | null>(null);
+  // 当前悬浮目标（避免 mousemove 每帧重算 popup 数据）：值为国家名或大洲 key
   const popupCountryRef = useRef<string | null>(null);
+  // WORLD 层级悬浮的大洲：地图 regions 对整洲国家高亮描边（形成"大洲边界"视觉）
+  const hoverContRef = useRef<string | null>(null);
+  const [hoverContinent, setHoverContinent] = useState<string | null>(null);
 
   // 缩放层级与拖拽所在大洲（自由缩放/平移时驱动 LOD 与国家筹码条）
   const [lod, setLod] = useState<LodLevel>('world');
@@ -71,12 +74,12 @@ export function WorldMap() {
   const currentContinent = useMapStore((s) => s.currentContinent);
   const setGeoJsonData = useMapStore((s) => s.setGeoJsonData);
   const selectCountry = useMapStore((s) => s.selectCountry);
+  const selectContinent = useMapStore((s) => s.selectContinent);
   const resetToGlobal = useMapStore((s) => s.resetToGlobal);
   const riskMapMode = useMapStore((s) => s.riskMapMode);
   const riskMapData = useMapStore((s) => s.riskMapData);
   const layerData = useMapStore((s) => s.layerData);
   const fontSizeRegions = useMapStore((s) => s.fontSizeRegions);
-  const countryCenters = useMapStore((s) => s.countryCenters);
   const countryToContinentMap = useMapStore((s) => s.countryToContinentMap);
 
   const openNewsPanel = useUiStore((s) => s.openNewsPanel);
@@ -203,9 +206,16 @@ export function WorldMap() {
             ? (countryRisk?.newsCount ?? 0) > 0
             : true;
 
+      // WORLD 层级悬浮大洲时：该洲所有国家统一高亮描边，视觉上呈现"大洲边界"
+      const inHoverCont = hoverContinent != null && countryToContinentMap[region.name] === hoverContinent;
+
       return {
         name: region.name,
-        itemStyle: { areaColor },
+        itemStyle: {
+          areaColor: inHoverCont ? 'rgba(242, 204, 0, 0.14)' : areaColor,
+          borderColor: inHoverCont ? '#f2cc00' : ct.mapBorder,
+          borderWidth: inHoverCont ? 1.5 : 1,
+        },
         label: {
           ...(region.label ?? {}),
           show: labelShow,
@@ -217,7 +227,7 @@ export function WorldMap() {
       };
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fontSizeRegions, riskMapData, layerData, riskMapMode, ct, lod]);
+  }, [fontSizeRegions, riskMapData, layerData, riskMapMode, ct, lod, hoverContinent, countryToContinentMap]);
 
   // 统一 option：全球/大洲共用一个 geo（roam 开启，自由缩放拖拽），LOD 控制标签显隐
   const option: EChartsOption = useMemo(() => {
@@ -228,7 +238,8 @@ export function WorldMap() {
 
     return {
       backgroundColor: 'transparent',
-      animationDurationUpdate: 600,
+      // 点击选国不再做视角滑动动画（用户要求删除）：更新动画压到 200ms 保证切换流畅
+      animationDurationUpdate: 200,
       animationEasingUpdate: 'cubicOut',
       geo: {
         map: 'world',
@@ -400,25 +411,19 @@ export function WorldMap() {
         const p = params as { componentType?: string; name?: string };
         // 大洲标签仅作视觉标识：scatter 已全局 silent，不响应点击、不跳转、无位移动画
         if (p.componentType !== 'geo' || !p.name) return;
-        // 仅在放大到国家名显现的层级（CONTINENT/COUNTRY）才可选中国家查看信息；
-        // WORLD 层级（只见大洲名）点击国家无效，避免误触。
-        if (lod === 'world') return;
 
         const normalized = normalizeCountryName(p.name);
-        // 点击国家 = 先平滑滑动到该国，再打开新闻面板（类似原点击大洲的位移动画）
-        const center = countryCenters[normalized];
-        if (Array.isArray(center)) {
-          const curZoom = viewRef.current?.zoom ?? 1.1;
-          // world 层级点击时推进到 continent 阈值以上，产生明显的 zoom+center 过渡；已放大则保持
-          const targetZoom = Math.max(curZoom, LOD_CONTINENT_MAX);
-          viewRef.current = { zoom: targetZoom, center: [center[0], center[1]] };
-          // setOption 走 option 里的 animationDurationUpdate:600 cubicOut，得到滑动到位过程
-          chartInstance.setOption({ geo: { zoom: targetZoom, center: [center[0], center[1]] } });
-          const nextLod: LodLevel = targetZoom < LOD_WORLD_MAX ? 'world' : targetZoom < LOD_CONTINENT_MAX ? 'continent' : 'country';
-          setLod((prev) => (prev === nextLod ? prev : nextLod));
-          const contKey = nearestContinentKey([center[0], center[1]]);
-          setRoamContinent((prev) => (prev === contKey ? prev : contKey));
+        // WORLD 层级（只见大洲名）：点击国家 = 选中所属大洲，右侧新闻面板显示该大洲全部新闻；
+        // 不移动视角、不播放任何动画
+        if (lod === 'world') {
+          const contKey = countryToContinentMap[normalized];
+          if (!contKey) return;
+          selectContinent(contKey);
+          openNewsPanel();
+          return;
         }
+
+        // 放大层级：点击国家 = 直接选中并打开该国新闻面板（无滑动动画，保证切换流畅）
         selectCountry(normalized);
         openNewsPanel();
       } catch (e) {
@@ -439,7 +444,7 @@ export function WorldMap() {
         console.warn('[WorldMap] Cleanup error:', e);
       }
     };
-  }, [chartInstance, countryCenters, selectCountry, openNewsPanel, lod]);
+  }, [chartInstance, countryToContinentMap, selectCountry, selectContinent, openNewsPanel, lod]);
 
   // 鼠标悬浮显示 popup：仅在放大到国家名显现的层级（CONTINENT/COUNTRY）启用，
   // WORLD 层级只见大洲名，不弹国家情报框（渲染受 lod 条件兜底，见下方 popup 渲染）。
@@ -483,6 +488,33 @@ export function WorldMap() {
         nameCn: riskData?.nameCn || layer?.nameCn || '',
         count: riskData?.newsCount ?? 0,
         modeLine: buildModeLine(riskData, layer),
+        isContinent: false,
+      });
+    };
+
+    // WORLD 层级（只见大洲名）：悬浮国家归属到大洲，弹"大洲情报框"——
+    // 大洲名 + 覆盖国家数 + 大洲新闻总量，边框用大洲主色；同时地图上整洲高亮描边。
+    const nameEnByKey = new Map(continentScatterData.map((c) => [c.key, c.nameEn]));
+    const setDataForContinent = (contKey: string) => {
+      if (popupCountryRef.current === contKey) return;
+      popupCountryRef.current = contKey;
+      let total = 0;
+      let covered = 0;
+      if (newsMap) {
+        Object.entries(newsMap).forEach(([country, items]) => {
+          if (countryToContinentMap[normalizeCountryName(country)] === contKey) {
+            covered++;
+            total += items.length;
+          }
+        });
+      }
+      setPopupData({
+        name: nameEnByKey.get(contKey) ?? contKey.toUpperCase(),
+        nameCn: continents[contKey]?.name ?? contKey,
+        count: total,
+        modeLine: `REGIONS: ${covered}`,
+        color: continentColors[contKey],
+        isContinent: true,
       });
     };
 
@@ -495,11 +527,37 @@ export function WorldMap() {
           event?: { offsetX?: number; offsetY?: number };
         };
         if (p.componentType !== 'geo' || !p.name) return;
-        // WORLD 层级（大洲名阶段）不显示国家情报框
-        if (lodRef.current === 'world') return;
-        setDataForCountry(p.name);
         const ev = p.event;
-        if (ev?.offsetX == null || ev.offsetY == null || !containerRef.current) return;
+        if (!containerRef.current) return;
+
+        if (lodRef.current === 'world') {
+          // WORLD 层级：大洲情报框 + 整洲高亮（跨大洲才更新数据/regions，mousemove 只更新坐标）
+          const contKey = countryToContinentMap[normalizeCountryName(p.name)] ?? null;
+          if (!contKey) return;
+          if (hoverContRef.current !== contKey) {
+            hoverContRef.current = contKey;
+            setHoverContinent(contKey);
+          }
+          setDataForContinent(contKey);
+          if (ev?.offsetX == null || ev.offsetY == null) return;
+          const w = containerRef.current.clientWidth;
+          const h = containerRef.current.clientHeight;
+          setPopupPos({
+            x: ev.offsetX,
+            y: ev.offsetY,
+            flipX: ev.offsetX > w - 200,
+            flipY: ev.offsetY > h - 140,
+          });
+          return;
+        }
+
+        // 放大层级：国家情报框；清除可能残留的整洲高亮
+        if (hoverContRef.current !== null) {
+          hoverContRef.current = null;
+          setHoverContinent(null);
+        }
+        setDataForCountry(p.name);
+        if (ev?.offsetX == null || ev.offsetY == null) return;
         const w = containerRef.current.clientWidth;
         const h = containerRef.current.clientHeight;
         setPopupPos({
@@ -515,6 +573,8 @@ export function WorldMap() {
 
     const handleMouseOut = () => {
       popupCountryRef.current = null;
+      hoverContRef.current = null;
+      setHoverContinent(null);
       setPopupPos(null);
       setPopupData(null);
     };
@@ -539,7 +599,7 @@ export function WorldMap() {
         console.warn('[WorldMap] Hover cleanup error:', e);
       }
     };
-  }, [chartInstance, riskMapData, layerData, riskMapMode]);
+  }, [chartInstance, riskMapData, layerData, riskMapMode, newsMap, countryToContinentMap]);
 
   // 国家筹码条：当前大洲内有新闻的国家按条数降序（解决欧洲小国难点中）
   const displayContinentKey = currentContinent?.key ?? roamContinent;
@@ -596,8 +656,8 @@ export function WorldMap() {
         </div>
       )}
       <div
-        className={`${styles.popup} ${popupPos && lod !== 'world' ? styles.visible : ''} ${popupPos?.flipX ? styles.popupFlipX : ''} ${popupPos?.flipY ? styles.popupFlipY : ''}`}
-        style={{ left: popupPos?.x ?? 0, top: popupPos?.y ?? 0 }}
+        className={`${styles.popup} ${popupPos ? styles.visible : ''} ${popupPos?.flipX ? styles.popupFlipX : ''} ${popupPos?.flipY ? styles.popupFlipY : ''}`}
+        style={{ left: popupPos?.x ?? 0, top: popupPos?.y ?? 0, '--popup-accent': popupData?.color } as CSSProperties}
       >
         <div className={styles.popupName}>{popupData?.name}</div>
         {popupData?.nameCn && <div className={styles.popupCn}>{popupData.nameCn}</div>}
@@ -605,7 +665,9 @@ export function WorldMap() {
         {popupData?.modeLine && (
           <div className={styles.popupMode}>{popupData.modeLine}</div>
         )}
-        <div className={styles.popupHint}>{t('mapClickHint')}</div>
+        <div className={styles.popupHint}>
+          {popupData?.isContinent ? t('mapContinentHint') : t('mapClickHint')}
+        </div>
       </div>
       {/* 缩放层级指示器：WORLD / CONTINENT / COUNTRY 三格 + 复位（左上角，避免被右侧新闻面板遮挡） */}
       <div className={styles.zoomHud}>

@@ -7,7 +7,7 @@ import { useT, type I18nKey } from '@/i18n';
 import {
   IconGlobe, IconCpu, IconChart, IconBolt, IconBank, IconHealth,
   IconShield, IconAlert, IconScale, IconTrophy, IconTv, IconHex,
-  IconCompass, IconPhone, IconNewspaper,
+  IconCompass, IconPhone, IconNewspaper, IconPen,
   IconDoc, IconCalendar, IconStar, IconTrend, IconBranch, IconChevron,
 } from './sidebarIcons';
 import styles from './Sidebar.module.css';
@@ -97,6 +97,8 @@ export function Sidebar() {
   const toggleFollows = useUiStore((s) => s.toggleFollows);
   const isWeeklyOpen = useUiStore((s) => s.isWeeklyOpen);
   const toggleWeekly = useUiStore((s) => s.toggleWeekly);
+  const isNotesOpen = useUiStore((s) => s.isNotesOpen);
+  const toggleNotes = useUiStore((s) => s.toggleNotes);
   const openOverview = useUiStore((s) => s.openOverview);
   const t = useT();
 
@@ -183,6 +185,7 @@ export function Sidebar() {
     { key: 'follows', label: t('fnFollows'), sub: 'FOLLOW', icon: <IconStar />, active: isFollowsOpen, onClick: toggleFollows },
     { key: 'analytics', label: t('fnAnalytics'), sub: 'ANALYTICS', icon: <IconTrend />, active: isAnalyticsOpen, onClick: toggleAnalytics },
     { key: 'events', label: t('fnEvents'), sub: 'EVENTS', icon: <IconBranch />, active: isEventPanelOpen, onClick: toggleEventPanel },
+    { key: 'notes', label: t('fnNotes'), sub: 'NOTES', icon: <IconPen />, active: isNotesOpen, onClick: toggleNotes },
   ];
 
   return (

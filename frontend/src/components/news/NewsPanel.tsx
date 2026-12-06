@@ -1,11 +1,15 @@
+import { useMemo } from 'react';
 import { useUiStore } from '@/stores/uiStore';
 import { useMapStore } from '@/stores/mapStore';
 import { useNewsStore } from '@/stores/newsStore';
-import { useCountryNews } from '@/hooks/useNewsData';
+import { useAllNews, useCountryNews } from '@/hooks/useNewsData';
 import { useReadStore } from '@/stores/readStore';
 import { useAuthStore } from '@/stores/authStore';
 import { useFollows, useFollowMutations } from '@/hooks/useFollows';
 import { useCountry } from '@/hooks/useCountryData';
+import { normalizeCountryName } from '@/data/countryAliases';
+import { useT, type I18nKey } from '@/i18n';
+import type { NewsItemDTO } from '@/types';
 import { CountryDetailCard } from './CountryDetailCard';
 import { NewsItemCard } from './NewsItemCard';
 import styles from './NewsPanel.module.css';
@@ -14,6 +18,8 @@ export function NewsPanel() {
   const isOpen = useUiStore((s) => s.isNewsPanelOpen);
   const closePanel = useUiStore((s) => s.closeNewsPanel);
   const selectedCountry = useMapStore((s) => s.selectedCountry);
+  const selectedContinentKey = useMapStore((s) => s.selectedContinentKey);
+  const countryToContinentMap = useMapStore((s) => s.countryToContinentMap);
   const activeTag = useNewsStore((s) => s.activeTag);
   const activeSeverity = useNewsStore((s) => s.activeSeverity);
   const setTag = useNewsStore((s) => s.setTag);
@@ -51,8 +57,35 @@ export function NewsPanel() {
     severityFilter
   );
 
+  // 大洲模式（WORLD 层级点击选中）：从全局新闻分组派生该大洲全部国家的新闻，
+  // 与地图/回放同一份 query 数据源，保证数据一致且不额外请求
+  const isContinentMode = !!selectedContinentKey && !selectedCountry;
+  const { data: allNews } = useAllNews();
+  const continentItems = useMemo(() => {
+    if (!selectedContinentKey || !allNews) return [];
+    const out: NewsItemDTO[] = [];
+    Object.entries(allNews).forEach(([country, items]) => {
+      if (countryToContinentMap[normalizeCountryName(country)] === selectedContinentKey) {
+        out.push(...items);
+      }
+    });
+    return out
+      .filter(
+        (n) =>
+          (activeTag === 'ALL' || n.tag === activeTag) &&
+          (activeSeverity === 'ALL' || n.severity === activeSeverity)
+      )
+      .sort((a, b) => (b.publishedAt ?? '').localeCompare(a.publishedAt ?? '') || b.id - a.id);
+  }, [selectedContinentKey, allNews, countryToContinentMap, activeTag, activeSeverity]);
+
+  const t = useT();
+  const continentTitle = selectedContinentKey
+    ? t(('region' + selectedContinentKey[0].toUpperCase() + selectedContinentKey.slice(1)) as I18nKey)
+    : '';
+
   // 过滤收藏 / 已读（已读状态存在浏览器本地，见 readStore）
-  let filteredItems = newsItems || [];
+  const baseItems = isContinentMode ? continentItems : newsItems || [];
+  let filteredItems = baseItems;
   if (bookmarkFilterActive) {
     filteredItems = filteredItems.filter((item) => bookmarkedIds.has(item.id));
   }
@@ -64,7 +97,7 @@ export function NewsPanel() {
     <div className={`${styles.panel} ${isOpen ? styles.open : ''}`}>
       <div className={styles.header}>
         <div className={styles.title}>
-          {bookmarkFilterActive ? '收藏' : selectedCountry || '新闻'}
+          {bookmarkFilterActive ? '收藏' : isContinentMode ? continentTitle : selectedCountry || '新闻'}
         </div>
         <div className={styles.headerBtns}>
           {followTarget && (

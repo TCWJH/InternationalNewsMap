@@ -1,0 +1,172 @@
+/* ---- 随笔写作弹窗：浮动窗口，标题栏拖拽 / 右下角缩放 ---- */
+
+.win {
+  position: fixed;
+  z-index: calc(var(--z-modal-top) + 10);
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-accent);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%);
+  box-shadow: 0 18px 60px rgba(0, 0, 0, 0.6);
+}
+
+.titleBar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 38px;
+  flex-shrink: 0;
+  padding: 0 12px;
+  background: var(--bg-tertiary);
+  border-bottom: 1px solid var(--border-primary);
+  cursor: move;
+  user-select: none;
+  touch-action: none;
+}
+
+.titleGlyph {
+  color: var(--accent-primary);
+  font-size: 14px;
+}
+
+.winTitle {
+  flex: 1;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: var(--text-primary);
+}
+
+.winClose {
+  width: 24px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: 1px solid var(--border-primary);
+  color: var(--text-muted);
+  font-size: 13px;
+  cursor: pointer;
+  transition: color var(--transition-fast), border-color var(--transition-fast);
+}
+
+.winClose:hover {
+  color: var(--accent-primary);
+  border-color: var(--accent-primary);
+}
+
+/* ---- 标题输入 ---- */
+
+.titleInput {
+  flex-shrink: 0;
+  margin: 12px 14px 0;
+  padding: 9px 12px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-primary);
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border-primary);
+  outline: none;
+  transition: border-color var(--transition-fast);
+}
+
+.titleInput:focus {
+  border-color: var(--accent-primary);
+}
+
+.titleInput::placeholder,
+.contentInput::placeholder {
+  color: var(--text-muted);
+}
+
+/* ---- 正文输入 ---- */
+
+.contentInput {
+  flex: 1;
+  margin: 10px 14px;
+  padding: 10px 12px;
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--text-primary);
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border-primary);
+  outline: none;
+  resize: none;
+  transition: border-color var(--transition-fast);
+}
+
+.contentInput:focus {
+  border-color: var(--accent-primary);
+}
+
+/* ---- 底栏：字数 + 保存 ---- */
+
+.footer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+  height: 40px;
+  padding: 0 14px;
+  border-top: 1px solid var(--border-primary);
+}
+
+.charCount {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+}
+
+.footerHintBar {
+  flex: 1;
+  text-align: right;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  color: var(--text-muted);
+  opacity: 0.7;
+}
+
+.saveBtn {
+  flex-shrink: 0;
+  padding: 6px 16px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--text-inverse);
+  background: var(--accent-primary);
+  border: 1px solid var(--accent-primary);
+  cursor: pointer;
+  transition: filter var(--transition-fast);
+}
+
+.saveBtn:hover {
+  filter: brightness(1.12);
+}
+
+/* ---- 右下角缩放手柄 ---- */
+
+.resizeHandle {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 18px;
+  height: 18px;
+  cursor: nwse-resize;
+  touch-action: none;
+  background: linear-gradient(
+    135deg,
+    transparent 0 50%,
+    var(--border-accent) 50% 55%,
+    transparent 55% 65%,
+    var(--border-accent) 65% 70%,
+    transparent 70% 80%,
+    var(--border-accent) 80% 85%,
+    transparent 85%
+  );
+}
