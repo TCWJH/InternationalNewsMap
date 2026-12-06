@@ -84,6 +84,7 @@ export function WorldMap() {
   const riskMapData = useMapStore((s) => s.riskMapData);
   const layerData = useMapStore((s) => s.layerData);
   const fontSizeRegions = useMapStore((s) => s.fontSizeRegions);
+  const countryCenters = useMapStore((s) => s.countryCenters);
   const countryToContinentMap = useMapStore((s) => s.countryToContinentMap);
 
   const openNewsPanel = useUiStore((s) => s.openNewsPanel);
@@ -555,7 +556,9 @@ export function WorldMap() {
         // WORLD 层级（只见大洲名）：点击国家 = 选中所属大洲，右侧新闻面板显示该大洲全部新闻；
         // 不移动视角、不播放任何动画
         if (lod === 'world') {
-          const contKey = countryToContinentMap[normalized];
+          // 有映射直接用；未覆盖国家（后端无该大洲数据）按坐标就近归属大洲，保证点击总有响应
+          const center = countryCenters[normalized];
+          const contKey = countryToContinentMap[normalized] ?? (center ? nearestContinentKey(center) : null);
           if (!contKey) return;
           selectContinent(contKey);
           openNewsPanel();
@@ -583,7 +586,7 @@ export function WorldMap() {
         console.warn('[WorldMap] Cleanup error:', e);
       }
     };
-  }, [chartInstance, countryToContinentMap, selectCountry, selectContinent, openNewsPanel, lod]);
+  }, [chartInstance, countryToContinentMap, countryCenters, selectCountry, selectContinent, openNewsPanel, lod]);
 
   // 鼠标悬浮显示 popup：仅在放大到国家名显现的层级（CONTINENT/COUNTRY）启用，
   // WORLD 层级只见大洲名，不弹国家情报框（渲染受 lod 条件兜底，见下方 popup 渲染）。
