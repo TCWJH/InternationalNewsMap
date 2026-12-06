@@ -172,11 +172,11 @@ export function WeeklyPanel() {
                     <div className={styles.eventMain}>
                       <span className={styles.eventTitle}>{e.title}</span>
                       <span className={styles.eventMeta}>
-                        {e.countryName} · {e.newsCount} 条报道 · 跨度 {e.days} 天
+                        {e.countryName} · {t('weeklyReportsCount', { n: e.newsCount })} · {t('weeklySpan', { v: e.days })}
                       </span>
                     </div>
-                    <span className={`${styles.tagBadge} ${TAG_CLASS[e.tag] ?? ''}`}>{e.tag}</span>
-                    <span className={`${styles.sevBadge} ${sevClass(e.severity)}`}>{e.severity}</span>
+                    <span className={`${styles.tagBadge} ${TAG_CLASS[e.tag] ?? ''}`}>{t(tagI18nKey(e.tag))}</span>
+                    <span className={`${styles.sevBadge} ${sevClass(e.severity)}`}>{t(('sev' + e.severity) as I18nKey)}</span>
                   </li>
                 ))}
               </ol>
