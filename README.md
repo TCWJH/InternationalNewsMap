@@ -1095,6 +1095,23 @@ security:
 - ESLint 15→0：渲染期调整模式治理六处 setState-in-effect；useECharts 实例 state 化；useSSE 自引用改 ref；图表 cleanup 捕获实例
 - 冒烟测试 9→15 项：新增简报内容渲染、收藏中心种子行与批量取消、LOD 缩放筹码条与复位、地图配色随主题重建
 
+### 2026-12-06 全量审计与交互精修批次
+
+**冗余清理与 i18n 全覆盖**
+- 标签配色映射去重：5 处组件内 11 项 TAG 类映射合并为全局 `tagBadges.css`（.fb-TECH…fb-GENERAL）+ `tagBadgeClass()`（未知标签回退 GENERAL），净删约 90 行；WeeklyPanel 严重度硬编码色改主题变量
+- i18n 键 199→232：BookmarkCenter / BriefingPanel 徽章 / NewsDetail / 设置面板 / 严重度体系全量接入（英文模式零中文残留）；CSV 表头与行分类按语言输出
+- 新增 `diag-i18n-coverage.mjs` / `diag-tagbadge.mjs` 诊断脚本；diag-today 随笔检查随覆面改造同步更新（15/15 PASS）
+
+**前后端大文件拆分**
+- 后端 `NewsFetchService` 1179→222 行编排层，拆出 HttpFetchChannel / GdeltChannel / NewsItemProcessor / FetchFeedConfig / RssTextUtil + 顶层 record，165 单测全通过
+- 前端 `AdminPage` 拆为外壳（52 行）+ NewsAdminTab / UsersAdminTab / ClusterAuditTab / FetchHealthTab / AlignmentTab 五个子组件，CSS 随迁；修复 ProfilePage 对 admin CSS 的引用路径
+
+**随笔与交互修复**
+- NotesPanel 重构为 ovl 统一覆面布局（FIELD NOTES 头 + 内容列 max-width 860 居中），与简报/收藏中心一致
+- NoteEditor：保存按钮与 Ctrl+S 保存后自动关闭；缩放手柄移至外层包裹层修复 clip-path 裁掉右下角点击区导致无法缩放；手柄命中区再裁成右下角三角，消除与保存按钮 7px 重叠导致的"按钮点击被截胡"
+- 底部新闻条/搜索跳转升级为**国家级聚焦**：`mapStore.focusCountry()` 按国家面积自适应缩放（小国 5.6→大国 3.6，均 ≥3.5 保证 country LOD），修复点击不移动与 viewRef 残留导致的缩放不对
+- 右侧详情栏切换新增 220ms 淡入右滑过渡（内容层 key 重挂载 + panelContentIn）
+
 ### 2026-12-05 fz.wiki 风格改造 + 地图 LOD 交互批次
 
 **视觉体系**
