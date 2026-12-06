@@ -45,6 +45,8 @@
   padding: var(--space-sm) var(--space-md);
   z-index: var(--z-panel);
   display: none;
+  /* 默认定位在鼠标右下，留 14px 间隙不遮挡指针；跟随鼠标由 JS 更新 left/top */
+  transform: translate(14px, 14px);
   /* 左侧黄色标记条 */
   box-shadow: inset 3px 0 0 var(--accent-primary);
   min-width: 120px;
@@ -53,6 +55,19 @@
 
 .popup.visible {
   display: block;
+}
+
+/* 靠近右/下边界时翻转，避免信息框溢出容器 */
+.popupFlipX {
+  transform: translate(calc(-100% - 14px), 14px);
+}
+
+.popupFlipY {
+  transform: translate(14px, calc(-100% - 14px));
+}
+
+.popupFlipX.popupFlipY {
+  transform: translate(calc(-100% - 14px), calc(-100% - 14px));
 }
 
 .popupName {

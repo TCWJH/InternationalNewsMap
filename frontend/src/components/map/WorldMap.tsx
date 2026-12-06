@@ -46,8 +46,10 @@ export function WorldMap() {
   const containerRef = useRef<HTMLDivElement>(null);
   const [geoJsonLoaded, setGeoJsonLoaded] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [popupPos, setPopupPos] = useState<{ x: number; y: number } | null>(null);
+  const [popupPos, setPopupPos] = useState<{ x: number; y: number; flipX: boolean; flipY: boolean } | null>(null);
   const [popupData, setPopupData] = useState<{ name: string; nameCn: string; count: number; modeLine: string } | null>(null);
+  // 当前悬浮国家（避免 mousemove 每帧重算 popup 数据）
+  const popupCountryRef = useRef<string | null>(null);
 
   // 缩放层级与拖拽所在大洲（自由缩放/平移时驱动 LOD 与国家筹码条）
   const [lod, setLod] = useState<LodLevel>('world');
@@ -59,7 +61,6 @@ export function WorldMap() {
   const isGlobalView = useMapStore((s) => s.isGlobalView);
   const currentContinent = useMapStore((s) => s.currentContinent);
   const setGeoJsonData = useMapStore((s) => s.setGeoJsonData);
-  const setViewport = useMapStore((s) => s.setViewport);
   const selectCountry = useMapStore((s) => s.selectCountry);
   const resetToGlobal = useMapStore((s) => s.resetToGlobal);
   const riskMapMode = useMapStore((s) => s.riskMapMode);
@@ -255,20 +256,21 @@ export function WorldMap() {
           data: continentScatterData,
           symbol: 'circle',
           symbolSize: 140,
-          // 非 world 层级时散点静默：不拦截国家 hover/点击，大洲标签淡出
-          silent: lod !== 'world',
+          // 大洲名字仅作视觉标识：始终静默，不拦截国家 hover/点击、不响应点击跳转
+          silent: true,
           itemStyle: { color: 'transparent', borderColor: 'transparent' },
           label: {
             show: lod === 'world',
-            formatter: '{b}',
-            fontSize: 24,
+            // 英文大写，与国家标签（CHINA/RUSSIA）格式一致
+            formatter: (params: unknown) => {
+              const d = params as { data?: { nameEn?: string } };
+              return d.data?.nameEn ?? '';
+            },
+            fontSize: 13,
             color: ct.textPrimary,
             fontWeight: 'bold',
             textBorderColor: 'rgba(0, 0, 0, 0.8)',
-            textBorderWidth: 6,
-          },
-          emphasis: {
-            label: { fontSize: 26, color: '#f2cc00', textBorderWidth: 8 },
+            textBorderWidth: 4,
           },
         },
       ],
@@ -319,76 +321,46 @@ export function WorldMap() {
 
     const handleClick = (params: unknown) => {
       try {
-        const p = params as { seriesType?: string; componentType?: string; name?: string; data?: { key?: string } };
-        // 大洲标签快捷缩放（仅 world 层级可点，LOD 变化时 scatter 已 silent）
-        if (p.seriesType === 'scatter' && p.data?.key) {
-          const key = p.data.key;
-          if (continents[key]) {
-            setViewport(continents[key]);
-          }
-          return;
+        const p = params as { componentType?: string; name?: string };
+        // 大洲标签仅作视觉标识：scatter 已全局 silent，不响应点击、不跳转、无位移动画
+        if (p.componentType !== 'geo' || !p.name) return;
+
+        const normalized = normalizeCountryName(p.name);
+        // 点击国家 = 先平滑滑动到该国，再打开新闻面板（类似原点击大洲的位移动画）
+        const center = countryCenters[normalized];
+        if (Array.isArray(center)) {
+          const curZoom = viewRef.current?.zoom ?? 1.1;
+          // world 层级点击时推进到 continent 阈值以上，产生明显的 zoom+center 过渡；已放大则保持
+          const targetZoom = Math.max(curZoom, LOD_CONTINENT_MAX);
+          viewRef.current = { zoom: targetZoom, center: [center[0], center[1]] };
+          // setOption 走 option 里的 animationDurationUpdate:600 cubicOut，得到滑动到位过程
+          chartInstance.setOption({ geo: { zoom: targetZoom, center: [center[0], center[1]] } });
+          const nextLod: LodLevel = targetZoom < LOD_WORLD_MAX ? 'world' : targetZoom < LOD_CONTINENT_MAX ? 'continent' : 'country';
+          setLod((prev) => (prev === nextLod ? prev : nextLod));
+          const contKey = nearestContinentKey([center[0], center[1]]);
+          setRoamContinent((prev) => (prev === contKey ? prev : contKey));
         }
-        // 单击国家 = 一步直达新闻面板（任何缩放层级可用）
-        if (p.componentType === 'geo' && p.name) {
-          const normalized = normalizeCountryName(p.name);
-          selectCountry(normalized);
-          openNewsPanel();
-        }
+        selectCountry(normalized);
+        openNewsPanel();
       } catch (e) {
         console.warn('[WorldMap] handleClick error:', e);
       }
     };
 
-    // 拖拽位移超阈值时不算"点击空白"（roam 开启后拖拽平移很频繁，防止误触返回全球）
-    let downPos: [number, number] | null = null;
-    const handleZrDown = (e: { offsetX?: number; offsetY?: number }) => {
-      downPos = [e.offsetX ?? 0, e.offsetY ?? 0];
-    };
-
-    const handleZrClick = (params: { target?: unknown; event?: { offsetX?: number; offsetY?: number } }) => {
-      try {
-        // params.target 存在 = 命中了地图板块/散点等具体元素，不应触发背景逻辑
-        if (params.target) return;
-        const ev = params.event;
-        if (downPos && ev?.offsetX != null) {
-          const dx = ev.offsetX - downPos[0];
-          const dy = (ev.offsetY ?? 0) - downPos[1];
-          if (Math.sqrt(dx * dx + dy * dy) > 6) return;
-        }
-        if (!isGlobalView) {
-          resetToGlobal();
-        }
-      } catch (e) {
-        console.warn('[WorldMap] handleZrClick error:', e);
-      }
-    };
-
     try {
       chartInstance.on('click', handleClick);
-      const zr = chartInstance.getZr?.();
-      if (zr && typeof (zr as { on?: unknown }).on === 'function') {
-        zr.on('click', handleZrClick);
-        zr.on('mousedown', handleZrDown);
-      }
     } catch (e) {
       console.warn('[WorldMap] Failed to register click:', e);
     }
 
     return () => {
       try {
-        if (chartInstance) {
-          chartInstance.off('click', handleClick);
-          const zr = chartInstance.getZr?.();
-          if (zr) {
-            zr.off('click', handleZrClick);
-            zr.off('mousedown', handleZrDown);
-          }
-        }
+        if (chartInstance) chartInstance.off('click', handleClick);
       } catch (e) {
         console.warn('[WorldMap] Cleanup error:', e);
       }
     };
-  }, [chartInstance, isGlobalView, setViewport, selectCountry, openNewsPanel, resetToGlobal]);
+  }, [chartInstance, countryCenters, selectCountry, openNewsPanel]);
 
   // 鼠标悬浮显示 popup（所有层级可用：world 层级即可预览国家情报）
   useEffect(() => {
@@ -416,40 +388,57 @@ export function WorldMap() {
       }
     };
 
+    // 悬浮数据（国家情报）：跟随鼠标移动时只更新坐标，数据只在跨越到新国家时更新，避免每帧重算。
+    const setDataForCountry = (name: string) => {
+      const normalized = normalizeCountryName(name);
+      if (popupCountryRef.current === normalized) return;
+      popupCountryRef.current = normalized;
+      const riskData = riskMapData[normalized];
+      const layer = layerData[normalized];
+      setPopupData({
+        name: normalized,
+        nameCn: riskData?.nameCn || layer?.nameCn || '',
+        count: riskData?.newsCount ?? 0,
+        modeLine: buildModeLine(riskData, layer),
+      });
+    };
+
+    // 信息框跟随鼠标实时像素位置（不再钉在首都坐标）。event.offsetX/Y 是相对 canvas 的像素。
+    // 靠近右/下边缘时翻转到鼠标另一侧，避免信息框溢出容器。
     const handleMouseMove = (params: unknown) => {
       try {
-        const p = params as { componentType?: string; name?: string };
-        if (p.componentType === 'geo' && p.name) {
-          const normalized = normalizeCountryName(p.name);
-          const center = countryCenters[normalized];
-          if (center) {
-            const pixel = chartInstance.convertToPixel('geo', center);
-            if (Array.isArray(pixel)) {
-              setPopupPos({ x: pixel[0], y: pixel[1] });
-              const riskData = riskMapData[normalized];
-              const layer = layerData[normalized];
-              setPopupData({
-                name: normalized,
-                nameCn: riskData?.nameCn || layer?.nameCn || '',
-                count: riskData?.newsCount ?? 0,
-                modeLine: buildModeLine(riskData, layer),
-              });
-            }
-          }
-        }
+        const p = params as {
+          componentType?: string; name?: string;
+          event?: { offsetX?: number; offsetY?: number };
+        };
+        if (p.componentType !== 'geo' || !p.name) return;
+        setDataForCountry(p.name);
+        const ev = p.event;
+        if (ev?.offsetX == null || ev.offsetY == null || !containerRef.current) return;
+        const w = containerRef.current.clientWidth;
+        const h = containerRef.current.clientHeight;
+        setPopupPos({
+          x: ev.offsetX,
+          y: ev.offsetY,
+          flipX: ev.offsetX > w - 200,
+          flipY: ev.offsetY > h - 140,
+        });
       } catch (e) {
         console.warn('[WorldMap] handleMouseMove error:', e);
       }
     };
 
     const handleMouseOut = () => {
+      popupCountryRef.current = null;
       setPopupPos(null);
       setPopupData(null);
     };
 
     try {
+      // mousemove 持续跟随；mouseover 补首帧（鼠标静止进入时 mousemove 可能不触发）
       chartInstance.on('mouseover', handleMouseMove);
-      chartInstance.on('mouseout', handleMouseOut);
+      chartInstance.on('mousemove', handleMouseMove);
+      chartInstance.on('globalout', handleMouseOut);
     } catch (e) {
       console.warn('[WorldMap] Failed to register hover:', e);
     }
@@ -458,13 +447,14 @@ export function WorldMap() {
       try {
         if (chartInstance) {
           chartInstance.off('mouseover', handleMouseMove);
-          chartInstance.off('mouseout', handleMouseOut);
+          chartInstance.off('mousemove', handleMouseMove);
+          chartInstance.off('globalout', handleMouseOut);
         }
       } catch (e) {
         console.warn('[WorldMap] Hover cleanup error:', e);
       }
     };
-  }, [chartInstance, countryCenters, riskMapData, layerData, riskMapMode]);
+  }, [chartInstance, riskMapData, layerData, riskMapMode]);
 
   // 国家筹码条：当前大洲内有新闻的国家按条数降序（解决欧洲小国难点中）
   const displayContinentKey = currentContinent?.key ?? roamContinent;
@@ -521,7 +511,7 @@ export function WorldMap() {
         </div>
       )}
       <div
-        className={`${styles.popup} ${popupPos ? styles.visible : ''}`}
+        className={`${styles.popup} ${popupPos ? styles.visible : ''} ${popupPos?.flipX ? styles.popupFlipX : ''} ${popupPos?.flipY ? styles.popupFlipY : ''}`}
         style={{ left: popupPos?.x ?? 0, top: popupPos?.y ?? 0 }}
       >
         <div className={styles.popupName}>{popupData?.name}</div>
