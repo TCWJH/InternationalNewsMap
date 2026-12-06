@@ -207,18 +207,9 @@ export const useUiStore = create<UiState>((set, get) => ({
     if (get().isSettingsOpen) {
       set({ isSettingsOpen: false });
     } else {
-      // 设置覆盖层与其余面板互斥
-      set({
-        isSettingsOpen: true,
-        isNewsPanelOpen: false,
-        isAnalyticsOpen: false,
-        isEventPanelOpen: false,
-        isBriefingOpen: false,
-        isFollowsOpen: false,
-        isWeeklyOpen: false,
-        isBookmarkCenterOpen: false,
-        overview: null,
-      });
+      // 设置是全屏覆盖层（z-index 高于一切面板/覆盖层）：打开时不关闭其它界面，
+      // 只叠加在最上层，关闭设置后原有面板原样恢复
+      set({ isSettingsOpen: true });
     }
   },
   closeSettings: () => set({ isSettingsOpen: false }),
