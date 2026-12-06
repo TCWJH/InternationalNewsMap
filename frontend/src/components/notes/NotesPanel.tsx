@@ -30,7 +30,8 @@ function daysAgo(ts: number): number {
 
 /**
  * 随笔面板（终端功能）：存储用户自写的看法文档（浏览器本地 localStorage）。
- * 文档按创建时间分组展示；「新建文档」/点击条目弹出全局写作弹窗（NoteEditor）——
+ * 覆面图布局（ovl 骨架，与简报/收藏中心等一致）；文档按创建日期分组展示；
+ * 「新建文档」/点击条目弹出全局写作弹窗（NoteEditor）——
  * 弹窗是独立层，切换到其它面板/新闻详情后仍保持开启，可边浏览边记录。
  */
 export function NotesPanel() {
@@ -75,18 +76,17 @@ export function NotesPanel() {
     confirmTimer.current = setTimeout(() => setConfirmDeleteId(null), 3000);
   };
 
-  if (!isOpen) return null;
-
   return (
-    <div className={styles.overlay} onClick={closeNotes}>
-      <div className={styles.panel} onClick={(e) => e.stopPropagation()}>
-        <div className={styles.panelHeader}>
-          <span className={styles.panelTitle}>{t('notesTitle')}</span>
-          <span className={styles.panelCount}>DOCS: {notes.length}</span>
-        </div>
-        <p className={styles.panelDesc}>{t('notesDesc')}</p>
-        <div className={styles.divider} />
-        <button className={styles.closeBtn} onClick={closeNotes} title={t('close')}>✕</button>
+    <div className={`ovl ${isOpen ? 'ovl-open' : 'ovl-hidden'}`}>
+      <div className="ovl-header">
+        <span className="ovl-title">{t('notesTitle')}</span>
+        <span className="ovl-sub">FIELD NOTES</span>
+        <span className="ovl-stamp">DOCS: {String(notes.length).padStart(3, '0')}</span>
+        <button className="ovl-close" onClick={closeNotes} title={t('close')}>✕</button>
+      </div>
+
+      <div className={`ovl-body ${styles.body}`}>
+        <p className={styles.desc}>{t('notesDesc')}</p>
 
         <div className={styles.toolbar}>
           <button className={styles.newBtn} onClick={() => openEditor(null)}>
@@ -135,8 +135,6 @@ export function NotesPanel() {
             })
           )}
         </div>
-
-        <div className={styles.footerHint}>ESC / {t('close')}</div>
       </div>
     </div>
   );
