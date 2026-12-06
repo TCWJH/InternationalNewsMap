@@ -5,10 +5,12 @@ import { useNewsStore } from '@/stores/newsStore';
 import { useReadStore } from '@/stores/readStore';
 import { useAuthStore } from '@/stores/authStore';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
+import { useT, tagI18nKey, type I18nKey } from '@/i18n';
 import { tagBadgeClass } from '@/utils/tagBadge';
 import styles from './NewsDetail.module.css';
 
 export function NewsDetail() {
+  const t = useT();
   const isOpen = useUiStore((s) => s.isNewsDetailOpen);
   const newsDetailId = useUiStore((s) => s.newsDetailId);
   // 来源队列：从覆盖层/新闻列表打开时按其显示顺序切换 ←→，而非全量新闻
@@ -93,8 +95,8 @@ export function NewsDetail() {
         <div className="ovl-header">
           <span className={styles.serial}>NEWS-{String(item.id).padStart(6, '0')}</span>
           {isRead && <span className={styles.readStamp}>READ</span>}
-          <span className={`${styles.detailTag} ${tagClass}`}>{item.tag}</span>
-          <span className={`${styles.detailSev} ${sevClass}`}>{item.severity}</span>
+          <span className={`${styles.detailTag} ${tagClass}`}>{t(tagI18nKey(item.tag))}</span>
+          <span className={`${styles.detailSev} ${sevClass}`}>{t(('sev' + item.severity) as I18nKey)}</span>
           <span className={`${styles.tagAccent} ${tagClass}`} aria-hidden />
           <span className="ovl-stamp">{item.publishedAt || item.time}</span>
           {/* 上一条 / 下一条导航 */}
@@ -103,7 +105,7 @@ export function NewsDetail() {
               className={`${styles.navBtn} ${prevId == null ? styles.navDisabled : ''}`}
               onClick={() => prevId != null && openNewsDetail(prevId)}
               disabled={prevId == null}
-              title="上一条 (←)"
+              title={t('ndPrev')}
             >
               ◀
             </button>
@@ -111,14 +113,14 @@ export function NewsDetail() {
               className={`${styles.navBtn} ${nextId == null ? styles.navDisabled : ''}`}
               onClick={() => nextId != null && openNewsDetail(nextId)}
               disabled={nextId == null}
-              title="下一条 (→)"
+              title={t('ndNext')}
             >
               ▶
             </button>
           </span>
           <span
             className={`${styles.bmBtn} ${bookmarked ? styles.bmActive : ''}`}
-            title={isAuthenticated ? (bookmarked ? '取消收藏' : '收藏') : '登录后才能收藏'}
+            title={isAuthenticated ? (bookmarked ? t('bookmarkRemove') : t('bookmarkAdd')) : t('bookmarkNeedLogin')}
             onClick={() => {
               // 收藏需登录：未登录时弹出登录框而不执行收藏
               if (!isAuthenticated) {
@@ -130,7 +132,7 @@ export function NewsDetail() {
           >
             {bookmarked ? '★' : '☆'}
           </span>
-          <button className="ovl-close" onClick={closeDetail} aria-label="关闭">✕</button>
+          <button className="ovl-close" onClick={closeDetail} aria-label={t('close')}>✕</button>
         </div>
 
         <div className={`${styles.body} ovl-body`}>
@@ -139,7 +141,7 @@ export function NewsDetail() {
           {item.summary && (
             <>
               <div className={styles.secLabel}>
-                NEWS SUMMARY <span>/ 新闻摘要</span>
+                NEWS SUMMARY <span>/ {t('ndSummary')}</span>
               </div>
               <div className={styles.summary}>{item.summary}</div>
             </>
@@ -154,17 +156,17 @@ export function NewsDetail() {
           <div className={styles.actions}>
             {item.sourceUrl ? (
               <a href={item.sourceUrl} target="_blank" rel="noopener" className={styles.srcBtn}>
-                查看来源 →
+                {t('ndViewSource')}
               </a>
             ) : (
-              <span className={styles.noSrc}>// 暂无外部来源链接</span>
+              <span className={styles.noSrc}>{t('ndNoSource')}</span>
             )}
           </div>
 
           {related.length > 0 && (
             <>
               <div className={styles.secLabel}>
-                RELATED <span>/ 相关新闻</span>
+                RELATED <span>/ {t('ndRelated')}</span>
               </div>
               <div className={styles.relList}>
                 {related.map((n, i) => (
@@ -172,7 +174,7 @@ export function NewsDetail() {
                     key={n.id}
                     className={styles.relItem}
                     onClick={() => openNewsDetail(n.id)}
-                    title="点击查看该新闻详情"
+                    title={t('ndOpenRelated')}
                   >
                     <span className={styles.relIdx}>{String(i + 1).padStart(2, '0')}</span>
                     <span className={styles.relTitle}>{n.title}</span>

@@ -16,7 +16,7 @@ import '@/styles/global.css';
 // 路由级/面板级代码分割：低频页面与管理后台不进首屏包体
 // DashboardPage 也懒加载：开屏期间不加载 echarts/地图等重模块，避免阻塞开屏动画主线程。
 const DashboardPage = lazy(() => import('@/pages/DashboardPage').then((m) => ({ default: m.DashboardPage })));
-const AdminPage = lazy(() => import('@/pages/AdminPage').then((m) => ({ default: m.AdminPage })));
+const AdminPage = lazy(() => import('@/pages/admin/AdminPage').then((m) => ({ default: m.AdminPage })));
 const ProfilePage = lazy(() => import('@/pages/ProfilePage').then((m) => ({ default: m.ProfilePage })));
 const SettingsOverlay = lazy(() => import('@/components/layout/SettingsOverlay').then((m) => ({ default: m.SettingsOverlay })));
 const NotesPanel = lazy(() => import('@/components/notes/NotesPanel').then((m) => ({ default: m.NotesPanel })));

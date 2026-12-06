@@ -20,7 +20,7 @@ class NewsFetchServiceGdeltTest {
     @Test
     @DisplayName("GDELT 紧凑 UTC 格式（T 分隔）转东八区")
     void gdeltCompactDate() {
-        LocalDateTime result = NewsFetchService.parsePubDate("20261105T071500Z");
+        LocalDateTime result = NewsItemProcessor.parsePubDate("20261105T071500Z");
         // UTC 07:15 = 东八区 15:15
         assertEquals(LocalDateTime.of(2026, 11, 5, 15, 15, 0), result);
     }
@@ -28,7 +28,7 @@ class NewsFetchServiceGdeltTest {
     @Test
     @DisplayName("GDELT 空格分隔变体也能解析")
     void gdeltSpaceSeparatedVariant() {
-        LocalDateTime result = NewsFetchService.parsePubDate("20261105 071500Z");
+        LocalDateTime result = NewsItemProcessor.parsePubDate("20261105 071500Z");
         assertEquals(LocalDateTime.of(2026, 11, 5, 15, 15, 0), result);
     }
 
@@ -47,7 +47,7 @@ class NewsFetchServiceGdeltTest {
                    "language": "English", "sourcecountry": "China"}
                 ]}
                 """;
-        List<NewsFetchService.RssItem> items = NewsFetchService.parseGdeltArticles(json, "CHINA");
+        List<RssItem> items = GdeltChannel.parseGdeltArticles(json, "CHINA");
         assertEquals(2, items.size());
         assertEquals("Government announces new climate policy framework", items.get(0).title());
         assertEquals("https://example.com/a", items.get(0).link());
@@ -66,7 +66,7 @@ class NewsFetchServiceGdeltTest {
                    "seendate": "20261105T071500Z", "sourcecountry": "China"}
                 ]}
                 """;
-        List<NewsFetchService.RssItem> items = NewsFetchService.parseGdeltArticles(json, "CHINA");
+        List<RssItem> items = GdeltChannel.parseGdeltArticles(json, "CHINA");
         assertEquals(1, items.size());
         assertEquals("Parliament passes sweeping digital security legislation", items.get(0).title());
     }
@@ -74,15 +74,15 @@ class NewsFetchServiceGdeltTest {
     @Test
     @DisplayName("空 articles 与缺失 articles 字段返回空列表（不是 null）")
     void emptyOrMissingArticlesYieldEmptyList() throws Exception {
-        assertTrue(NewsFetchService.parseGdeltArticles("{\"articles\": []}", "CHINA").isEmpty());
-        assertTrue(NewsFetchService.parseGdeltArticles("{}", "CHINA").isEmpty());
+        assertTrue(GdeltChannel.parseGdeltArticles("{\"articles\": []}", "CHINA").isEmpty());
+        assertTrue(GdeltChannel.parseGdeltArticles("{}", "CHINA").isEmpty());
     }
 
     @Test
     @DisplayName("非法 JSON 抛异常（由调用方转 null 并告警）")
     void invalidJsonThrows() {
         try {
-            NewsFetchService.parseGdeltArticles("not json", "CHINA");
+            GdeltChannel.parseGdeltArticles("not json", "CHINA");
             throw new AssertionError("应当抛出异常");
         } catch (Exception expected) {
             // 预期路径
@@ -95,21 +95,21 @@ class NewsFetchServiceGdeltTest {
     @Test
     @DisplayName("sourcecountry 全名与 FIPS 两种形式都能映射到系统国家码")
     void mapsSourcecountryBothForms() {
-        assertEquals("USA", NewsFetchService.codeForGdeltCountry("United States"));
-        assertEquals("USA", NewsFetchService.codeForGdeltCountry("US"));
-        assertEquals("CHINA", NewsFetchService.codeForGdeltCountry("China"));
-        assertEquals("SOUTHKOREA", NewsFetchService.codeForGdeltCountry("South Korea"));
-        assertEquals("SOUTHAFRICA", NewsFetchService.codeForGdeltCountry("South Africa"));
-        assertEquals("UK", NewsFetchService.codeForGdeltCountry("United Kingdom"));
+        assertEquals("USA", FetchFeedConfig.codeForGdeltCountry("United States"));
+        assertEquals("USA", FetchFeedConfig.codeForGdeltCountry("US"));
+        assertEquals("CHINA", FetchFeedConfig.codeForGdeltCountry("China"));
+        assertEquals("SOUTHKOREA", FetchFeedConfig.codeForGdeltCountry("South Korea"));
+        assertEquals("SOUTHAFRICA", FetchFeedConfig.codeForGdeltCountry("South Africa"));
+        assertEquals("UK", FetchFeedConfig.codeForGdeltCountry("United Kingdom"));
     }
 
     @Test
     @DisplayName("非覆盖国与空值返回 null（→推断兜底→全球流）")
     void unknownSourcecountryReturnsNull() {
-        assertNull(NewsFetchService.codeForGdeltCountry("Kenya"));
-        assertNull(NewsFetchService.codeForGdeltCountry("Tanzania"));
-        assertNull(NewsFetchService.codeForGdeltCountry(""));
-        assertNull(NewsFetchService.codeForGdeltCountry(null));
+        assertNull(FetchFeedConfig.codeForGdeltCountry("Kenya"));
+        assertNull(FetchFeedConfig.codeForGdeltCountry("Tanzania"));
+        assertNull(FetchFeedConfig.codeForGdeltCountry(""));
+        assertNull(FetchFeedConfig.codeForGdeltCountry(null));
     }
 
     @Test
@@ -125,7 +125,7 @@ class NewsFetchServiceGdeltTest {
                    "seendate": "20261107T004500Z", "sourcecountry": "United States"}
                 ]}
                 """;
-        List<NewsFetchService.WorldItem> items = NewsFetchService.parseGdeltWorldArticles(json);
+        List<WorldItem> items = GdeltChannel.parseGdeltWorldArticles(json);
         assertEquals(2, items.size());
         assertEquals("Japan", items.get(0).sourceCountry());
         assertEquals("Kenya", items.get(1).sourceCountry());
@@ -135,7 +135,7 @@ class NewsFetchServiceGdeltTest {
     @Test
     @DisplayName("空 articles 与缺失字段返回空列表")
     void emptyWorldArticlesYieldEmptyList() throws Exception {
-        assertTrue(NewsFetchService.parseGdeltWorldArticles("{\"articles\": []}").isEmpty());
-        assertTrue(NewsFetchService.parseGdeltWorldArticles("{}").isEmpty());
+        assertTrue(GdeltChannel.parseGdeltWorldArticles("{\"articles\": []}").isEmpty());
+        assertTrue(GdeltChannel.parseGdeltWorldArticles("{}").isEmpty());
     }
 }

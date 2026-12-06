@@ -15,7 +15,7 @@ class NewsFetchServiceSanitizeXmlTest {
     @DisplayName("去掉 BOM 与文档前后的杂质，保留完整 XML")
     void stripsBomAndSurroundingJunk() {
         String raw = "\uFEFFgreeting junk\n<?xml version=\"1.0\"?><rss><channel/></rss>\n trailing";
-        String cleaned = NewsFetchService.sanitizeXml(raw);
+        String cleaned = RssTextUtil.sanitizeXml(raw);
 
         assertTrue(cleaned.startsWith("<?xml"));
         assertTrue(cleaned.endsWith("</rss>"));
@@ -26,14 +26,14 @@ class NewsFetchServiceSanitizeXmlTest {
     @DisplayName("正常 XML 原样返回")
     void keepsCleanXmlUnchanged() {
         String xml = "<rss><channel/></rss>";
-        assertEquals(xml, NewsFetchService.sanitizeXml(xml));
+        assertEquals(xml, RssTextUtil.sanitizeXml(xml));
     }
 
     @Test
     @DisplayName("空输入与无标签输入不抛异常")
     void handlesDegenerateInput() {
-        assertEquals("", NewsFetchService.sanitizeXml(null));
-        assertEquals("", NewsFetchService.sanitizeXml(""));
-        assertEquals("no tags here", NewsFetchService.sanitizeXml("no tags here"));
+        assertEquals("", RssTextUtil.sanitizeXml(null));
+        assertEquals("", RssTextUtil.sanitizeXml(""));
+        assertEquals("no tags here", RssTextUtil.sanitizeXml("no tags here"));
     }
 }

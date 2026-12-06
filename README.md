@@ -119,7 +119,7 @@ CSS 变量统一定义在 `frontend/src/styles/theme.css`（含 `[data-theme='li
 **服务层 (`service/`)**
 | 文件 | 作用 |
 |------|------|
-| `NewsFetchService.java` | 多通道定时采集：8 个媒体源直连（真实摘要）+ GDELT 主聚合与世界流 + 21 国 Google News（含限流退避、轮转与 GLOBAL 归属兜底） |
+| `NewsFetchService.java` | 采集编排入口（`@Scheduled` 30 分钟一轮）：三通道按优先级调度 + 国家轮转游标；HTTP/熔断/代理降级拆至 `HttpFetchChannel`，GDELT 节流与 429 递增熔断拆至 `GdeltChannel`，分类/判级/落库拆至 `NewsItemProcessor`，静态 feed 配置拆至 `FetchFeedConfig`，文本清洗工具拆至 `RssTextUtil` |
 | `EventClusterService.java` | 事件聚类（TDT 规则法）：加权 overlap 相似度、事件链维护、陈旧关闭 |
 | `EventSectionizer.java` | 事件内部分节：事件成员增大后按语义阈值二次增量聚类，划分主题小节 |
 | `CrossEventAlignmentService.java` | 跨事件对齐：不同国家流的相似事件按强阈值输出合并审查建议（不自动合并） |
@@ -175,7 +175,7 @@ CSS 变量统一定义在 `frontend/src/styles/theme.css`（含 `[data-theme='li
 | 文件 | 作用 |
 |------|------|
 | `DashboardPage.tsx` | 主仪表盘：世界地图 + 新闻面板 + 数据分析面板 |
-| `AdminPage.tsx` | 后台管理页面：新闻管理、用户管理、聚类质检、采集健康度（需 ADMIN 角色） |
+| `AdminPage.tsx` | 后台管理页面外壳：Tab 切换 + 权限门卫（需 ADMIN 角色），实现在 `pages/admin/` 下五个子组件（NewsAdminTab/UsersAdminTab/ClusterAuditTab/FetchHealthTab/AlignmentTab） |
 | `ProfilePage.tsx` | 用户个人资料页面：修改信息、修改密码（需登录） |
 
 **组件 (`components/`)**
@@ -938,6 +938,25 @@ security:
 ---
 
 ## 更新日志
+
+### 2026-12-06 i18n 全覆盖补全 + 前后端大文件拆分
+
+**i18n 补全（清除全部硬编码中文残留）**
+- BookmarkCenter 全面接入 i18n：收藏中心标题/导出按钮与提示/批量操作/空态文案/CSV 导出表头与行内容分类名/复选框 aria-label（此前英文模式下显示中文）
+- BriefingPanel 事件徽章（新起/进展/延续）接入 i18n（badgeNEW/badgeUPDATE/badgeONGOING）
+- NewsDetail 接入 i18n：分类/严重度徽章（中文模式显示「经济/危急」，英文显示 TECHNOLOGY/CRIT）、摘要与相关新闻节标签、查看来源/上下条提示、收藏提示；保留 NEWS-编号与 READ 戳的终端原始码设计
+- 新增 `diag-i18n-coverage.mjs`（英文模式收藏中心无中文残留 + 中文模式详情徽章为中文分类）
+
+**前端 AdminPage 拆分（750 行 → 外壳 52 行 + 5 个 Tab 子组件）**
+- `pages/admin/` 目录：AdminPage.tsx（外壳：Tab 切换 + 权限门卫）、NewsAdminTab / UsersAdminTab（含 StatCard/UserEditDialog）/ ClusterAuditTab / FetchHealthTab / AlignmentTab；样式随迁 `admin/AdminPage.module.css`
+
+**后端 NewsFetchService 拆分（1179 行 → 编排层 222 行 + 5 个职责类）**
+- `HttpFetchChannel`：HTTP 请求 + 按主机直连熔断（30min→2h→6h 递增退避）+ rss2json 代理降级与限流冷却
+- `GdeltChannel`：GDELT 全局节流（8s）+ 429 连续递增熔断（30min→2h→6h，防服务端封锁时钟重置）+ artlist/world JSON 解析
+- `NewsItemProcessor`：标题归一/去重、摘要清洗、关键词分类（词边界正则）、严重度判定、发布时间解析、落库
+- `FetchFeedConfig`：21 国检索参数/媒体源清单/GDELT sourcecountry 映射（静态配置）
+- `RssTextUtil`：XML 前处理、HTML 实体反转义、HTML 剥离（全静态无状态）；`RssItem`/`WorldItem` 提升为顶层 record
+- 6 个单测文件同步改指向新类；全量 165 测试通过，采集行为与日志文案不变
 
 ### 2026-12-06 整站性能优化 + 地图平移流畅度 + 数据分析视觉升级
 

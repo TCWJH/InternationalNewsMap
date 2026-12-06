@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '@/stores/authStore';
 import { authApi } from '@/api/client';
 import { uploadApi } from '@/api/upload';
-import styles from './AdminPage.module.css';
+import styles from './admin/AdminPage.module.css';
 
 export function ProfilePage() {
   const navigate = useNavigate();

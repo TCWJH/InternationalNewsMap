@@ -1,16 +1,16 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useUiStore } from '@/stores/uiStore';
-import { useT, tagI18nKey } from '@/i18n';
+import { useT, tagI18nKey, type I18nKey } from '@/i18n';
 import { useReadStore } from '@/stores/readStore';
 import { useBriefing, useBriefingDates } from '@/hooks/useBriefing';
 import type { BriefingHighlight } from '@/types';
 import { tagBadgeClass } from '@/utils/tagBadge';
 import styles from './BriefingPanel.module.css';
 
-const BADGE_LABELS: Record<string, string> = {
-  NEW: '新起',
-  UPDATE: '进展',
-  ONGOING: '延续',
+const BADGE_I18N: Record<string, string> = {
+  NEW: 'badgeNEW',
+  UPDATE: 'badgeUPDATE',
+  ONGOING: 'badgeONGOING',
 };
 
 function shortDate(date: string): string {
@@ -203,7 +203,7 @@ export function BriefingPanel() {
                       <div className={styles.cardMain}>
                         <div className={styles.cardTop}>
                           <span className={`${styles.badge} ${styles[`badge${item.badge}`] || ''}`}>
-                            {BADGE_LABELS[item.badge] || item.badge}
+                            {BADGE_I18N[item.badge] ? t(BADGE_I18N[item.badge] as I18nKey) : item.badge}
                           </span>
                           <span className={`${styles.tag} ${tagBadgeClass(item.tag)}`}>
                             {t(tagI18nKey(item.tag))}

@@ -102,9 +102,9 @@ export function BookmarkCenter() {
 
   const exportCsv = () => {
     const cell = (value: string) => `"${value.replace(/"/g, '""')}"`;
-    const head = ['分类', '严重度', '标题', '国家', '发布时间', '来源链接'];
+    const head = [t('bmColCategory'), t('bmColSeverity'), t('bmColTitle'), t('bmColCountry'), t('bmColTime'), t('bmColSource')];
     const rows = visible.map((n) => [
-      TAG_LABELS[n.tag] ?? n.tag,
+      t(tagI18nKey(n.tag)),
       n.severity,
       n.title,
       n.countryCode,
@@ -112,13 +112,13 @@ export function BookmarkCenter() {
       n.sourceUrl ?? '',
     ].map((v) => cell(String(v))).join(','));
     download(`bookmarks-${stamp()}.csv`, '\uFEFF' + [head.join(','), ...rows].join('\r\n'), 'text/csv;charset=utf-8');
-    toast(`已导出 ${visible.length} 条收藏（CSV）`);
+    toast(t('bmExportedCsv', { n: visible.length }));
   };
 
   const exportJson = () => {
     const payload = visible.map((n) => ({
       id: n.id,
-      category: TAG_LABELS[n.tag] ?? n.tag,
+      category: t(tagI18nKey(n.tag)),
       severity: n.severity,
       title: n.title,
       country: n.countryCode,
@@ -126,16 +126,16 @@ export function BookmarkCenter() {
       url: n.sourceUrl ?? '',
     }));
     download(`bookmarks-${stamp()}.json`, JSON.stringify(payload, null, 2), 'application/json;charset=utf-8');
-    toast(`已导出 ${visible.length} 条收藏（JSON）`);
+    toast(t('bmExportedJson', { n: visible.length }));
   };
 
   return (
     <div className={`ovl ${isOpen ? 'ovl-open' : 'ovl-hidden'}`}>
       <div className="ovl-header">
-        <span className="ovl-title">收藏中心</span>
+        <span className="ovl-title">{t('bookmarkCenter')}</span>
         <span className="ovl-sub">BOOKMARK ARCHIVE</span>
         <span className="ovl-stamp">{String(items.length).padStart(3, '0')} ITEMS</span>
-        <button className="ovl-close" onClick={closeBookmarkCenter} title="关闭">
+        <button className="ovl-close" onClick={closeBookmarkCenter} title={t('close')}>
           ✕
         </button>
       </div>
@@ -146,7 +146,7 @@ export function BookmarkCenter() {
             className={`${styles.tagBtn} ${tagFilter === 'ALL' ? styles.tagBtnActive : ''}`}
             onClick={() => setTagFilter('ALL')}
           >
-            全部 <span className={styles.tagNum}>{items.length}</span>
+            {t('fAll')} <span className={styles.tagNum}>{items.length}</span>
           </button>
           {tags.map((tag) => (
             <button
@@ -161,15 +161,15 @@ export function BookmarkCenter() {
         <input
           className={styles.search}
           type="text"
-          placeholder="筛选标题 / 国家代号..."
+          placeholder={t('bmSearchPlaceholder')}
           value={keyword}
           onChange={(e) => setKeyword(e.target.value)}
         />
-        <button className={styles.exportBtn} onClick={exportCsv} disabled={visible.length === 0} title="导出当前筛选结果为 CSV（UTF-8 BOM）">
-          导出 CSV
+        <button className={styles.exportBtn} onClick={exportCsv} disabled={visible.length === 0} title={t('bmExportCsvTitle')}>
+          {t('bmExportCsv')}
         </button>
-        <button className={styles.exportBtn} onClick={exportJson} disabled={visible.length === 0} title="导出当前筛选结果为 JSON">
-          导出 JSON
+        <button className={styles.exportBtn} onClick={exportJson} disabled={visible.length === 0} title={t('bmExportJsonTitle')}>
+          {t('bmExportJson')}
         </button>
       </div>
 
@@ -180,27 +180,27 @@ export function BookmarkCenter() {
         <button className={styles.bulkBtn} onClick={selectAll} disabled={visible.length === 0}>{t('bulkSelectAll')}</button>
         <button className={styles.bulkBtn} onClick={clearSelection} disabled={selected.size === 0}>{t('bulkClearSel')}</button>
         <button className={styles.dangerBtn} onClick={batchRemove} disabled={selected.size === 0}>
-          批量取消收藏
+          {t('bmBatchRemove')}
         </button>
-        {!isAuthenticated && <span className={styles.cloudHint}>未登录 · 仅本地收藏，登录后自动云同步</span>}
+        {!isAuthenticated && <span className={styles.cloudHint}>{t('bmCloudHint')}</span>}
       </div>
 
       <div className={`ovl-body ${styles.body}`}>
-        {isLoading && <div className={styles.hint}>正在读取收藏档案...</div>}
+        {isLoading && <div className={styles.hint}>{t('bmLoading')}</div>}
 
         {!isLoading && items.length === 0 && (
           <div className={styles.hint}>
-            暂无收藏
+            {t('bmEmpty')}
             <br />
-            <span className={styles.hintSub}>点击新闻卡片或详情右上角 ☆ 即可收藏</span>
+            <span className={styles.hintSub}>{t('bmEmptyHint')}</span>
           </div>
         )}
 
         {!isLoading && items.length > 0 && visible.length === 0 && (
           <div className={styles.hint}>
-            当前筛选下没有收藏
+            {t('bmNoMatch')}
             <br />
-            <span className={styles.hintSub}>换个分类或清空关键词试试</span>
+            <span className={styles.hintSub}>{t('bmNoMatchHint')}</span>
           </div>
         )}
 
@@ -218,7 +218,7 @@ export function BookmarkCenter() {
                   type="checkbox"
                   checked={selected.has(n.id)}
                   onChange={() => toggleOne(n.id)}
-                  aria-label={`选择：${n.title}`}
+                  aria-label={t('bmSelectAria', { title: n.title })}
                 />
                 <span className={styles.tag} style={{ '--tag-c': `var(--tag-${n.tag.toLowerCase()})` } as CSSProperties}>
                   {t(tagI18nKey(n.tag))}
