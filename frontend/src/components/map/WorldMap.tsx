@@ -89,6 +89,7 @@ export function WorldMap() {
   const riskMapMode = useMapStore((s) => s.riskMapMode);
   const riskMapData = useMapStore((s) => s.riskMapData);
   const layerData = useMapStore((s) => s.layerData);
+  const countryFocus = useMapStore((s) => s.countryFocus);
   const fontSizeRegions = useMapStore((s) => s.fontSizeRegions);
   const countryCenters = useMapStore((s) => s.countryCenters);
   const countryToContinentMap = useMapStore((s) => s.countryToContinentMap);
@@ -368,6 +369,27 @@ export function WorldMap() {
       }
     };
   }, [chartInstance]);
+
+  // 外部入口（底部新闻条 / 搜索）请求聚焦到国家：以国家级缩放直达该国中心。
+  // 直接 setOption 覆盖当前视角，并同步 viewRef（regions 刷新等重建 option 时保持该视角）；
+  // seq 递增保证重复聚焦同一国家也能再次触发。LOD/筹码条由 georoam 监听器在渲染后统一回读，
+  // 避免在 effect 内同步 setState 造成级联渲染。
+  const countryFocusRef = useRef(countryFocus);
+  countryFocusRef.current = countryFocus;
+  useEffect(() => {
+    if (!chartInstance || !countryFocusRef.current) return;
+    const focus = countryFocusRef.current;
+    try {
+      viewRef.current = { zoom: focus.zoom, center: focus.center };
+      chartInstance.setOption({ geo: { zoom: focus.zoom, center: focus.center } });
+      requestAnimationFrame(() => {
+        setLod('country');
+        setRoamContinent(nearestContinentKey(focus.center));
+      });
+    } catch (e) {
+      console.warn('[WorldMap] countryFocus error:', e);
+    }
+  }, [chartInstance, countryFocus]);
 
   // 自定义边界拖拽平移：容器内任意位置（含海域/空白）按下即可拖动，
   // window 级 mousemove 使指针移出画布后拖拽不中断；中心点钳制在经纬度边界内。

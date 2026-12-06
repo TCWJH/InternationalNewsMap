@@ -95,11 +95,16 @@ export function NewsPanel() {
 
   return (
     <div className={`${styles.panel} ${isOpen ? styles.open : ''}`}>
-      <div className={styles.header}>
-        <div className={styles.title}>
-          {bookmarkFilterActive ? t('panelTitleBookmarks') : isContinentMode ? continentTitle : selectedCountry || t('panelTitleNews')}
-        </div>
-        <div className={styles.headerBtns}>
+      {/* 切换选中国家/大洲时内容层整体淡入+滑入，消除硬切感 */}
+      <div
+        key={bookmarkFilterActive ? 'bookmarks' : isContinentMode ? `cont:${selectedContinentKey}` : selectedCountry || 'news'}
+        className={styles.content}
+      >
+        <div className={styles.header}>
+          <div className={styles.title}>
+            {bookmarkFilterActive ? t('panelTitleBookmarks') : isContinentMode ? continentTitle : selectedCountry || t('panelTitleNews')}
+          </div>
+          <div className={styles.headerBtns}>
           {followTarget && (
             <button
               className={`${styles.unreadBtn} ${following ? styles.unreadActive : ''}`}
@@ -174,6 +179,7 @@ export function NewsPanel() {
             <NewsItemCard key={item.id} item={item} queue={filteredItems.map((n) => n.id)} />
           ))
         )}
+      </div>
       </div>
     </div>
   );

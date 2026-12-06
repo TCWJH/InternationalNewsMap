@@ -52,6 +52,8 @@ export function calculateCountryLevels(
   fontSizeRegions: FontSizeRegion[];
   countryCenters: CountryCenterMap;
   countryToContinentMap: Record<string, string>;
+  /** 各国聚焦缩放值（新闻/搜索跳转定位用）：按国家面积自适应，小国放大更多 */
+  countryFocusZoom: Record<string, number>;
 } {
   const countryCenters: CountryCenterMap = {};
   const countryAreas: { name: string; area: number }[] = [];
@@ -121,12 +123,18 @@ export function calculateCountryLevels(
     }
   });
 
-  // 计算字号
+  // 计算字号 + 各国聚焦缩放值（面积升序 index：小国 → 高倍率，大国 → 低倍率；
+  // 全部 ≥ 3.5 保证到达即 country LOD（国家名标签显现））
   const len = countryAreas.length;
   const q1 = Math.floor(len * 0.2);
   const q2 = Math.floor(len * 0.4);
   const q3 = Math.floor(len * 0.6);
   const q4 = Math.floor(len * 0.8);
+  const countryFocusZoom: Record<string, number> = {};
+  countryAreas.forEach((item, index) => {
+    const r = len > 1 ? index / (len - 1) : 0;
+    countryFocusZoom[item.name] = Math.round((5.6 - r * 2.0) * 10) / 10;
+  });
 
   const fontSizeRegions: FontSizeRegion[] = countryAreas.map((item, index) => {
     let fontSize: number;
@@ -142,5 +150,5 @@ export function calculateCountryLevels(
     };
   });
 
-  return { fontSizeRegions, countryCenters, countryToContinentMap };
+  return { fontSizeRegions, countryCenters, countryToContinentMap, countryFocusZoom };
 }

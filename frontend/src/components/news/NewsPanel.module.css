@@ -35,6 +35,26 @@
   transition: transform var(--transition-normal);
 }
 
+/* 内容层：切换选中国家/大洲时 keyed 重挂载，播放淡入+滑入过渡 */
+.content {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  animation: panelContentIn 0.22s ease;
+}
+
+@keyframes panelContentIn {
+  from {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
 .header {
   display: flex;
   align-items: center;

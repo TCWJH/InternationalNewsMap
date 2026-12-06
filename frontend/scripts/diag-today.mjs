@@ -165,9 +165,11 @@ async function main() {
   await page.waitForTimeout(500);
   await page.click('text=随笔');
   await page.waitForTimeout(700);
-  const notesOpen = await page.evaluate(() =>
-    Array.from(document.querySelectorAll('div')).some((d) => /notes|panel/i.test(String(d.className)) && /新建文档/.test(d.textContent) && d.offsetParent)
-  );
+  // 随笔面板现为 ovl 覆面布局（全局类 .ovl.ovl-open），按新骨架检查
+  const notesOpen = await page.evaluate(() => {
+    const ovl = document.querySelector('.ovl.ovl-open');
+    return !!ovl && /新建文档/.test(ovl.textContent ?? '');
+  });
   log('随笔面板打开', notesOpen);
 
   if (notesOpen) {

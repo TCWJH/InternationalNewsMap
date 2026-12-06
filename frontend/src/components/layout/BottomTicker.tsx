@@ -9,6 +9,7 @@ import styles from './BottomTicker.module.css';
 export function BottomTicker() {
   const { data: newsMap } = useAllNews();
   const setViewport = useMapStore((s) => s.setViewport);
+  const focusCountry = useMapStore((s) => s.focusCountry);
   const selectCountry = useMapStore((s) => s.selectCountry);
   const countryToContinentMap = useMapStore((s) => s.countryToContinentMap);
   const openNewsPanel = useUiStore((s) => s.openNewsPanel);
@@ -38,9 +39,13 @@ export function BottomTicker() {
 
   const handleClick = (country: string) => {
     const normalized = normalizeCountryName(country);
-    const continentKey = countryToContinentMap[normalized];
-    if (continentKey && continents[continentKey]) {
-      setViewport(continents[continentKey]);
+    // 优先国家级聚焦（按国家面积自适应缩放，直达该国中心）；
+    // 国家无中心坐标时降级为大洲预设视角
+    if (!focusCountry(normalized)) {
+      const continentKey = countryToContinentMap[normalized];
+      if (continentKey && continents[continentKey]) {
+        setViewport(continents[continentKey]);
+      }
     }
     timerRef.current = setTimeout(() => {
       selectCountry(normalized);
