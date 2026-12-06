@@ -4,21 +4,8 @@ import { useT, tagI18nKey } from '@/i18n';
 import { useReadStore } from '@/stores/readStore';
 import { useBriefing, useBriefingDates } from '@/hooks/useBriefing';
 import type { BriefingHighlight } from '@/types';
+import { tagBadgeClass } from '@/utils/tagBadge';
 import styles from './BriefingPanel.module.css';
-
-const TAG_CLASS: Record<string, string> = {
-  TECH: styles.tagTech,
-  ECONOMY: styles.tagEconomy,
-  ENERGY: styles.tagEnergy,
-  POLITICS: styles.tagPolitics,
-  HEALTH: styles.tagHealth,
-  DEFENSE: styles.tagDefense,
-  DISASTER: styles.tagDisaster,
-  JUSTICE: styles.tagJustice,
-  SPORTS: styles.tagSports,
-  ENTERTAINMENT: styles.tagEntertainment,
-  GENERAL: styles.tagGeneral,
-};
 
 const BADGE_LABELS: Record<string, string> = {
   NEW: '新起',
@@ -218,7 +205,7 @@ export function BriefingPanel() {
                           <span className={`${styles.badge} ${styles[`badge${item.badge}`] || ''}`}>
                             {BADGE_LABELS[item.badge] || item.badge}
                           </span>
-                          <span className={`${styles.tag} ${TAG_CLASS[item.tag] || styles.tagGeneral}`}>
+                          <span className={`${styles.tag} ${tagBadgeClass(item.tag)}`}>
                             {t(tagI18nKey(item.tag))}
                           </span>
                           <span className={`${styles.sevDot} ${sevClass(item.severity)}`} />
@@ -273,7 +260,7 @@ export function BriefingPanel() {
                 {data.sections.map((section) => (
                   <div key={section.tag} className={styles.tagGroup}>
                     <div className={styles.tagGroupHead}>
-                      <span className={`${styles.tag} ${TAG_CLASS[section.tag] || styles.tagGeneral}`}>
+                      <span className={`${styles.tag} ${tagBadgeClass(section.tag)}`}>
                         {t(tagI18nKey(section.tag))}
                       </span>
                       <span className={styles.tagGroupCount}>

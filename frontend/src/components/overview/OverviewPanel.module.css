@@ -172,18 +172,6 @@
   background: currentColor;
 }
 
-.rowTagTech { --tag-c: var(--tag-tech); }
-.rowTagEconomy { --tag-c: var(--tag-economy); }
-.rowTagEnergy { --tag-c: var(--tag-energy); }
-.rowTagPolitics { --tag-c: var(--tag-politics); }
-.rowTagHealth { --tag-c: var(--tag-health); }
-.rowTagDefense { --tag-c: var(--tag-defense); }
-.rowTagSports { --tag-c: var(--tag-sports); }
-.rowTagEntertainment { --tag-c: var(--tag-entertainment); }
-.rowTagDisaster { --tag-c: var(--tag-disaster); }
-.rowTagJustice { --tag-c: var(--tag-justice); }
-.rowTagGeneral { --tag-c: var(--tag-general); }
-
 /* 国家/地区：终端式 // 前缀 */
 .rowCountry {
   font-family: var(--font-mono);

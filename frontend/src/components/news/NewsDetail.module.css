@@ -188,18 +188,6 @@
   background: currentColor;
 }
 
-.tagTech { --tag-c: var(--tag-tech); }
-.tagEconomy { --tag-c: var(--tag-economy); }
-.tagEnergy { --tag-c: var(--tag-energy); }
-.tagPolitics { --tag-c: var(--tag-politics); }
-.tagHealth { --tag-c: var(--tag-health); }
-.tagDefense { --tag-c: var(--tag-defense); }
-.tagGeneral { --tag-c: var(--tag-general); }
-.tagSports { --tag-c: var(--tag-sports); }
-.tagEntertainment { --tag-c: var(--tag-entertainment); }
-.tagDisaster { --tag-c: var(--tag-disaster); }
-.tagJustice { --tag-c: var(--tag-justice); }
-
 .detailSev {
   font-family: var(--font-mono);
   font-size: 10px;

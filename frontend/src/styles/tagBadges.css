@@ -1,0 +1,17 @@
+/*
+ * 全局标签配色类（唯一来源）。
+ * 只设置 --tag-c 变量，由各组件的徽章基类（styles.tagBadge / styles.tag / styles.rowTag）消费。
+ * --tag-* 变量在 theme.css 中按主题（暗色/亮色）定义。
+ * 命名 fb-XX 与后端 tag 枚举值一致，通过 utils/tagBadge.ts 的 tagBadgeClass() 引用。
+ */
+.fb-TECH { --tag-c: var(--tag-tech); }
+.fb-ECONOMY { --tag-c: var(--tag-economy); }
+.fb-ENERGY { --tag-c: var(--tag-energy); }
+.fb-POLITICS { --tag-c: var(--tag-politics); }
+.fb-HEALTH { --tag-c: var(--tag-health); }
+.fb-DEFENSE { --tag-c: var(--tag-defense); }
+.fb-DISASTER { --tag-c: var(--tag-disaster); }
+.fb-JUSTICE { --tag-c: var(--tag-justice); }
+.fb-SPORTS { --tag-c: var(--tag-sports); }
+.fb-ENTERTAINMENT { --tag-c: var(--tag-entertainment); }
+.fb-GENERAL { --tag-c: var(--tag-general); }

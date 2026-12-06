@@ -5,6 +5,7 @@ import { useNewsStore } from '@/stores/newsStore';
 import { useReadStore } from '@/stores/readStore';
 import { useAuthStore } from '@/stores/authStore';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
+import { tagBadgeClass } from '@/utils/tagBadge';
 import styles from './NewsDetail.module.css';
 
 export function NewsDetail() {
@@ -79,20 +80,7 @@ export function NewsDetail() {
 
   if (!isOpen || !item) return null;
 
-  const tagClasses: Record<string, string> = {
-    TECH: styles.tagTech,
-    ECONOMY: styles.tagEconomy,
-    ENERGY: styles.tagEnergy,
-    POLITICS: styles.tagPolitics,
-    HEALTH: styles.tagHealth,
-    DEFENSE: styles.tagDefense,
-    DISASTER: styles.tagDisaster,
-    JUSTICE: styles.tagJustice,
-    SPORTS: styles.tagSports,
-    ENTERTAINMENT: styles.tagEntertainment,
-    GENERAL: styles.tagGeneral,
-  };
-  const tagClass = tagClasses[item.tag] ?? styles.tagGeneral;
+  const tagClass = tagBadgeClass(item.tag);
 
   const sevClass =
     item.severity === 'CRIT' ? styles.sevCrit :

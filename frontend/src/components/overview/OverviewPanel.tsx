@@ -8,22 +8,9 @@ import { useAllNews } from '@/hooks/useNewsData';
 import { normalizeCountryName } from '@/data/countryAliases';
 import { continents } from '@/data/continents';
 import type { NewsItemDTO } from '@/types';
+import { tagBadgeClass } from '@/utils/tagBadge';
 import styles from './OverviewPanel.module.css';
 
-
-const TAG_STYLES: Record<string, string> = {
-  TECH: styles.rowTagTech,
-  ECONOMY: styles.rowTagEconomy,
-  ENERGY: styles.rowTagEnergy,
-  POLITICS: styles.rowTagPolitics,
-  HEALTH: styles.rowTagHealth,
-  DEFENSE: styles.rowTagDefense,
-  DISASTER: styles.rowTagDisaster,
-  JUSTICE: styles.rowTagJustice,
-  SPORTS: styles.rowTagSports,
-  ENTERTAINMENT: styles.rowTagEntertainment,
-  GENERAL: styles.rowTagGeneral,
-};
 
 const TAG_EN: Record<string, string> = {
   ALL: 'ALL NEWS',
@@ -292,7 +279,7 @@ function OverviewRow({
       />
       <div className={styles.rowMain}>
         <div className={styles.rowTop}>
-          <span className={`${styles.rowTag} ${TAG_STYLES[item.tag] || styles.rowTagGeneral}`}>{t(tagI18nKey(item.tag))}</span>
+          <span className={`${styles.rowTag} ${tagBadgeClass(item.tag)}`}>{t(tagI18nKey(item.tag))}</span>
           <span className={styles.rowCountry}>{country}</span>
           <span className={styles.rowTime}>{fmtTime(item)}</span>
           {read && <span className={styles.rowRead}>READ</span>}

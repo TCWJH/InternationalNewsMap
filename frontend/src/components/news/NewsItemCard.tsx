@@ -2,7 +2,8 @@ import { useNewsStore } from '@/stores/newsStore';
 import { useReadStore } from '@/stores/readStore';
 import { useUiStore } from '@/stores/uiStore';
 import { useAuthStore } from '@/stores/authStore';
-import { useT } from '@/i18n';
+import { useT, tagI18nKey } from '@/i18n';
+import { tagBadgeClass } from '@/utils/tagBadge';
 import type { NewsItemDTO } from '@/types';
 import styles from './NewsItemCard.module.css';
 
@@ -22,21 +23,6 @@ export function NewsItemCard({ item, queue }: Props) {
   const read = useReadStore((s) => s.readNews[String(item.id)] !== undefined);
   const t = useT();
 
-  const tagClasses: Record<string, string> = {
-    TECH: styles.tagTech,
-    ECONOMY: styles.tagEconomy,
-    ENERGY: styles.tagEnergy,
-    POLITICS: styles.tagPolitics,
-    HEALTH: styles.tagHealth,
-    DEFENSE: styles.tagDefense,
-    DISASTER: styles.tagDisaster,
-    JUSTICE: styles.tagJustice,
-    SPORTS: styles.tagSports,
-    ENTERTAINMENT: styles.tagEntertainment,
-    GENERAL: styles.tagGeneral,
-  };
-  const tagClass = tagClasses[item.tag] ?? styles.tagGeneral;
-
   const sevClass =
     item.severity === 'CRIT' ? styles.sevCrit :
     item.severity === 'WARN' ? styles.sevWarn : styles.sevStbl;
@@ -47,7 +33,7 @@ export function NewsItemCard({ item, queue }: Props) {
       onClick={() => openNewsDetail(item.id, queue)}
     >
       <div className={styles.header}>
-        <span className={`${styles.tag} ${tagClass}`}>{item.tag}</span>
+        <span className={`${styles.tag} ${tagBadgeClass(item.tag)}`}>{t(tagI18nKey(item.tag))}</span>
         <span className={`${styles.severity} ${sevClass}`}>{item.severity}</span>
         {read && <span className={styles.readTag}>{t('itemRead')}</span>}
         <span

@@ -2,21 +2,8 @@ import { useState } from 'react';
 import { useUiStore } from '@/stores/uiStore';
 import { useT, tagI18nKey, type I18nKey } from '@/i18n';
 import { useWeekly, useWeeklyWeeks } from '@/hooks/useWeekly';
+import { tagBadgeClass } from '@/utils/tagBadge';
 import styles from './WeeklyPanel.module.css';
-
-const TAG_CLASS: Record<string, string> = {
-  TECH: styles.tagTech,
-  ECONOMY: styles.tagEconomy,
-  ENERGY: styles.tagEnergy,
-  POLITICS: styles.tagPolitics,
-  HEALTH: styles.tagHealth,
-  DEFENSE: styles.tagDefense,
-  DISASTER: styles.tagDisaster,
-  JUSTICE: styles.tagJustice,
-  SPORTS: styles.tagSports,
-  ENTERTAINMENT: styles.tagEntertainment,
-  GENERAL: styles.tagGeneral,
-};
 
 function shortDate(date: string): string {
   return date ? date.slice(5).replace('-', '/') : '--';
@@ -145,7 +132,7 @@ export function WeeklyPanel() {
                 <div className={styles.tagRows}>
                   {data.tagDistribution.map((tg) => (
                     <div key={tg.tag} className={styles.tagRow}>
-                      <span className={`${styles.tagBadge} ${TAG_CLASS[tg.tag] ?? ''}`}>{t(tagI18nKey(tg.tag))}</span>
+                      <span className={`${styles.tagBadge} ${tagBadgeClass(tg.tag)}`}>{t(tagI18nKey(tg.tag))}</span>
                       <div className={styles.tagBarWrap}>
                         <div className={styles.tagBar} style={{ width: `${(tg.count / maxTag) * 100}%` }} />
                       </div>
@@ -175,7 +162,7 @@ export function WeeklyPanel() {
                         {e.countryName} · {t('weeklyReportsCount', { n: e.newsCount })} · {t('weeklySpan', { v: e.days })}
                       </span>
                     </div>
-                    <span className={`${styles.tagBadge} ${TAG_CLASS[e.tag] ?? ''}`}>{t(tagI18nKey(e.tag))}</span>
+                    <span className={`${styles.tagBadge} ${tagBadgeClass(e.tag)}`}>{t(tagI18nKey(e.tag))}</span>
                     <span className={`${styles.sevBadge} ${sevClass(e.severity)}`}>{t(('sev' + e.severity) as I18nKey)}</span>
                   </li>
                 ))}

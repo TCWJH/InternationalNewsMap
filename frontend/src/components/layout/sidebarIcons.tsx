@@ -99,26 +99,6 @@ export const IconHex = () => (
   </Base>
 );
 
-/* ---- 态势等级 ---- */
-export const IconOctagon = () => (
-  <Base>
-    <path d="M8 3h8l5 5v8l-5 5H8l-5-5V8l5-5z" />
-    <path d="M12 8v5M12 16.5h.01" />
-  </Base>
-);
-export const IconDiamond = () => (
-  <Base>
-    <path d="M12 3.5l8.5 8.5-8.5 8.5L3.5 12 12 3.5z" />
-    <path d="M12 8v5M12 16h.01" />
-  </Base>
-);
-export const IconCheck = () => (
-  <Base>
-    <circle cx="12" cy="12" r="9" />
-    <path d="M8 12.5l3 3 5.5-6.5" />
-  </Base>
-);
-
 /* ---- 区域视角 ---- */
 export const IconCompass = () => (
   <Base>

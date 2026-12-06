@@ -201,18 +201,6 @@
   border: 1px solid color-mix(in srgb, var(--tag-c, var(--border-primary)) 40%, transparent);
 }
 
-.tagTech { --tag-c: var(--tag-tech); }
-.tagEconomy { --tag-c: var(--tag-economy); }
-.tagEnergy { --tag-c: var(--tag-energy); }
-.tagPolitics { --tag-c: var(--tag-politics); }
-.tagHealth { --tag-c: var(--tag-health); }
-.tagDefense { --tag-c: var(--tag-defense); }
-.tagGeneral { --tag-c: var(--tag-general); }
-.tagSports { --tag-c: var(--tag-sports); }
-.tagEntertainment { --tag-c: var(--tag-entertainment); }
-.tagDisaster { --tag-c: var(--tag-disaster); }
-.tagJustice { --tag-c: var(--tag-justice); }
-
 .tagBarWrap {
   flex: 1;
   height: 10px;
@@ -300,8 +288,8 @@
   border: 1px solid var(--border-primary);
 }
 
-.sevCrit { color: #f87171; border-color: rgba(248, 113, 113, 0.5); }
-.sevWarn { color: #fbbf24; border-color: rgba(251, 191, 36, 0.5); }
+.sevCrit { color: var(--sev-crit); border-color: color-mix(in srgb, var(--sev-crit) 50%, transparent); }
+.sevWarn { color: var(--sev-warn); border-color: color-mix(in srgb, var(--sev-warn) 50%, transparent); }
 .sevStbl { color: var(--text-secondary); }
 
 /* 区域热度 */
