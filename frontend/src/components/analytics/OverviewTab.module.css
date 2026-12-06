@@ -1,29 +1,218 @@
+/* ============ 数据分析 · 概览（fz 终端档案卡风格） ============ */
+
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(560px, 1fr));
+  grid-template-columns: 1fr 1fr;
   gap: var(--space-md);
 }
 
-.chartBox {
-  height: 240px;
+/* ---- KPI 读数条：终端式关键指标，横贯两列 ---- */
+.kpiStrip {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  border: 1px solid var(--border-primary);
   background: var(--bg-tertiary);
-  border: 1px solid var(--border-secondary);
-  border-radius: var(--radius-md);
-  padding: var(--space-sm);
 }
 
-.chartTitle {
+.kpi {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--space-sm) var(--space-md) var(--space-sm) calc(var(--space-md) + 3px);
+  border-right: 1px solid var(--border-secondary);
+  overflow: hidden;
+}
+
+.kpi:last-child {
+  border-right: none;
+}
+
+/* 左侧指标色条 */
+.kpi::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: var(--border-primary);
+}
+
+.kpiTotal::before { background: var(--accent-primary); }
+.kpiCrit::before { background: var(--sev-crit, #f85149); }
+.kpiWarn::before { background: var(--sev-warn, #d29922); }
+.kpiStbl::before { background: var(--sev-stbl, #3fb950); }
+
+/* 右下角等高线装饰 */
+.kpi::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 42%;
+  height: 12px;
+  background: rgba(242, 204, 0, 0.18);
+  mask-image: url('/deco/contour-lines.png');
+  mask-size: auto 12px;
+  mask-repeat: repeat-x;
+  mask-position: right bottom;
+  -webkit-mask-image: url('/deco/contour-lines.png');
+  -webkit-mask-size: auto 12px;
+  -webkit-mask-repeat: repeat-x;
+  -webkit-mask-position: right bottom;
+  pointer-events: none;
+}
+
+.kpiValue {
   font-family: var(--font-mono);
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--text-primary);
+  letter-spacing: 0.02em;
+}
+
+.kpiValue small {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-left: 2px;
+}
+
+.kpiCrit .kpiValue { color: var(--sev-crit, #f85149); }
+.kpiWarn .kpiValue { color: var(--sev-warn, #d29922); }
+.kpiStbl .kpiValue { color: var(--sev-stbl, #3fb950); }
+
+.kpiLabel {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.kpiLabel em {
+  font-style: normal;
+  font-family: var(--font-mono);
+  font-size: 8px;
+  letter-spacing: 0.14em;
+  color: var(--text-muted);
+}
+
+/* ---- 图表档案卡：mono 编号 + // 标题 + 英文戳 + 角标 + 等高线纹理 ---- */
+.card {
+  position: relative;
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border-primary);
+  padding: 0 var(--space-md) var(--space-sm);
+  overflow: hidden;
+  transition: border-color var(--transition-fast);
+}
+
+/* 直角切角（左上/右下 12px）与全站档案一致 */
+.card {
+  clip-path: polygon(
+    12px 0,
+    100% 0,
+    100% calc(100% - 12px),
+    calc(100% - 12px) 100%,
+    0 100%,
+    0 12px
+  );
+}
+
+.card:hover {
+  border-color: var(--border-accent);
+}
+
+.cardHead {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: var(--space-sm) 0;
+  border-bottom: 1px solid var(--border-secondary);
+  margin-bottom: var(--space-xs);
+}
+
+.cardIndex {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--accent-primary);
+  letter-spacing: 0.08em;
+}
+
+.cardIndex::before {
+  content: '// ';
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.cardTitle {
   font-size: 13px;
   font-weight: 700;
   color: var(--text-primary);
   letter-spacing: 0.04em;
-  margin-bottom: var(--space-xs);
+}
+
+.cardStamp {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: 8px;
+  letter-spacing: 0.14em;
+  color: var(--text-muted);
+}
+
+/* 底部等高线装饰带（hover 显现） */
+.cardTexture {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 46%;
+  height: 14px;
+  background: rgba(242, 204, 0, 0.16);
+  mask-image: url('/deco/contour-lines.png');
+  mask-size: auto 14px;
+  mask-repeat: repeat-x;
+  mask-position: right bottom;
+  -webkit-mask-image: url('/deco/contour-lines.png');
+  -webkit-mask-size: auto 14px;
+  -webkit-mask-repeat: repeat-x;
+  -webkit-mask-position: right bottom;
+  opacity: 0;
+  transition: opacity var(--transition-fast);
+  pointer-events: none;
+}
+
+.card:hover .cardTexture {
+  opacity: 1;
+}
+
+.chart {
+  width: 100%;
 }
 
 .loading {
   color: var(--text-muted);
+  font-family: var(--font-mono);
   font-size: var(--text-sm);
+  letter-spacing: 0.1em;
   text-align: center;
   padding: var(--space-lg);
+}
+
+@media (max-width: 1100px) {
+  .grid {
+    grid-template-columns: 1fr;
+  }
+
+  .kpiStrip {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .kpi:nth-child(3n) {
+    border-right: none;
+  }
 }

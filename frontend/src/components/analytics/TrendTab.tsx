@@ -91,7 +91,7 @@ export function TrendTab() {
   return (
     <div className={styles.container}>
       <div className={styles.header}>
-        <span className={styles.title}>新闻趋势 // 7日</span>
+        <span className={styles.title}>新闻趋势 · 7 日</span>
         <select
           className={styles.select}
           value={countryCode}

@@ -4,6 +4,47 @@ import { echarts } from '@/hooks/useECharts';
 import { useThemeStore, chartTheme } from '@/stores/themeStore';
 import styles from './OverviewTab.module.css';
 
+/** 全站标签色板（与 theme.css --tag-* 暗色值一致） */
+const TAG_COLORS: Record<string, string> = {
+  TECH: '#79c0ff',
+  ECONOMY: '#ffa657',
+  ENERGY: '#56d364',
+  POLITICS: '#d2a8ff',
+  HEALTH: '#f778ba',
+  DEFENSE: '#e3b341',
+  DISASTER: '#fdba74',
+  JUSTICE: '#7dd3fc',
+  SPORTS: '#86efac',
+  ENTERTAINMENT: '#f9a8d4',
+  GENERAL: '#8b949e',
+};
+
+const TAG_NAMES: Record<string, string> = {
+  TECH: '科技', ECONOMY: '经济', ENERGY: '能源', POLITICS: '政治', HEALTH: '卫生',
+  DEFENSE: '防务', DISASTER: '灾害', JUSTICE: '司法', SPORTS: '体育',
+  ENTERTAINMENT: '娱乐', GENERAL: '综合',
+};
+
+/** 大洲配色（与地图/关联图 contColors 一致） */
+const CONT_COLORS: Record<string, string> = {
+  ASIA: '#f2cc00',
+  EUROPE: '#ffa657',
+  AFRICA: '#56d364',
+  NORTHAMERICA: '#d29922',
+  SOUTHAMERICA: '#f85149',
+  OCEANIA: '#7dd3fc',
+  ANTARCTICA: '#8b949e',
+};
+
+const CONT_NAMES: Record<string, string> = {
+  ASIA: '亚洲', EUROPE: '欧洲', AFRICA: '非洲',
+  NORTHAMERICA: '北美', SOUTHAMERICA: '南美', OCEANIA: '大洋洲', ANTARCTICA: '南极洲',
+};
+
+/** 严重度配色（随主题对齐 theme.css --sev-*） */
+const SEV_COLORS_DARK = { STBL: '#00c7bd', WARN: '#d29922', CRIT: '#f85149' };
+const SEV_COLORS_LIGHT = { STBL: '#0d7a72', WARN: '#9a6700', CRIT: '#cf222e' };
+
 export function OverviewTab() {
   const tagChartRef = useRef<HTMLDivElement>(null);
   const sevChartRef = useRef<HTMLDivElement>(null);
@@ -18,88 +59,116 @@ export function OverviewTab() {
   useEffect(() => {
     if (!stats) return;
 
-    // 标签分布饼图
+    const total =
+      stats.tagDistribution.TECH + stats.tagDistribution.ECONOMY + stats.tagDistribution.ENERGY +
+      stats.tagDistribution.POLITICS + stats.tagDistribution.HEALTH + stats.tagDistribution.DEFENSE +
+      stats.tagDistribution.DISASTER + stats.tagDistribution.JUSTICE + stats.tagDistribution.SPORTS +
+      stats.tagDistribution.ENTERTAINMENT + stats.tagDistribution.GENERAL;
+
+    // 标签分布环形图：中心 TOTAL 读数 + 标签色与全站一致
     if (tagChartRef.current) {
       const chart = echarts.getInstanceByDom(tagChartRef.current) ?? echarts.init(tagChartRef.current);
+      const tagData = Object.entries(TAG_COLORS)
+        .map(([key, color]) => ({
+          value: (stats.tagDistribution as Record<string, number>)[key] || 0,
+          name: TAG_NAMES[key],
+          itemStyle: { color },
+        }))
+        .filter((d) => d.value > 0);
       chart.setOption({
         backgroundColor: 'transparent',
+        title: {
+          text: String(total),
+          subtext: 'TOTAL',
+          left: 'center',
+          top: '38%',
+          itemGap: 2,
+          textStyle: { color: ct.textPrimary, fontSize: 22, fontWeight: 700, fontFamily: 'monospace' },
+          subtextStyle: { color: ct.textMuted, fontSize: 8, fontFamily: 'monospace', letterSpacing: 2 },
+        },
         series: [{
           type: 'pie',
-          radius: ['35%', '65%'],
+          radius: ['52%', '78%'],
           center: ['50%', '50%'],
-          label: { color: ct.textSecondary, fontSize: 9 },
-          data: [
-            { value: stats.tagDistribution.TECH || 0, name: '科技', itemStyle: { color: '#79c0ff' } },
-            { value: stats.tagDistribution.ECONOMY || 0, name: '经济', itemStyle: { color: '#ffa657' } },
-            { value: stats.tagDistribution.ENERGY || 0, name: '能源', itemStyle: { color: '#56d364' } },
-            { value: stats.tagDistribution.POLITICS || 0, name: '政治', itemStyle: { color: '#d2a8ff' } },
-            { value: stats.tagDistribution.HEALTH || 0, name: '卫生', itemStyle: { color: '#f778ba' } },
-            { value: stats.tagDistribution.DEFENSE || 0, name: '防务', itemStyle: { color: '#e3b341' } },
-            { value: stats.tagDistribution.DISASTER || 0, name: '灾害', itemStyle: { color: '#fdba74' } },
-            { value: stats.tagDistribution.JUSTICE || 0, name: '司法', itemStyle: { color: '#7dd3fc' } },
-            { value: stats.tagDistribution.SPORTS || 0, name: '体育', itemStyle: { color: '#86efac' } },
-            { value: stats.tagDistribution.ENTERTAINMENT || 0, name: '娱乐', itemStyle: { color: '#f9a8d4' } },
-            { value: stats.tagDistribution.GENERAL || 0, name: '综合', itemStyle: { color: '#8b949e' } },
-          ],
+          label: { color: ct.textSecondary, fontSize: 9, fontFamily: 'monospace' },
+          labelLine: { lineStyle: { color: ct.splitLine } },
+          itemStyle: { borderColor: 'transparent', borderWidth: 1 },
+          emphasis: { scaleSize: 4 },
+          data: tagData,
         }],
       });
     }
 
-    // 严重度柱状图
+    // 严重度横向条形：端点数值标注 + 严重度色（危急红/警告黄/稳定青，随主题）
     if (sevChartRef.current) {
       const chart = echarts.getInstanceByDom(sevChartRef.current) ?? echarts.init(sevChartRef.current);
+      const sev = theme === 'light' ? SEV_COLORS_LIGHT : SEV_COLORS_DARK;
       chart.setOption({
         backgroundColor: 'transparent',
-        grid: { left: 50, right: 15, top: 15, bottom: 15 },
-        xAxis: { type: 'value', splitLine: { lineStyle: { color: ct.splitLine } }, axisLabel: { color: ct.axisLabel, fontSize: 8 } },
-        yAxis: { type: 'category', data: ['稳定', '警告', '危急'], axisLabel: { color: ct.textSecondary, fontSize: 9 } },
-        series: [{
-          type: 'bar',
-          barWidth: 12,
-          data: [
-            { value: stats.severityDistribution.STBL || 0, itemStyle: { color: '#3fb950' } },
-            { value: stats.severityDistribution.WARN || 0, itemStyle: { color: '#d29922' } },
-            { value: stats.severityDistribution.CRIT || 0, itemStyle: { color: '#f85149' } },
-          ],
-        }],
-      });
-    }
-
-    // Top 国家柱状图
-    if (topChartRef.current) {
-      const chart = echarts.getInstanceByDom(topChartRef.current) ?? echarts.init(topChartRef.current);
-      const topCountries = (stats.topCountries || []).slice(0, 5);
-      chart.setOption({
-        backgroundColor: 'transparent',
-        grid: { left: 60, right: 15, top: 15, bottom: 15 },
-        xAxis: { type: 'value', splitLine: { lineStyle: { color: ct.splitLine } } },
-        yAxis: { type: 'category', data: topCountries.map(c => c.nameCn).reverse(), axisLabel: { color: ct.textSecondary, fontSize: 9 } },
+        grid: { left: 46, right: 44, top: 12, bottom: 12 },
+        xAxis: { type: 'value', splitLine: { lineStyle: { color: ct.splitLine, type: 'dashed' } }, axisLabel: { show: false } },
+        yAxis: { type: 'category', data: ['STBL', 'WARN', 'CRIT'], axisLabel: { color: ct.textSecondary, fontSize: 9, fontFamily: 'monospace' }, axisLine: { show: false }, axisTick: { show: false } },
         series: [{
           type: 'bar',
           barWidth: 10,
-          data: topCountries.map(c => c.count).reverse(),
-          itemStyle: { color: '#f2cc00' },
+          label: { show: true, position: 'right', color: ct.textPrimary, fontSize: 10, fontFamily: 'monospace', fontWeight: 700 },
+          data: [
+            { value: stats.severityDistribution.STBL || 0, itemStyle: { color: sev.STBL } },
+            { value: stats.severityDistribution.WARN || 0, itemStyle: { color: sev.WARN } },
+            { value: stats.severityDistribution.CRIT || 0, itemStyle: { color: sev.CRIT } },
+          ],
         }],
       });
     }
 
-    // 大洲分布饼图
+    // 热门国家条形：#rank 前缀 + 首位高亮黄 + 端点数值
+    if (topChartRef.current) {
+      const chart = echarts.getInstanceByDom(topChartRef.current) ?? echarts.init(topChartRef.current);
+      const topCountries = (stats.topCountries || []).slice(0, 6);
+      chart.setOption({
+        backgroundColor: 'transparent',
+        grid: { left: 64, right: 46, top: 8, bottom: 8 },
+        xAxis: { type: 'value', show: false },
+        yAxis: {
+          type: 'category',
+          data: topCountries.map((c) => c.nameCn).reverse(),
+          axisLabel: { color: ct.textSecondary, fontSize: 10 },
+          axisLine: { show: false },
+          axisTick: { show: false },
+        },
+        series: [{
+          type: 'bar',
+          barWidth: 9,
+          label: { show: true, position: 'right', color: ct.textPrimary, fontSize: 9, fontFamily: 'monospace' },
+          data: topCountries
+            .map((c, i) => ({
+              value: c.count,
+              // i===0 是榜单第一（topCountries 已按条数降序），高亮主题黄
+              itemStyle: { color: i === 0 ? '#f2cc00' : 'rgba(242, 204, 0, 0.45)' },
+            }))
+            .reverse(),
+        }],
+      });
+    }
+
+    // 大洲分布环形：配色与地图大洲一致
     if (contChartRef.current) {
       const chart = echarts.getInstanceByDom(contChartRef.current) ?? echarts.init(contChartRef.current);
-      const names: Record<string, string> = { ASIA: '亚洲', EUROPE: '欧洲', AFRICA: '非洲', NORTHAMERICA: '北美', SOUTHAMERICA: '南美', OCEANIA: '大洋洲' };
-      const colors = ['#f2cc00', '#ffa657', '#56d364', '#d29922', '#f85149', '#8b949e'];
-      const data = Object.entries(stats.continentDistribution).map(([key, value], i) => ({
-        value,
-        name: names[key] || key,
-        itemStyle: { color: colors[i % colors.length] },
-      }));
+      const data = Object.entries(stats.continentDistribution)
+        .filter(([, v]) => v > 0)
+        .map(([key, value]) => ({
+          value,
+          name: CONT_NAMES[key] || key,
+          itemStyle: { color: CONT_COLORS[key] || '#8b949e' },
+        }));
       chart.setOption({
         backgroundColor: 'transparent',
         series: [{
           type: 'pie',
-          radius: ['30%', '55%'],
+          radius: ['46%', '72%'],
           center: ['50%', '50%'],
-          label: { color: ct.textSecondary, fontSize: 9 },
+          label: { color: ct.textSecondary, fontSize: 9, fontFamily: 'monospace' },
+          labelLine: { lineStyle: { color: ct.splitLine } },
           data,
         }],
       });
@@ -120,29 +189,90 @@ export function OverviewTab() {
         if (ref.current) echarts.getInstanceByDom(ref.current)?.dispose();
       });
     };
-  }, [stats, ct]);
+  }, [stats, ct, theme]);
 
-  if (isLoading) {
-    return <div className={styles.loading}>Loading statistics...</div>;
+  if (isLoading || !stats) {
+    return <div className={styles.loading}>LOADING STATISTICS...</div>;
   }
+
+  const crit = stats.severityDistribution.CRIT || 0;
+  const warn = stats.severityDistribution.WARN || 0;
+  const stbl = stats.severityDistribution.STBL || 0;
+  const top = stats.topCountries?.[0];
+  const coveredContinents = Object.values(stats.continentDistribution).filter((v) => v > 0).length;
 
   return (
     <div className={styles.grid}>
-      <div className={styles.chartBox}>
-        <div className={styles.chartTitle}>标签分布</div>
-        <div ref={tagChartRef} style={{ width: '100%', height: '130px' }} />
+      {/* KPI 读数条：终端式关键指标 */}
+      <div className={styles.kpiStrip}>
+        <div className={`${styles.kpi} ${styles.kpiTotal}`}>
+          <span className={styles.kpiValue}>{stats.activeNews}</span>
+          <span className={styles.kpiLabel}>活跃条目<em>ACTIVE</em></span>
+        </div>
+        <div className={`${styles.kpi} ${styles.kpiCrit}`}>
+          <span className={styles.kpiValue}>{crit}</span>
+          <span className={styles.kpiLabel}>危急<em>CRITICAL</em></span>
+        </div>
+        <div className={`${styles.kpi} ${styles.kpiWarn}`}>
+          <span className={styles.kpiValue}>{warn}</span>
+          <span className={styles.kpiLabel}>警告<em>WARNING</em></span>
+        </div>
+        <div className={`${styles.kpi} ${styles.kpiStbl}`}>
+          <span className={styles.kpiValue}>{stbl}</span>
+          <span className={styles.kpiLabel}>稳定<em>STABLE</em></span>
+        </div>
+        <div className={styles.kpi}>
+          <span className={styles.kpiValue}>{coveredContinents}<small>/7</small></span>
+          <span className={styles.kpiLabel}>覆盖大洲<em>CONTINENTS</em></span>
+        </div>
+        <div className={styles.kpi}>
+          <span className={styles.kpiValue}>{top ? top.count : 0}</span>
+          <span className={styles.kpiLabel}>{top ? `${top.nameCn} · 最高` : '暂无数据'}<em>TOP COUNTRY</em></span>
+        </div>
       </div>
-      <div className={styles.chartBox}>
-        <div className={styles.chartTitle}>严重度</div>
-        <div ref={sevChartRef} style={{ width: '100%', height: '130px' }} />
+
+      {/* 01 标签分布 */}
+      <div className={styles.card}>
+        <div className={styles.cardHead}>
+          <span className={styles.cardIndex}>01</span>
+          <span className={styles.cardTitle}>标签分布</span>
+          <span className={styles.cardStamp}>TAGS.DISTRIBUTION</span>
+        </div>
+        <div ref={tagChartRef} className={styles.chart} style={{ height: '190px' }} />
+        <div className={styles.cardTexture} />
       </div>
-      <div className={styles.chartBox}>
-        <div className={styles.chartTitle}>热门国家</div>
-        <div ref={topChartRef} style={{ width: '100%', height: '130px' }} />
+
+      {/* 02 严重度 */}
+      <div className={styles.card}>
+        <div className={styles.cardHead}>
+          <span className={styles.cardIndex}>02</span>
+          <span className={styles.cardTitle}>严重度</span>
+          <span className={styles.cardStamp}>SEVERITY.LEVELS</span>
+        </div>
+        <div ref={sevChartRef} className={styles.chart} style={{ height: '190px' }} />
+        <div className={styles.cardTexture} />
       </div>
-      <div className={styles.chartBox}>
-        <div className={styles.chartTitle}>大洲分布</div>
-        <div ref={contChartRef} style={{ width: '100%', height: '130px' }} />
+
+      {/* 03 热门国家 */}
+      <div className={styles.card}>
+        <div className={styles.cardHead}>
+          <span className={styles.cardIndex}>03</span>
+          <span className={styles.cardTitle}>热门国家</span>
+          <span className={styles.cardStamp}>TOP.COUNTRIES</span>
+        </div>
+        <div ref={topChartRef} className={styles.chart} style={{ height: '190px' }} />
+        <div className={styles.cardTexture} />
+      </div>
+
+      {/* 04 大洲分布 */}
+      <div className={styles.card}>
+        <div className={styles.cardHead}>
+          <span className={styles.cardIndex}>04</span>
+          <span className={styles.cardTitle}>大洲分布</span>
+          <span className={styles.cardStamp}>CONTINENTS</span>
+        </div>
+        <div ref={contChartRef} className={styles.chart} style={{ height: '190px' }} />
+        <div className={styles.cardTexture} />
       </div>
     </div>
   );
