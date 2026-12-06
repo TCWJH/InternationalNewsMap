@@ -5,7 +5,7 @@
 ### 1.1 数据流向
 
 ```
-RSS 源 → NewsFetchService → MySQL(news_item) → NewsService → API → 前端展示
+媒体源/GDELT/Google News 三通道 → NewsFetchService(编排) → NewsItemProcessor(清洗/分类) → MySQL(news_item) → NewsService → API → 前端展示
 ```
 
 ### 1.2 数据获取接口
@@ -27,7 +27,7 @@ RSS 源 → NewsFetchService → MySQL(news_item) → NewsService → API → �
 
 **默认显示顺序**：新闻按 `published_at` 降序排列（最新优先）
 
-**分组逻辑**：前端调用 `/api/news/grouped` 获取按国家代码分组的新闻 Map：
+**分组逻辑**：前端调用 `GET /api/news` 获取按国家代码分组的新闻 Map：
 ```java
 return newsItemRepository.findAllActive().stream()
     .collect(Collectors.groupingBy(
@@ -59,34 +59,45 @@ return newsItemRepository.findAllActive().stream()
 
 ### 2.1 标签分类（Tag）
 
-**分类体系**：
+**分类体系**（`NewsItemProcessor.TAG_PATTERNS`，词边界正则关键词表）：
 
-| 标签 | 含义 | 关键词列表 |
+| 标签 | 含义 | 示例关键词 |
 |------|------|-----------|
-| TECH | 科技 | `tech`, `ai`, `chip`, `cyber`, `digital`, `quantum`, `semiconductor`, `software`, `internet`, `data`, `robot`, `algorithm`, `blockchain`, `科技`, `技术`, `人工智能` |
-| ENERGY | 能源/气候 | `energy`, `climate`, `oil`, `gas`, `renewable`, `carbon`, `nuclear`, `solar`, `wind`, `fossil`, `petrol`, `能源`, `气候`, `石油`, `天然气` |
-| ECONOMY | 经济 | `economy`, `trade`, `market`, `gdp`, `inflation`, `stock`, `bank`, `finance`, `currency`, `tariff`, `investment`, `经济`, `贸易`, `市场`, `金融` |
+| TECH | 科技 | `tech`, `ai`, `chip`, `semiconductor`, `quantum`, `satellite`, `spacex`, `blockchain` |
+| DEFENSE | 国防/军事 | `military`, `missile`, `drone`, `navy`, `airstrike` |
+| DISASTER | 灾害/气候事件 | `earthquake`, `typhoon`, `wildfire`, `tsunami`, `volcan` |
+| POLITICS | 政治/外交 | `election`, `president`, `summit`, `treaty`, `sanction`, `ceasefire` |
+| HEALTH | 卫生/健康 | `virus`, `vaccine`, `pandemic`, `cancer`, `clinical` |
+| ENERGY | 能源/气候政策 | `energy`, `oil`, `gas`, `carbon`, `nuclear`, `opec` |
+| ECONOMY | 经济 | `economy`, `trade`, `gdp`, `inflation`, `central bank`, `tariff` |
+| SPORTS | 体育 | `world cup`, `olympic`, `fifa`, `nba`, `premier league` |
+| ENTERTAINMENT | 文娱 | `film`, `music`, `album`, `grammy`, `box office` |
+| JUSTICE | 司法/治安 | `court`, `trial`, `arrest`, `lawsuit`, `prosecutor` |
+| GENERAL | 兜底 | 未命中任何关键词时使用 |
 
-**推断逻辑**（`NewsFetchService.detectTag()`）：
+**推断逻辑**（`NewsItemProcessor.detectTag()`，词边界正则匹配）：
 
 ```java
-private String detectTag(String text) {
-    String t = text.toUpperCase();
-    for (String[] mapping : TAG_KEYWORDS) {
-        String[] keywords = mapping[1].split("\\|");
-        for (String kw : keywords) {
-            if (t.contains(kw.toUpperCase())) return mapping[0];
+static String detectTag(String text) {
+    if (text == null || text.isEmpty()) {
+        return "GENERAL";
+    }
+    for (Map.Entry<String, Pattern> entry : TAG_PATTERNS) {
+        if (entry.getValue().matcher(text).find()) {
+            return entry.getKey();
         }
     }
-    return "ECONOMY"; // 默认分类
+    return "GENERAL";
 }
 ```
 
 **匹配规则**：
-1. 将标题+描述文本转为大写
-2. 按 TECH → ENERGY → ECONOMY 顺序依次匹配关键词
-3. 命中任意关键词即返回对应标签
-4. 未命中任何关键词时，默认归类为 ECONOMY
+1. 关键词按词边界编译为正则 Pattern（避免子串误命中，如 `court` 不误配 `reporter`）
+2. 数组顺序即匹配优先级：题材越具体的类目越靠前（DISASTER 先于 ENERGY，SPORTS/ENTERTAINMENT 先于 JUSTICE，避免 "on court during match" 因 court 误归司法）
+3. 中英文关键词各一套（如 `战争|袭击|恐怖` 与 `war|attack|terror`）
+4. 未命中任何关键词时，默认归类为 GENERAL
+
+> 更高置信场景（如 LLM 兜底分类）由采集链路按需启用；kNN 向量近邻投票分类（1800 样本）作为词面之外的补充信号，详见 README「分类逻辑」一节。
 
 ### 2.2 严重度分类（Severity）
 
@@ -98,30 +109,26 @@ private String detectTag(String text) {
 | WARN | 警告/关注 | 橙色 | `warning`, `tension`, `sanction`, `dispute`, `conflict`, `threat`, `protest`, `riot`, `fraud`, `紧张`, `制裁`, `冲突`, `抗议` |
 | STBL | 稳定/常规 | 绿色 | 默认值，无匹配关键词时使用 |
 
-**推断逻辑**（`NewsFetchService.detectSeverity()`）：
+**推断逻辑**（`NewsItemProcessor.detectSeverity()`，英文词边界正则 + 中文子串匹配）：
 
 ```java
-private String detectSeverity(String text) {
-    String t = text.toUpperCase();
-    for (String[] mapping : SEVERITY_KEYWORDS) {
-        String[] keywords = mapping[1].split("\\|");
-        for (String kw : keywords) {
-            if (t.contains(kw.toUpperCase())) return mapping[0];
-        }
-    }
-    return "STBL"; // 默认稳定
+static String detectSeverity(String text) {
+    if (text == null || text.isEmpty()) return "STBL";
+    if (CRIT_PATTERN.matcher(text).find() || CRIT_PATTERN_CN.matcher(text).find()) return "CRIT";
+    if (WARN_PATTERN.matcher(text).find() || WARN_PATTERN_CN.matcher(text).find()) return "WARN";
+    return "STBL";
 }
 ```
 
 **匹配规则**：
-1. 将标题+描述文本转为大写
-2. 按 CRIT → WARN 顺序依次匹配关键词
-3. 命中任意关键词即返回对应严重度
+1. 英文关键词编译为词边界正则（`\\b(wars?|attacks?|crisis|...)\\b`，忽略大小写），避免子串误命中
+2. 中文无词边界，保持子串匹配（`战争|袭击|恐怖|爆炸|导弹`）
+3. 按 CRIT → WARN 顺序依次匹配，命中任意即返回对应严重度
 4. 未命中任何关键词时，默认归类为 STBL
 
 ### 2.3 国家归类
 
-**国家配置**（`NewsFetchService.RSS_COUNTRY_MAP`）：
+**国家配置**（`FetchFeedConfig.RSS_COUNTRY_MAP`）：
 
 系统支持 21 个国家的新闻采集：
 
@@ -285,16 +292,17 @@ private String detectSeverity(String text) {
 
 ## 四、数据采集流程
 
-### 4.1 RSS 采集配置
+### 4.1 采集通道配置
 
-**数据源**：Google News RSS（通过 rss2json.com 代理）
+**三通道并行**（编排层 `NewsFetchService`，通道实现在 `HttpFetchChannel` / `GdeltChannel`，静态配置在 `FetchFeedConfig`）：
+
+| 通道 | 数据源 | 说明 |
+|------|--------|------|
+| 媒体源直连 | 8 个国际媒体 RSS（NPR World、France24、CBS 等） | 唯一携带正文摘要的通道，国家经文本推断，失败落 GLOBAL |
+| GDELT 主聚合 | GDELT 全球事件库（FIPS 10-4 国家码） | 8 秒节流，429 递增熔断（30min → 2h → 6h） |
+| Google News 按国检索 | Google News RSS（经 rss2json.com 代理） | 21 国轮转，游标断点续传，rss2json 失败自动降级直连 |
 
 **采集间隔**：每 30 分钟执行一次（可配置 `rss.fetch-interval`）
-
-**代理 URL 格式**：
-```
-https://api.rss2json.com/v1/api.json?rss_url={encoded_google_rss_url}
-```
 
 **Google News RSS 格式**：
 ```
@@ -363,12 +371,15 @@ https://news.google.com/rss/search?q={keyword}&hl=en&gl={ISO}&ceid={ISO}:en
 | 字段名 | 类型 | 说明 |
 |--------|------|------|
 | id | BIGINT | 主键，自增 |
-| country_id | BIGINT | 关联国家表，外键 |
-| title | VARCHAR(500) | 新闻标题 |
+| country_id | BIGINT | 关联国家表，外键（推断失败落 GLOBAL 虚拟行） |
+| title | VARCHAR(500) | 新闻标题（唯一索引去重） |
+| summary | TEXT | 内容摘要（TextRank 抽句生成） |
 | time_desc | VARCHAR(100) | 时间描述（如"5分钟前"） |
-| tag | VARCHAR(20) | 标签：TECH/ECONOMY/ENERGY |
+| tag | VARCHAR(20) | 标签：10 主题类 + GENERAL 兜底 |
 | severity | VARCHAR(10) | 严重度：CRIT/WARN/STBL |
 | source_url | VARCHAR(1000) | 来源链接 |
+| embedding | BLOB | 标题语义向量（MiniLM 384 维，事件聚类用） |
+| event_id | BIGINT | 关联事件表 news_event，外键（聚类归属） |
 | is_active | TINYINT(1) | 是否活跃（软删除标记） |
 | published_at | DATETIME | 发布时间 |
 | created_at | DATETIME(6) | 创建时间 |
@@ -466,10 +477,14 @@ https://news.google.com/rss/search?q={keyword}&hl=en&gl={ISO}&ceid={ISO}:en
 
 | 功能 | 文件路径 | 关键方法/类 |
 |------|---------|------------|
-| RSS 采集 | `service/NewsFetchService.java` | `fetchNewsPeriodically()`, `detectTag()`, `detectSeverity()` |
+| 采集编排 | `service/NewsFetchService.java` | `fetchNewsPeriodically()`（编排层，222 行） |
+| 媒体源/GDELT 通道 | `service/HttpFetchChannel.java` / `service/GdeltChannel.java` | 三通道采集实现 |
+| 静态 feed 配置 | `service/FetchFeedConfig.java` | 21 国检索参数、媒体源清单 |
+| 文本处理 | `service/NewsItemProcessor.java` | `detectTag()`, `detectSeverity()`, 摘要生成 |
+| 清洗工具 | `service/RssTextUtil.java` | `normalizeTitle()`, `formatTimeDesc()`, HTML 剥离 |
 | 新闻服务 | `service/NewsService.java` | `getAllNewsGroupedByCountry()`, `getNewsStatistics()`, `getNewsTrends()` |
 | 新闻实体 | `entity/NewsItem.java` | 新闻数据模型 |
-| 国家推断 | `util/ContinentInference.java` | `continentOf()` |
+| 国家推断 | `util/ContinentInference.java` / `util/CountryInference.java` | `continentOf()` / 文本归属推断 |
 | SSE 推送 | `config/SseBroadcaster.java` | `broadcastNewsUpdate()` |
 | 新闻面板 | `components/news/NewsPanel.tsx` | 前端新闻展示 |
 | 新闻数据 Hook | `hooks/useNewsData.ts` | 数据获取逻辑 |
