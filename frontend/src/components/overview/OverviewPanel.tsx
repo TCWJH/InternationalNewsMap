@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { TAG_LABELS } from '@/data/tagLabels';
 import { useUiStore } from '@/stores/uiStore';
-import { useT } from '@/i18n';
+import { useT, tagI18nKey } from '@/i18n';
 import type { OverviewTarget } from '@/stores/uiStore';
 import { useMapStore } from '@/stores/mapStore';
 import { useReadStore } from '@/stores/readStore';
@@ -178,7 +177,7 @@ export function OverviewPanel() {
 
   const title =
     target.mode === 'tag'
-      ? (TAG_LABELS[target.key] || target.key)
+      ? t(tagI18nKey(target.key))
       : target.mode === 'sev'
         ? (SEV_LABELS[target.key] || target.key)
         : target.key === 'GLOBAL'
@@ -285,6 +284,7 @@ function OverviewRow({
   onOpen: (id: number) => void;
 }) {
   const read = useReadStore((s) => s.readNews[String(item.id)] !== undefined);
+  const t = useT();
   return (
     <div className={styles.row} onClick={() => onOpen(item.id)}>
       <span
@@ -292,7 +292,7 @@ function OverviewRow({
       />
       <div className={styles.rowMain}>
         <div className={styles.rowTop}>
-          <span className={`${styles.rowTag} ${TAG_STYLES[item.tag] || styles.rowTagGeneral}`}>{TAG_LABELS[item.tag] || item.tag}</span>
+          <span className={`${styles.rowTag} ${TAG_STYLES[item.tag] || styles.rowTagGeneral}`}>{t(tagI18nKey(item.tag))}</span>
           <span className={styles.rowCountry}>{country}</span>
           <span className={styles.rowTime}>{fmtTime(item)}</span>
           {read && <span className={styles.rowRead}>READ</span>}

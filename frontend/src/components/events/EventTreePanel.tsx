@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useUiStore } from '@/stores/uiStore';
 import { useAuthStore } from '@/stores/authStore';
+import { useT, tagI18nKey } from '@/i18n';
 import { useFollows, useFollowMutations } from '@/hooks/useFollows';
 import { eventApi } from '@/api/events';
-import { TAG_LABELS_SHORT as TAG_LABELS } from '@/data/tagLabels';
 import type { EventSummary, NewsItemDTO } from '@/types';
 import styles from './EventTreePanel.module.css';
 
@@ -30,6 +30,7 @@ export function EventTreePanel() {
   const isOpen = useUiStore((s) => s.isEventPanelOpen);
   const closeEventPanel = useUiStore((s) => s.closeEventPanel);
   const openNewsDetail = useUiStore((s) => s.openNewsDetail);
+  const t = useT();
 
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const openLogin = useUiStore((s) => s.openLogin);
@@ -171,7 +172,7 @@ export function EventTreePanel() {
                   <div className={styles.eventMeta}>
                     <span>{event.countryName || event.countryCode}</span>
                     <span className={styles.sep}>·</span>
-                    <span>{TAG_LABELS[event.tag] || event.tag}</span>
+                    <span>{t(tagI18nKey(event.tag))}</span>
                     <span className={styles.sep}>·</span>
                     <span>{event.newsCount} 条报道</span>
                     <span className={styles.sep}>·</span>
@@ -214,7 +215,7 @@ export function EventTreePanel() {
                             {n.summary && <div className={styles.nodeSummary}>{n.summary}</div>}
                             <div className={styles.nodeMeta}>
                               <span className={styles.nodeFlag}>{n.countryCode}</span>
-                              {formatTime(n.publishedAt)} · {TAG_LABELS[n.tag] || n.tag}
+                              {formatTime(n.publishedAt)} · {t(tagI18nKey(n.tag))}
                             </div>
                           </div>
                         </li>
@@ -246,7 +247,7 @@ export function EventTreePanel() {
                               {n.summary && <div className={styles.nodeSummary}>{n.summary}</div>}
                               <div className={styles.nodeMeta}>
                                 <span className={styles.nodeFlag}>{n.countryCode}</span>
-                                {formatTime(n.publishedAt)} · {TAG_LABELS[n.tag] || n.tag}
+                                {formatTime(n.publishedAt)} · {t(tagI18nKey(n.tag))}
                               </div>
                             </div>
                           </li>

@@ -419,6 +419,11 @@ const dict: Record<Lang, Record<DictKey, string>> = { zh, en };
 export type I18nKey = DictKey;
 export type TFunc = (key: DictKey, params?: Record<string, string | number>) => string;
 
+/** 分类短名 i18n 键：全大写枚举 tag（如 TECH/POLITICS）→ fTech/fPolitics */
+export function tagI18nKey(tag: string): I18nKey {
+  return ('f' + tag[0] + tag.slice(1).toLowerCase()) as I18nKey;
+}
+
 export function makeT(lang: Lang): TFunc {
   return (key, params) => {
     let s: string = dict[lang]?.[key] ?? dict.zh[key] ?? key;

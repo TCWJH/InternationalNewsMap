@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useUiStore } from '@/stores/uiStore';
-import { useT, type I18nKey } from '@/i18n';
+import { useT, tagI18nKey } from '@/i18n';
 import { useWeekly, useWeeklyWeeks } from '@/hooks/useWeekly';
 import styles from './WeeklyPanel.module.css';
 
@@ -145,7 +145,7 @@ export function WeeklyPanel() {
                 <div className={styles.tagRows}>
                   {data.tagDistribution.map((tg) => (
                     <div key={tg.tag} className={styles.tagRow}>
-                      <span className={`${styles.tagBadge} ${TAG_CLASS[tg.tag] ?? ''}`}>{t(('f' + tg.tag[0].toUpperCase() + tg.tag.slice(1)) as I18nKey)}</span>
+                      <span className={`${styles.tagBadge} ${TAG_CLASS[tg.tag] ?? ''}`}>{t(tagI18nKey(tg.tag))}</span>
                       <div className={styles.tagBarWrap}>
                         <div className={styles.tagBar} style={{ width: `${(tg.count / maxTag) * 100}%` }} />
                       </div>

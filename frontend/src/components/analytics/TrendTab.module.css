@@ -7,7 +7,19 @@
 .header {
   display: flex;
   align-items: baseline;
-  gap: 8px;
+  gap: 10px;
+}
+
+.focusHint {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+}
+
+.focusHint b {
+  color: var(--text-primary);
+  font-weight: 700;
 }
 
 .title {
@@ -41,7 +53,7 @@
 }
 
 .chartBox {
-  height: 340px;
+  height: 400px;
   background: var(--bg-tertiary);
   border: 1px solid var(--border-primary);
   border-radius: 0;

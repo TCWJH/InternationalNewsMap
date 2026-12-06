@@ -1,9 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useUiStore } from '@/stores/uiStore';
-import { useT } from '@/i18n';
+import { useT, tagI18nKey } from '@/i18n';
 import { useReadStore } from '@/stores/readStore';
 import { useBriefing, useBriefingDates } from '@/hooks/useBriefing';
-import { TAG_LABELS_SHORT as TAG_LABELS } from '@/data/tagLabels';
 import type { BriefingHighlight } from '@/types';
 import styles from './BriefingPanel.module.css';
 
@@ -220,7 +219,7 @@ export function BriefingPanel() {
                             {BADGE_LABELS[item.badge] || item.badge}
                           </span>
                           <span className={`${styles.tag} ${TAG_CLASS[item.tag] || styles.tagGeneral}`}>
-                            {TAG_LABELS[item.tag] || item.tag}
+                            {t(tagI18nKey(item.tag))}
                           </span>
                           <span className={`${styles.sevDot} ${sevClass(item.severity)}`} />
                           <span className={styles.country}>{item.countryName || item.countryCode}</span>
@@ -275,7 +274,7 @@ export function BriefingPanel() {
                   <div key={section.tag} className={styles.tagGroup}>
                     <div className={styles.tagGroupHead}>
                       <span className={`${styles.tag} ${TAG_CLASS[section.tag] || styles.tagGeneral}`}>
-                        {TAG_LABELS[section.tag] || section.tag}
+                        {t(tagI18nKey(section.tag))}
                       </span>
                       <span className={styles.tagGroupCount}>
                         {section.eventCount} 起 · {section.newsCount} 条

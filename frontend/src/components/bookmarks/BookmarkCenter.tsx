@@ -2,9 +2,9 @@ import { useMemo, useState, type CSSProperties } from 'react';
 import { useUiStore } from '@/stores/uiStore';
 import { useNewsStore } from '@/stores/newsStore';
 import { useAuthStore } from '@/stores/authStore';
-import { useT } from '@/i18n';
+import { useT, tagI18nKey } from '@/i18n';
 import { useAllNews } from '@/hooks/useNewsData';
-import { TAG_LABELS, TAG_LABELS_SHORT } from '@/data/tagLabels';
+import { TAG_LABELS } from '@/data/tagLabels';
 import { toast } from '@/stores/toastStore';
 import type { NewsItemDTO } from '@/types';
 import styles from './BookmarkCenter.module.css';
@@ -154,7 +154,7 @@ export function BookmarkCenter() {
               className={`${styles.tagBtn} ${tagFilter === tag ? styles.tagBtnActive : ''}`}
               onClick={() => setTagFilter(tag)}
             >
-              {TAG_LABELS_SHORT[tag] ?? tag} <span className={styles.tagNum}>{items.filter((n) => n.tag === tag).length}</span>
+              {t(tagI18nKey(tag))} <span className={styles.tagNum}>{items.filter((n) => n.tag === tag).length}</span>
             </button>
           ))}
         </div>
@@ -207,7 +207,7 @@ export function BookmarkCenter() {
         {groups.map(([tag, list]) => (
           <section key={tag} className={styles.group}>
             <div className={styles.groupHead}>
-              <span className={styles.groupTitle}>{TAG_LABELS[tag] ?? tag}</span>
+              <span className={styles.groupTitle}>{t(tagI18nKey(tag))}</span>
               <span className={styles.groupCount}>{String(list.length).padStart(2, '0')}</span>
               <span className={styles.groupRule} />
             </div>
@@ -221,7 +221,7 @@ export function BookmarkCenter() {
                   aria-label={`选择：${n.title}`}
                 />
                 <span className={styles.tag} style={{ '--tag-c': `var(--tag-${n.tag.toLowerCase()})` } as CSSProperties}>
-                  {TAG_LABELS_SHORT[n.tag] ?? n.tag}
+                  {t(tagI18nKey(n.tag))}
                 </span>
                 <span className={styles.severity} style={{ '--sev-c': `var(--sev-${n.severity.toLowerCase()})` } as CSSProperties}>
                   {n.severity}
