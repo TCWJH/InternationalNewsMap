@@ -26,6 +26,12 @@ type LodLevel = 'world' | 'continent' | 'country';
 const LOD_WORLD_MAX = 2.0; // zoom < 2.0 → world
 const LOD_CONTINENT_MAX = 3.5; // 2.0~3.5 → continent，>= 3.5 → country
 
+/** 拖拽边界：视角中心点允许的经纬度范围（显示区域只能在该边界内移动） */
+const BOUND_LON: [number, number] = [-180, 180];
+const BOUND_LAT: [number, number] = [-85, 85];
+
+const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+
 /** 由当前地图中心经纬度推断所在大洲（自由拖拽时筹码条跟随） */
 function nearestContinentKey(center: [number, number]): string | null {
   const [lon, lat] = center;
@@ -57,6 +63,8 @@ export function WorldMap() {
   const [roamContinent, setRoamContinent] = useState<string | null>(null);
   // 用户缩放/平移后的实际视角（避免 regions 刷新等 re-setOption 时把 zoom 打回原位）
   const viewRef = useRef<{ zoom: number; center: [number, number] } | null>(null);
+  // 自定义边界拖拽的状态：拖拽起点像素 / 起点中心 / 每像素经纬度增量
+  const panRef = useRef<{ startX: number; startY: number; center: [number, number]; lonPerPx: number; latPerPx: number } | null>(null);
   const viewKeyRef = useRef('');
 
   const isGlobalView = useMapStore((s) => s.isGlobalView);
@@ -224,7 +232,9 @@ export function WorldMap() {
       animationEasingUpdate: 'cubicOut',
       geo: {
         map: 'world',
-        roam: true,
+        // roam 仅保留滚轮缩放（scale）；平移改用自定义边界拖拽（见下方 pan effect）：
+        // 内置 pan 在指针离开画布后中断，且无法限制显示区域在边界内
+        roam: 'scale',
         zoom,
         center,
         silent: false,
@@ -320,6 +330,64 @@ export function WorldMap() {
       } catch (e) {
         console.warn('[WorldMap] roam cleanup error:', e);
       }
+    };
+  }, [chartInstance]);
+
+  // 自定义边界拖拽平移：容器内任意位置（含海域/空白）按下即可拖动，
+  // window 级 mousemove 使指针移出画布后拖拽不中断；中心点钳制在经纬度边界内。
+  useEffect(() => {
+    if (!chartInstance || !containerRef.current) return;
+    const container = containerRef.current;
+
+    const onPanStart = (e: MouseEvent) => {
+      if (e.button !== 0) return;
+      // HUD/筹码条等交互控件不触发地图拖拽
+      const target = e.target as HTMLElement | null;
+      if (target && target.closest('button, select, [class*="zoomHud"], [class*="chip"]')) return;
+
+      const rect = container.getBoundingClientRect();
+      const px = e.clientX - rect.left;
+      const py = e.clientY - rect.top;
+      // 起点 geo 坐标 + 每像素经纬度增量（拖拽期间 zoom 不变，可视为常数）
+      const g0 = chartInstance.convertFromPixel('geo', [px, py]);
+      const gx = chartInstance.convertFromPixel('geo', [px + 10, py]);
+      const gy = chartInstance.convertFromPixel('geo', [px, py + 10]);
+      if (!Array.isArray(g0) || !Array.isArray(gx) || !Array.isArray(gy)) return;
+      const lonPerPx = (gx[0] - g0[0]) / 10;
+      const latPerPx = (g0[1] - gy[1]) / 10; // 屏幕向下 = 纬度减少，取正值
+      if (!Number.isFinite(lonPerPx) || !Number.isFinite(latPerPx) || lonPerPx === 0 || latPerPx === 0) return;
+      const startCenter = viewRef.current?.center ?? [0, 10];
+      panRef.current = { startX: e.clientX, startY: e.clientY, center: [startCenter[0], startCenter[1]], lonPerPx, latPerPx };
+      e.preventDefault();
+    };
+
+    const onPanMove = (e: MouseEvent) => {
+      const pan = panRef.current;
+      if (!pan) return;
+      const dx = e.clientX - pan.startX;
+      const dy = e.clientY - pan.startY;
+      // 拖动内容跟随鼠标：内容右移 = 视角中心西移；内容下移 = 视角中心北移
+      const newLon = clamp(pan.center[0] - dx * pan.lonPerPx, BOUND_LON[0], BOUND_LON[1]);
+      const newLat = clamp(pan.center[1] + dy * pan.latPerPx, BOUND_LAT[0], BOUND_LAT[1]);
+      viewRef.current = { zoom: viewRef.current?.zoom ?? 1.1, center: [newLon, newLat] };
+      chartInstance.setOption({ geo: { center: [newLon, newLat] } });
+      const contKey = nearestContinentKey([newLon, newLat]);
+      setRoamContinent((prev) => (prev === contKey ? prev : contKey));
+    };
+
+    const onPanEnd = () => {
+      panRef.current = null;
+    };
+
+    container.addEventListener('mousedown', onPanStart);
+    window.addEventListener('mousemove', onPanMove);
+    window.addEventListener('mouseup', onPanEnd);
+    window.addEventListener('blur', onPanEnd);
+    return () => {
+      container.removeEventListener('mousedown', onPanStart);
+      window.removeEventListener('mousemove', onPanMove);
+      window.removeEventListener('mouseup', onPanEnd);
+      window.removeEventListener('blur', onPanEnd);
     };
   }, [chartInstance]);
 

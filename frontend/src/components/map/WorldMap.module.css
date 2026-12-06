@@ -2,6 +2,12 @@
   width: 100%;
   height: 100%;
   position: relative;
+  /* 边界拖拽区：整个容器可抓取平移 */
+  cursor: grab;
+}
+
+.mapContainer:active {
+  cursor: grabbing;
 }
 
 .mapCanvas {
