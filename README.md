@@ -1,6 +1,6 @@
-# International News Map · PRTS 全球情报终端
+# International News Map · PRTS 全球新闻地图
 
-> 一个仿 fz.wiki 终端视觉风格的国际新闻可视化监控系统。基于 **Spring Boot 3 + React 19 + TypeScript + MySQL + ECharts** 构建，在交互式世界地图上实时呈现全球热点新闻、风险评级与数据分析。
+> 一个仿 fz.wiki 终端视觉风格的国际新闻可视化系统。基于 **Spring Boot 3 + React 19 + TypeScript + MySQL + ECharts** 构建，在交互式世界地图上实时呈现全球热点新闻、风险评级与数据分析。
 
 ![tech](https://img.shields.io/badge/Java-17-orange) ![tech](https://img.shields.io/badge/Spring%20Boot-3.4.5-green) ![tech](https://img.shields.io/badge/MySQL-8.0-blue) ![tech](https://img.shields.io/badge/React-19-61DAFB) ![tech](https://img.shields.io/badge/TypeScript-6.0-3178C6) ![tech](https://img.shields.io/badge/ECharts-6.1-red)
 
