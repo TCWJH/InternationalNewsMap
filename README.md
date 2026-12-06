@@ -180,7 +180,7 @@ CSS 变量统一定义在 `frontend/src/styles/theme.css`（含 `[data-theme='li
 
 | 目录 | 文件 | 作用 |
 |------|------|------|
-| `layout/` | `Header.tsx` | 顶部导航栏（56px）：品牌区、大搜索框（`/` 快捷键角标）、图标组（回放/简报/主题切换）、时钟、实心黄登录按钮 |
+| `layout/` | `Header.tsx` | 顶部导航栏（56px）：品牌区、大搜索框（`/` 快捷键角标）、图标组（全球流/回放/简报/收藏中心☆/主题切换）、时钟、实心黄登录按钮 |
 | | `Sidebar.tsx` | 侧边栏：三分组（标签过滤/严重度/订阅）+ 分组图标 + COLLAPSE 折叠（与新闻面板高亮完全解耦） |
 | | `BottomTicker.tsx` | 底部新闻滚动条：纯黑底 + 闪烁黄方块 LIVE 标识 + `//` 分隔 + hover 暂停 |
 | | `AppLayout.tsx` | 应用布局容器：整合 Header + 主内容区 + BottomTicker |
@@ -190,6 +190,7 @@ CSS 变量统一定义在 `frontend/src/styles/theme.css`（含 `[data-theme='li
 | | `NewsItemCard.tsx` | 单条新闻卡片：分类/严重度标签、时间、标题、收藏（未登录引导登录） |
 | | `CountryDetailCard.tsx` | 国家详情卡片：风险评分、新闻数量 |
 | `overview/` | `OverviewPanel.tsx` | 分类/区域新闻总览覆盖层：分类切换、统计条、已读灰显 + READ 戳、←→ 队列导航 |
+| `bookmarks/` | `BookmarkCenter.tsx` | 收藏中心：按分类分组、关键词筛选、勾选批量取消、CSV/JSON 导出（独立 lazy chunk） |
 | `analytics/` | `AnalyticsPanel.tsx` | 数据分析面板容器：统计概览、趋势、关联图 |
 | | `OverviewTab.tsx` | 统计概览：标签分布、严重度统计、大洲分布 |
 | | `TrendTab.tsx` | 趋势图表：按日期+标签聚合的折线图 |
@@ -446,7 +447,15 @@ curl -sL -o model.onnx $base/onnx/model.onnx
 3. **已登录**：`toggleBookmark(id)` 调用 `/api/bookmarks`（POST 切换 / DELETE 取消），后端按当前用户隔离存储
 4. 登录后 `syncBookmarksFromCloud()` 拉取云端收藏并与本地合并
 5. API 失败时自动降级本地 localStorage（`news_bookmarks`），恢复后可用"只看收藏"过滤
-6. 侧边栏显示收藏列表，支持"只看收藏"过滤模式
+6. 顶栏 ☆ 图标（带条数角标）打开**收藏中心**：按分类分组整理、关键词筛选、勾选批量取消、CSV/JSON 导出；新闻面板另支持"只看收藏"过滤模式
+
+**收藏中心**（`components/bookmarks/BookmarkCenter.tsx`，独立 lazy chunk）：
+
+- 分类轨道（全部 + 出现过的分类，带各自条数）+ 标题/国家代号关键词筛选
+- 按分类分组展示（fz 档案柜风格），行内显示分类/严重度/国家/时间，点击标题直达新闻详情
+- 勾选后批量取消：`newsStore.removeBookmarks(ids)` 一次本地写入 + 一次 toast，云端逐条删除并汇总失败提示
+- 导出当前筛选结果：CSV（UTF-8 BOM，Excel 中文不乱码）或 JSON，文件名带日期
+- 与其余覆盖层互斥，Esc 分层关闭优先级链已纳入
 
 ### 10. 加载动画
 
@@ -680,11 +689,13 @@ npm run build
 
 构建产物自动输出到 `src/main/resources/static/`，随后通过 `mvn spring-boot:run` 运行。
 
+**vendor 拆包**（`vite.config.ts` 的 `manualChunks`）：echarts / react-vendor / vendor 各自独立 chunk 长期缓存，业务主包 `index-*.js` 仅 ~94KB（gzip ~29KB，早期与 echarts 混合时为 967KB/319KB）。业务迭代只重新下载业务 chunk，基础库不失效；面板与页面继续 lazy 加载。
+
 ### 测试
 
 ```bash
 mvn test          # 运行后端单元测试
-npm run smoke     # 前端全站冒烟测试（frontend/ 内执行，9 项：页面加载/地图/覆盖层/详情/Esc 分层/简报/搜索/亮暗主题切换；playwright-core + 系统 Edge）
+npm run smoke     # 前端全站冒烟（frontend/ 内执行，15 项：页面加载/地图/覆盖层/详情/Esc 分层/简报内容与渲染/搜索/收藏中心种子行与批量取消/LOD 缩放筹码条与复位/亮暗主题与地图配色；playwright-core + 系统 Edge）
 ```
 
 ---
@@ -883,6 +894,19 @@ security:
 ---
 
 ## 更新日志
+
+### 2026-12-06 收藏中心 + 工程收尾批次
+
+**收藏中心**
+- 顶栏 ☆ 入口（带条数角标）打开独立收藏中心：按分类分组整理、关键词筛选、勾选批量取消、CSV（UTF-8 BOM）/JSON 导出
+- `newsStore.removeBookmarks(ids)` 批量操作：一次本地写入、一次 toast，云端逐条删除并汇总失败
+- 纳入面板互斥与 Esc 分层关闭链；独立 lazy chunk（~6.7KB）
+
+**工程收尾**
+- 后端移除死代码 `/api/auth/online` 与 `OnlineUserListener`（前端 ONLINE 徽标已删）
+- vendor 拆包：echarts / react-vendor / vendor 独立缓存，业务主包 gzip 319→28.8KB
+- ESLint 15→0：渲染期调整模式治理六处 setState-in-effect；useECharts 实例 state 化；useSSE 自引用改 ref；图表 cleanup 捕获实例
+- 冒烟测试 9→15 项：新增简报内容渲染、收藏中心种子行与批量取消、LOD 缩放筹码条与复位、地图配色随主题重建
 
 ### 2026-12-05 fz.wiki 风格改造 + 地图 LOD 交互批次
 

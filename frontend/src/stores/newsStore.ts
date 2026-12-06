@@ -19,6 +19,8 @@ interface NewsState {
   setTag: (tag: Tag) => void;
   setSeverity: (severity: Severity | 'ALL') => void;
   toggleBookmark: (id: number) => void;
+  /** 批量取消收藏：一次本地写入 + 一次反馈，云端逐条同步 */
+  removeBookmarks: (ids: number[]) => void;
   setBookmarkFilter: (active: boolean) => void;
   toggleUnreadOnly: () => void;
   setSearch: (keyword: string) => void;
@@ -78,6 +80,25 @@ export const useNewsStore = create<NewsState>((set, get) => ({
     if (isLoggedIn()) {
       const call = adding ? bookmarkApi.add(id) : bookmarkApi.remove(id);
       call.catch(() => toast(adding ? '收藏云端同步失败' : '取消云端同步失败', 'err'));
+    }
+  },
+
+  removeBookmarks: (ids) => {
+    if (ids.length === 0) return;
+    const toRemove = new Set(ids);
+    const next = new Set([...get().bookmarkedIds].filter((id) => !toRemove.has(id)));
+    saveBookmarks(next);
+    set({ bookmarkedIds: next });
+    toast(`已取消 ${toRemove.size} 条收藏`);
+    if (isLoggedIn()) {
+      let failed = 0;
+      toRemove.forEach((id) => {
+        bookmarkApi.remove(id).catch(() => { failed++; });
+      });
+      // 云端删除是后台任务，延迟汇总一次失败提示（避免逐条 toast 刷屏）
+      setTimeout(() => {
+        if (failed > 0) toast(`${failed} 条收藏云端同步失败`, 'err');
+      }, 1500);
     }
   },
 

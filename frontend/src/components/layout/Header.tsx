@@ -1,4 +1,5 @@
-import { useState, useEffect, useMemo } from 'react';import { useUiStore } from '@/stores/uiStore';
+import { useState, useEffect, useMemo } from 'react';
+import { useUiStore } from '@/stores/uiStore';
 import { useNewsStore } from '@/stores/newsStore';
 import { useMapStore } from '@/stores/mapStore';
 import { useAuthStore } from '@/stores/authStore';
@@ -17,6 +18,8 @@ export function Header() {
   const openLogin = useUiStore((s) => s.openLogin);
   const togglePlayback = useUiStore((s) => s.togglePlayback);
   const toggleBriefing = useUiStore((s) => s.toggleBriefing);
+  const toggleBookmarkCenter = useUiStore((s) => s.toggleBookmarkCenter);
+  const bookmarkCount = useNewsStore((s) => s.bookmarkedIds.size);
   const openOverview = useUiStore((s) => s.openOverview);
   const selectCountry = useMapStore((s) => s.selectCountry);
   // 亮/暗主题：订阅 theme 触发图标重渲染，toggle 持久化到 localStorage
@@ -93,6 +96,10 @@ export function Header() {
         <button className={styles.iconBtn} onClick={toggleBriefing} title="每日简报">
           ▤
           {briefingUnread > 0 && <span className={styles.iconDot}>{briefingUnread > 99 ? '99+' : briefingUnread}</span>}
+        </button>
+        <button className={styles.iconBtn} onClick={toggleBookmarkCenter} title="收藏中心">
+          ☆
+          {bookmarkCount > 0 && <span className={styles.iconDot}>{bookmarkCount > 99 ? '99+' : bookmarkCount}</span>}
         </button>
         <button
           className={styles.iconBtn}

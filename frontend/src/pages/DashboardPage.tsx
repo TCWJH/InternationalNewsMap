@@ -11,6 +11,7 @@ const BriefingPanel = lazy(() => import('@/components/briefing/BriefingPanel').t
 const FollowsPanel = lazy(() => import('@/components/follows/FollowsPanel').then((m) => ({ default: m.FollowsPanel })));
 const WeeklyPanel = lazy(() => import('@/components/weekly/WeeklyPanel').then((m) => ({ default: m.WeeklyPanel })));
 const OverviewPanel = lazy(() => import('@/components/overview/OverviewPanel').then((m) => ({ default: m.OverviewPanel })));
+const BookmarkCenter = lazy(() => import('@/components/bookmarks/BookmarkCenter').then((m) => ({ default: m.BookmarkCenter })));
 
 export function DashboardPage() {
   return (
@@ -25,6 +26,7 @@ export function DashboardPage() {
         <FollowsPanel />
         <WeeklyPanel />
         <OverviewPanel />
+        <BookmarkCenter />
       </Suspense>
       <PlaybackControls />
     </AppLayout>

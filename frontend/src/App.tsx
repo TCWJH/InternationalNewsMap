@@ -91,6 +91,8 @@ function AppContent() {
           ui.closeNewsDetail();
         } else if (ui.overview) {
           ui.closeOverview();
+        } else if (ui.isBookmarkCenterOpen) {
+          ui.closeBookmarkCenter();
         } else if (ui.isBriefingOpen) {
           ui.closeBriefing();
         } else if (ui.isWeeklyOpen) {

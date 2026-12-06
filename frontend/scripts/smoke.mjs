@@ -1,4 +1,4 @@
-/* 全站冒烟测试：页面加载 / 面板开闭 / Esc 分层 / 新闻详情 / 主题切换 / 错误与 404 收集 */
+/* 全站冒烟测试：页面加载 / 面板开闭 / Esc 分层 / 新闻详情 / 收藏中心 / 地图 LOD / 主题切换 / 错误与 404 收集 */
 import { chromium } from 'playwright-core';
 
 const BASE = 'http://localhost:8080/InternationalNewsMap/';
@@ -10,6 +10,12 @@ const log = (name, ok, extra = '') => {
 async function main() {
   const browser = await chromium.launch({ channel: 'msedge', headless: true });
   const page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
+  // 注入一条真实收藏：用 /api/news 的分组全量取第一个有效新闻 id（收藏中心测试需要真实行）
+  const grouped = await (await fetch(`${BASE}api/news`)).json();
+  const seedId = Object.values(grouped)[0]?.[0]?.id ?? null;
+  if (seedId != null) {
+    await page.addInitScript((id) => localStorage.setItem('news_bookmarks', JSON.stringify([id])), seedId);
+  }
   const errors = [];
   const badResponses = [];
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
@@ -82,6 +88,12 @@ async function main() {
     Array.from(document.querySelectorAll('.ovl')).some((d) => d.className.includes('ovl-open'))
   );
   log('每日简报打开', briefingOpen);
+  // 简报内容渲染：ovl-body 必须有正文（统计条/事件条目）
+  const briefingHasContent = await page.evaluate(() => {
+    const body = Array.from(document.querySelectorAll('.ovl-body')).find((b) => b.checkVisibility());
+    return !!body && (body.textContent ?? '').trim().length > 20;
+  });
+  log('每日简报内容渲染', briefingHasContent);
   await page.keyboard.press('Escape');
   await page.waitForTimeout(400);
 
@@ -97,7 +109,72 @@ async function main() {
   await page.keyboard.press('Escape');
   await page.waitForTimeout(300);
 
-  // 8. 主题切换
+  // 8. 收藏中心：种子收藏行 + 分类轨道 + 勾选批量取消 + 导出按钮
+  await page.click('[title="收藏中心"]');
+  await page.waitForTimeout(1200);
+  const bmState = await page.evaluate(() => {
+    const open = Array.from(document.querySelectorAll('.ovl')).some((d) => d.className.includes('ovl-open'));
+    const title = Array.from(document.querySelectorAll('.ovl-title')).some((t) => t.textContent === '收藏中心');
+    const body = Array.from(document.querySelectorAll('.ovl-body')).find((b) => b.checkVisibility());
+    const checks = body ? body.querySelectorAll('input[type="checkbox"]') : [];
+    const btns = Array.from(document.querySelectorAll('button')).map((b) => b.textContent.trim());
+    return {
+      open, title,
+      rows: checks.length,
+      hasExport: btns.includes('导出 CSV') && btns.includes('导出 JSON'),
+      hasCategoryTabs: btns.some((b) => b.startsWith('全部 ')),
+    };
+  });
+  log('收藏中心打开+种子行', bmState.open && bmState.title && bmState.rows >= 1 && bmState.hasExport && bmState.hasCategoryTabs,
+    `rows=${bmState.rows}`);
+  if (bmState.rows > 0) {
+    // 勾选第一行 → 批量取消按钮可用 → 点击后收藏行消失
+    await page.evaluate(() => {
+      const body = Array.from(document.querySelectorAll('.ovl-body')).find((b) => b.checkVisibility());
+      body.querySelector('input[type="checkbox"]').click();
+    });
+    await page.waitForTimeout(300);
+    const cancelEnabled = await page.evaluate(() => {
+      const btn = Array.from(document.querySelectorAll('button')).find((b) => b.textContent.trim() === '批量取消收藏');
+      return !!btn && !btn.disabled;
+    });
+    await page.evaluate(() => {
+      const btn = Array.from(document.querySelectorAll('button')).find((b) => b.textContent.trim() === '批量取消收藏');
+      btn.click();
+    });
+    await page.waitForTimeout(500);
+    const afterRemove = await page.evaluate(() => {
+      const body = Array.from(document.querySelectorAll('.ovl-body')).find((b) => b.checkVisibility());
+      return body ? body.querySelectorAll('input[type="checkbox"]').length : -1;
+    });
+    log('收藏中心批量取消', cancelEnabled && afterRemove === 0, `before=${bmState.rows} after=${afterRemove}`);
+  }
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(300);
+
+  // 9. 地图 LOD：大幅缩放 → COUNTRY 层级 + 筹码条 → RESET 回 WORLD
+  const darkGeo = await page.evaluate(() => JSON.stringify(window.__inmChart?.getOption()?.geo?.[0] ?? {}));
+  const canvasBox = await (await page.$('canvas')).boundingBox();
+  const cx = canvasBox.x + canvasBox.width / 2, cy = canvasBox.y + canvasBox.height / 2;
+  for (let i = 0; i < 30; i++) {
+    await page.mouse.move(cx, cy);
+    await page.mouse.wheel(0, -400);
+    await page.waitForTimeout(50);
+  }
+  await page.waitForTimeout(1000);
+  const lod = await page.evaluate(() => ({
+    zoom: window.__inmChart?.getOption()?.geo?.[0]?.zoom ?? 0,
+    hud: (document.querySelector('[class*="zoomCellActive"]') || {}).textContent || 'NONE',
+    chips: document.querySelectorAll('button[class*="_chip_"]').length,
+  }));
+  log('地图 LOD 缩放+筹码条', lod.zoom >= 3.5 && lod.hud === 'COUNTRY' && lod.chips > 0,
+    `zoom=${lod.zoom.toFixed(2)} hud=${lod.hud} chips=${lod.chips}`);
+  await page.click('[class*="zoomReset"]');
+  await page.waitForTimeout(900);
+  const resetHud = await page.evaluate(() => (document.querySelector('[class*="zoomCellActive"]') || {}).textContent || 'NONE');
+  log('地图 RESET 复位', resetHud === 'WORLD', `hud=${resetHud}`);
+
+  // 10. 主题切换（含地图配色随主题变化校验）
   await page.click('[title="切换亮色主题"]');
   await page.waitForTimeout(800);
   const themeLight = await page.evaluate(() => document.documentElement.dataset.theme === 'light');
@@ -112,6 +189,8 @@ async function main() {
     return r + g + b < 600; // 亮色主题文字应为深色
   });
   log('亮色主题切换', themeLight && sidebarTextOk, `textReadable=${sidebarTextOk}`);
+  const lightGeo = await page.evaluate(() => JSON.stringify(window.__inmChart?.getOption()?.geo?.[0] ?? {}));
+  log('地图配色随主题重建', darkGeo !== lightGeo && lightGeo.length > 50);
   await page.click('[title="切换暗色主题"]');
   await page.waitForTimeout(500);
   const themeBack = await page.evaluate(() => document.documentElement.dataset.theme === 'dark');
