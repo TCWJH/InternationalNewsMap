@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useUiStore } from '@/stores/uiStore';
-import { useT, tagI18nKey } from '@/i18n';
+import { useT, tagI18nKey, type I18nKey } from '@/i18n';
 import { useWeekly, useWeeklyWeeks } from '@/hooks/useWeekly';
 import styles from './WeeklyPanel.module.css';
 
