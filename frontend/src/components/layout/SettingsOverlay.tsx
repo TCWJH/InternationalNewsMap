@@ -7,7 +7,7 @@ import { toast } from '@/stores/toastStore';
 import { useT } from '@/i18n';
 import styles from './SettingsOverlay.module.css';
 
-/** 偏好设置覆盖层（fz.wiki 偏好设置风格）：语言（中/英）+ 主题（深/浅）+ 随笔存储管理 */
+/** 偏好设置覆盖层（fz.wiki 偏好设置风格）：语言（中/英）+ 主题（深/浅）+ 地图快捷键 + 随笔存储管理 */
 export function SettingsOverlay() {
   const isOpen = useUiStore((s) => s.isSettingsOpen);
   const closeSettings = useUiStore((s) => s.closeSettings);
@@ -15,6 +15,10 @@ export function SettingsOverlay() {
   const setLang = useSettingsStore((s) => s.setLang);
   const theme = useThemeStore((s) => s.theme);
   const setTheme = useThemeStore((s) => s.set);
+  const panKeys = useSettingsStore((s) => s.panKeys);
+  const setPanKeys = useSettingsStore((s) => s.setPanKeys);
+  const zoomMode = useSettingsStore((s) => s.zoomMode);
+  const setZoomMode = useSettingsStore((s) => s.setZoomMode);
   const noteCount = useNotesStore((s) => s.notes.length);
   const clearAllNotes = useNotesStore((s) => s.clearAll);
   const t = useT();
@@ -99,6 +103,49 @@ export function SettingsOverlay() {
             >
               {t('themeLight')}
               <span className={styles.optionMark}>{theme === 'light' ? '●' : '○'}</span>
+            </button>
+          </div>
+        </div>
+
+        <div className={styles.section}>
+          <div className={styles.sectionTitle}>{t('sectionKeys')}</div>
+          <p className={styles.sectionDesc}>{t('keysDesc')}</p>
+          <div className={styles.sectionTitle}>{t('keysPan')}</div>
+          <div className={styles.optionRow}>
+            <button
+              className={`${styles.option} ${panKeys === 'wasd' ? styles.optionActive : ''}`}
+              onClick={() => setPanKeys('wasd')}
+              title={t('keysHintWasd')}
+            >
+              {t('keysPanWasd')}
+              <span className={styles.optionMark}>{panKeys === 'wasd' ? '●' : '○'}</span>
+            </button>
+            <button
+              className={`${styles.option} ${panKeys === 'arrows' ? styles.optionActive : ''}`}
+              onClick={() => setPanKeys('arrows')}
+              title={t('keysHintArrows')}
+            >
+              {t('keysPanArrows')}
+              <span className={styles.optionMark}>{panKeys === 'arrows' ? '●' : '○'}</span>
+            </button>
+          </div>
+          <div className={`${styles.sectionTitle} ${styles.keysGap}`}>{t('keysZoom')}</div>
+          <div className={styles.optionRow}>
+            <button
+              className={`${styles.option} ${zoomMode === 'wheel' ? styles.optionActive : ''}`}
+              onClick={() => setZoomMode('wheel')}
+              title={t('keysHintWheel')}
+            >
+              {t('keysZoomWheel')}
+              <span className={styles.optionMark}>{zoomMode === 'wheel' ? '●' : '○'}</span>
+            </button>
+            <button
+              className={`${styles.option} ${zoomMode === 'keys' ? styles.optionActive : ''}`}
+              onClick={() => setZoomMode('keys')}
+              title={t('keysHintKeys')}
+            >
+              {t('keysZoomKeys')}
+              <span className={styles.optionMark}>{zoomMode === 'keys' ? '●' : '○'}</span>
             </button>
           </div>
         </div>

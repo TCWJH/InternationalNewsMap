@@ -8,6 +8,7 @@ import { useUiStore } from '@/stores/uiStore';
 import { useRiskMap, useLayers } from '@/hooks/useCountryData';
 import { useAllNews } from '@/hooks/useNewsData';
 import { useThemeStore, chartTheme } from '@/stores/themeStore';
+import { useSettingsStore } from '@/stores/settingsStore';
 import { continentScatterData, continents, continentColors } from '@/data/continents';
 import { normalizeCountryName } from '@/data/countryAliases';
 import { useT, type I18nKey } from '@/i18n';
@@ -72,6 +73,9 @@ export function WorldMap() {
 
   const isGlobalView = useMapStore((s) => s.isGlobalView);
   const currentContinent = useMapStore((s) => s.currentContinent);
+  // 地图快捷键偏好（设置面板可切换）：WASD/方向键平移，滚轮/加减键缩放
+  const panKeys = useSettingsStore((s) => s.panKeys);
+  const zoomMode = useSettingsStore((s) => s.zoomMode);
   const setGeoJsonData = useMapStore((s) => s.setGeoJsonData);
   const selectCountry = useMapStore((s) => s.selectCountry);
   const selectContinent = useMapStore((s) => s.selectContinent);
@@ -243,9 +247,9 @@ export function WorldMap() {
       animationEasingUpdate: 'cubicOut',
       geo: {
         map: 'world',
-        // roam 仅保留滚轮缩放（scale）；平移改用自定义边界拖拽（见下方 pan effect）：
-        // 内置 pan 在指针离开画布后中断，且无法限制显示区域在边界内
-        roam: 'scale',
+        // 缩放方式随偏好设置：滚轮（默认，roam 'scale' 保留滚轮禁 pan）或键盘加减键（关闭内置 roam）；
+        // 平移始终用自定义边界拖拽（见下方 pan effect）+ 键盘移动
+        roam: zoomMode === 'wheel' ? 'scale' : false,
         zoom,
         center,
         silent: false,
@@ -298,7 +302,7 @@ export function WorldMap() {
         },
       ],
     };
-  }, [isGlobalView, currentContinent, regions, lod, ct]);
+  }, [isGlobalView, currentContinent, regions, lod, ct, zoomMode]);
 
   const { chartInstance } = useECharts(containerRef, geoJsonLoaded ? option : null, [isGlobalView, currentContinent, regions, lod]);
 
@@ -401,6 +405,141 @@ export function WorldMap() {
       window.removeEventListener('blur', onPanEnd);
     };
   }, [chartInstance]);
+
+  // 键盘平移（默认 WASD，可切方向键）与键盘缩放（加减键，缩放方式偏好默认滚轮）：
+  // 持续按住平滑移动（30ms 步进），视角中心钳制在经纬度边界内；输入框聚焦时不响应。
+  useEffect(() => {
+    if (!chartInstance) return;
+    const PAN_PX = 12; // 每步移动等效像素
+    const pressed = new Set<'n' | 's' | 'w' | 'e'>();
+    let timer: ReturnType<typeof setInterval> | null = null;
+
+    const isTypingTarget = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      return !!t && (t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t.isContentEditable);
+    };
+
+    const dirOf = (code: string): 'n' | 's' | 'w' | 'e' | null => {
+      if (panKeys === 'wasd') {
+        if (code === 'KeyW') return 'n';
+        if (code === 'KeyS') return 's';
+        if (code === 'KeyA') return 'w';
+        if (code === 'KeyD') return 'e';
+        return null;
+      }
+      if (code === 'ArrowUp') return 'n';
+      if (code === 'ArrowDown') return 's';
+      if (code === 'ArrowLeft') return 'w';
+      if (code === 'ArrowRight') return 'e';
+      return null;
+    };
+
+    const moveOnce = () => {
+      try {
+        const rect = containerRef.current?.getBoundingClientRect();
+        if (!rect) return;
+        // 视口中心 geo 坐标 + 每像素经纬度增量（zoom 不变时为常数）
+        const cx = rect.width / 2;
+        const cy = rect.height / 2;
+        const g0 = chartInstance.convertFromPixel('geo', [cx, cy]);
+        const gx = chartInstance.convertFromPixel('geo', [cx + 10, cy]);
+        const gy = chartInstance.convertFromPixel('geo', [cx, cy + 10]);
+        if (!Array.isArray(g0) || !Array.isArray(gx) || !Array.isArray(gy)) return;
+        const lonPerPx = (gx[0] - g0[0]) / 10;
+        const latPerPx = (g0[1] - gy[1]) / 10;
+        if (!Number.isFinite(lonPerPx) || !Number.isFinite(latPerPx)) return;
+        const [baseLon, baseLat] = viewRef.current?.center ?? [0, 10];
+        let lon = baseLon;
+        let lat = baseLat;
+        if (pressed.has('n')) lat += latPerPx * PAN_PX;
+        if (pressed.has('s')) lat -= latPerPx * PAN_PX;
+        if (pressed.has('e')) lon += lonPerPx * PAN_PX;
+        if (pressed.has('w')) lon -= lonPerPx * PAN_PX;
+        lon = clamp(lon, BOUND_LON[0], BOUND_LON[1]);
+        lat = clamp(lat, BOUND_LAT[0], BOUND_LAT[1]);
+        viewRef.current = { zoom: viewRef.current?.zoom ?? 1.1, center: [lon, lat] };
+        chartInstance.setOption({ geo: { center: [lon, lat] } });
+        const contKey = nearestContinentKey([lon, lat]);
+        setRoamContinent((prev) => (prev === contKey ? prev : contKey));
+      } catch (e) {
+        console.warn('[WorldMap] keyboard pan error:', e);
+      }
+    };
+
+    const startTimer = () => {
+      if (timer == null) timer = setInterval(moveOnce, 30);
+    };
+    const stopTimer = () => {
+      if (timer != null) {
+        clearInterval(timer);
+        timer = null;
+      }
+    };
+
+    const zoomStep = (dir: 1 | -1) => {
+      try {
+        const opt = chartInstance.getOption() as { geo?: { zoom?: number }[] };
+        const cur = opt.geo?.[0]?.zoom ?? viewRef.current?.zoom ?? 1.1;
+        const next = clamp(cur + dir * 0.3, 1, 8);
+        viewRef.current = { zoom: next, center: viewRef.current?.center ?? [0, 10] };
+        chartInstance.setOption({ geo: { zoom: next } });
+        const nextLod: LodLevel = next < LOD_WORLD_MAX ? 'world' : next < LOD_CONTINENT_MAX ? 'continent' : 'country';
+        setLod((prev) => (prev === nextLod ? prev : nextLod));
+        // 层级回落到 world 时清除情报框
+        if (nextLod === 'world') {
+          popupCountryRef.current = null;
+          setPopupPos(null);
+          setPopupData(null);
+        }
+      } catch (e) {
+        console.warn('[WorldMap] keyboard zoom error:', e);
+      }
+    };
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (isTypingTarget(e)) return;
+      const d = dirOf(e.code);
+      if (d) {
+        e.preventDefault();
+        pressed.add(d);
+        startTimer();
+        return;
+      }
+      if (zoomMode === 'keys') {
+        if (e.code === 'Equal' || e.code === 'NumpadAdd') {
+          e.preventDefault();
+          zoomStep(1);
+        } else if (e.code === 'Minus' || e.code === 'NumpadSubtract') {
+          e.preventDefault();
+          zoomStep(-1);
+        }
+      }
+    };
+
+    const onKeyUp = (e: KeyboardEvent) => {
+      const d = dirOf(e.code);
+      if (d) {
+        pressed.delete(d);
+        if (pressed.size === 0) stopTimer();
+      }
+    };
+
+    const onWindowBlur = () => {
+      pressed.clear();
+      stopTimer();
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', onWindowBlur);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', onWindowBlur);
+      stopTimer();
+    };
+  }, [chartInstance, panKeys, zoomMode]);
 
   // 事件处理
   useEffect(() => {

@@ -61,6 +61,17 @@
   margin-bottom: 10px;
 }
 
+/* 快捷键分区：说明行与二级标题间距 */
+.sectionDesc {
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
+  margin: -4px 0 12px;
+}
+
+.keysGap {
+  margin-top: 12px;
+}
+
 .optionRow {
   display: flex;
   gap: 8px;
