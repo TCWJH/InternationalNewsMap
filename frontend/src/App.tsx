@@ -20,6 +20,7 @@ const AdminPage = lazy(() => import('@/pages/AdminPage').then((m) => ({ default:
 const ProfilePage = lazy(() => import('@/pages/ProfilePage').then((m) => ({ default: m.ProfilePage })));
 const SettingsOverlay = lazy(() => import('@/components/layout/SettingsOverlay').then((m) => ({ default: m.SettingsOverlay })));
 const NotesPanel = lazy(() => import('@/components/notes/NotesPanel').then((m) => ({ default: m.NotesPanel })));
+const NoteEditor = lazy(() => import('@/components/notes/NoteEditor').then((m) => ({ default: m.NoteEditor })));
 
 function ProtectedRoute({ children, requireAdmin = false }: { children: React.ReactNode; requireAdmin?: boolean }) {
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
@@ -167,6 +168,12 @@ function AppContent() {
       {splashVisible ? null : (
         <Suspense fallback={null}>
           <NotesPanel />
+        </Suspense>
+      )}
+      {/* 随笔写作弹窗：全局独立层，浏览新闻/切换面板时保持开启（内部自管开关状态） */}
+      {splashVisible ? null : (
+        <Suspense fallback={null}>
+          <NoteEditor />
         </Suspense>
       )}
       <Toast />

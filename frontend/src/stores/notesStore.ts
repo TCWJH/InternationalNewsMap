@@ -22,6 +22,28 @@ interface NotesState {
   clearAll: () => void;
 }
 
+/**
+ * 写作弹窗全局状态：独立于随笔面板（面板与其它覆盖层互斥，开面板会被收起），
+ * 编辑器提升为全局层后，浏览新闻/切换分类时弹窗保持开启，可随时回来记录内容。
+ * doc=null 表示新建；否则为编辑既有文档的快照。
+ */
+interface NotesEditorState {
+  open: boolean;
+  doc: NoteDoc | null;
+  /** 每次打开递增：写作弹窗以它为 key 重挂载，保证每次打开都是全新输入状态 */
+  seq: number;
+  openEditor: (doc: NoteDoc | null) => void;
+  closeEditor: () => void;
+}
+
+export const useNotesEditorStore = create<NotesEditorState>((set) => ({
+  open: false,
+  doc: null,
+  seq: 0,
+  openEditor: (doc) => set((s) => ({ open: true, doc, seq: s.seq + 1 })),
+  closeEditor: () => set({ open: false, doc: null }),
+}));
+
 const STORAGE_KEY = 'newsmap_notes.v1';
 
 /** 从 localStorage 读取（损坏/缺失时回退空列表，不让一个坏键拖垮整个面板） */

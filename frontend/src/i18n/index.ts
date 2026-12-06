@@ -77,6 +77,8 @@ const zh = {
   notesSave: '保存',
   notesSaved: '已保存',
   notesSavedAt: '保存于',
+  notesToday: '今天',
+  notesYesterday: '昨天',
   // 随笔存储（设置面板）
   notesStorageTitle: '随笔存储',
   notesStorageDocs: '文档：{n} 篇',
@@ -283,6 +285,8 @@ const en: Record<DictKey, string> = {
   notesSave: 'Save',
   notesSaved: 'Saved',
   notesSavedAt: 'saved at',
+  notesToday: 'Today',
+  notesYesterday: 'Yesterday',
   // Notes storage (settings)
   notesStorageTitle: 'NOTES STORAGE',
   notesStorageDocs: 'Docs: {n}',

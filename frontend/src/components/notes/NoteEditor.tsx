@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useNotesStore, type NoteDoc } from '@/stores/notesStore';
+import { useNotesStore, useNotesEditorStore, type NoteDoc } from '@/stores/notesStore';
 import { toast } from '@/stores/toastStore';
 import { useT } from '@/i18n';
 import styles from './NoteEditor.module.css';
@@ -11,10 +11,26 @@ const MIN_W = 420;
 const MIN_H = 300;
 
 /**
- * 随笔写作弹窗：可拖拽（标题栏）+ 可缩放（右下角手柄），浮动在随笔面板之上。
- * 保存写入 localStorage（notesStore）；Ctrl+S 保存，Esc 关闭弹窗（不冒泡到全局 Esc 链）。
+ * 随笔写作弹窗（全局独立层外壳）：从 notesEditorStore 读取开关状态。
+ * 独立于随笔面板——打开其它面板/新闻详情时弹窗保持开启，可边浏览边记录；
+ * 每次打开以 seq 为 key 重挂载内部窗口，输入状态全新。
  */
-export function NoteEditor({ doc, onClose }: { doc: NoteDoc | null; onClose: () => void }) {
+export function NoteEditor() {
+  const open = useNotesEditorStore((s) => s.open);
+  const doc = useNotesEditorStore((s) => s.doc);
+  const seq = useNotesEditorStore((s) => s.seq);
+  const closeEditor = useNotesEditorStore((s) => s.closeEditor);
+
+  if (!open) return null;
+  return <NoteEditorWindow key={seq} doc={doc} onClose={closeEditor} />;
+}
+
+/**
+ * 写作窗口本体：可拖拽（标题栏）+ 可缩放（右下角手柄）。
+ * 保存写入 localStorage（notesStore）；Ctrl+S 保存，Esc 关闭弹窗（capture 阶段拦截，
+ * 不冒泡到全局 Esc 链，避免连带关闭其它覆盖层）。
+ */
+function NoteEditorWindow({ doc, onClose }: { doc: NoteDoc | null; onClose: () => void }) {
   const create = useNotesStore((s) => s.create);
   const update = useNotesStore((s) => s.update);
   const t = useT();
@@ -90,7 +106,7 @@ export function NoteEditor({ doc, onClose }: { doc: NoteDoc | null; onClose: () 
     toast(t('notesSaved'));
   };
 
-  // Ctrl+S 保存；Esc 只关弹窗（capture 阶段拦截，避免全局 Esc 链连带关闭随笔面板）
+  // Ctrl+S 保存；Esc 只关弹窗（capture 阶段拦截，避免全局 Esc 链连带关闭其它覆盖层）
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
