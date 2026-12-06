@@ -26,9 +26,9 @@ export function NoteEditor() {
 }
 
 /**
- * 写作窗口本体：可拖拽（标题栏）+ 可缩放（右下角手柄）。
- * 保存写入 localStorage（notesStore）；Ctrl+S 保存，Esc 关闭弹窗（capture 阶段拦截，
- * 不冒泡到全局 Esc 链，避免连带关闭其它覆盖层）。
+ * 写作窗口本体：可拖拽（标题栏）+ 可缩放（右下角手柄，置于包裹层避免被窗口切角裁掉点击区）。
+ * 保存写入 localStorage（notesStore）；Ctrl+S / 保存按钮保存后自动关闭；
+ * Esc 关闭弹窗（capture 阶段拦截，不冒泡到全局 Esc 链，避免连带关闭其它覆盖层）。
  */
 function NoteEditorWindow({ doc, onClose }: { doc: NoteDoc | null; onClose: () => void }) {
   const create = useNotesStore((s) => s.create);
@@ -94,6 +94,7 @@ function NoteEditorWindow({ doc, onClose }: { doc: NoteDoc | null; onClose: () =
   };
 
   // ---- 保存 / 关闭 ----
+  // 保存后自动关闭弹窗（按钮与 Ctrl+S 共用此逻辑）
   const handleSave = () => {
     const now = Date.now();
     if (currentId) {
@@ -104,6 +105,7 @@ function NoteEditorWindow({ doc, onClose }: { doc: NoteDoc | null; onClose: () =
     }
     setSavedAt(now);
     toast(t('notesSaved'));
+    onClose();
   };
 
   // Ctrl+S 保存；Esc 只关弹窗（capture 阶段拦截，避免全局 Esc 链连带关闭其它覆盖层）
@@ -133,48 +135,50 @@ function NoteEditorWindow({ doc, onClose }: { doc: NoteDoc | null; onClose: () =
   return (
     <div
       ref={winRef}
-      className={styles.win}
+      className={styles.winWrap}
       style={{ left: pos.x, top: pos.y, width: size.w, height: size.h }}
       onClick={(e) => e.stopPropagation()}
     >
-      {/* 标题栏：按住拖动 */}
-      <div
-        className={styles.titleBar}
-        onPointerDown={onDragStart}
-        onPointerMove={onDragMove}
-        onPointerUp={onDragEnd}
-        onPointerCancel={onDragEnd}
-        onDoubleClick={onClose}
-      >
-        <span className={styles.titleGlyph}>✎</span>
-        <span className={styles.winTitle}>{currentId ? t('notesEdit') : t('notesWriting')}</span>
-        <button className={styles.winClose} onClick={onClose} title={t('close')}>✕</button>
+      <div className={styles.win}>
+        {/* 标题栏：按住拖动 */}
+        <div
+          className={styles.titleBar}
+          onPointerDown={onDragStart}
+          onPointerMove={onDragMove}
+          onPointerUp={onDragEnd}
+          onPointerCancel={onDragEnd}
+          onDoubleClick={onClose}
+        >
+          <span className={styles.titleGlyph}>✎</span>
+          <span className={styles.winTitle}>{currentId ? t('notesEdit') : t('notesWriting')}</span>
+          <button className={styles.winClose} onClick={onClose} title={t('close')}>✕</button>
+        </div>
+
+        <input
+          className={styles.titleInput}
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          placeholder={t('notesTitlePlaceholder')}
+          autoFocus
+        />
+
+        <textarea
+          className={styles.contentInput}
+          value={content}
+          onChange={(e) => setContent(e.target.value)}
+          placeholder={t('notesContentPlaceholder')}
+        />
+
+        <div className={styles.footer}>
+          <span className={styles.charCount}>{content.length} chars{savedAt ? ` · ${t('notesSavedAt')} ${fmt(savedAt)}` : ''}</span>
+          <span className={styles.footerHintBar}>CTRL+S {t('notesSave')} / DRAG · RESIZE</span>
+          <button className={styles.saveBtn} onClick={handleSave}>
+            {t('notesSave')}
+          </button>
+        </div>
       </div>
 
-      <input
-        className={styles.titleInput}
-        value={title}
-        onChange={(e) => setTitle(e.target.value)}
-        placeholder={t('notesTitlePlaceholder')}
-        autoFocus
-      />
-
-      <textarea
-        className={styles.contentInput}
-        value={content}
-        onChange={(e) => setContent(e.target.value)}
-        placeholder={t('notesContentPlaceholder')}
-      />
-
-      <div className={styles.footer}>
-        <span className={styles.charCount}>{content.length} chars{savedAt ? ` · ${t('notesSavedAt')} ${fmt(savedAt)}` : ''}</span>
-        <span className={styles.footerHintBar}>CTRL+S {t('notesSave')} / DRAG · RESIZE</span>
-        <button className={styles.saveBtn} onClick={handleSave}>
-          {t('notesSave')}
-        </button>
-      </div>
-
-      {/* 右下角缩放手柄 */}
+      {/* 右下角缩放手柄：置于包裹层，避免被窗口切角 clip-path 裁掉点击区 */}
       <div
         className={styles.resizeHandle}
         onPointerDown={onResizeStart}

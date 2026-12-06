@@ -1,8 +1,15 @@
-/* ---- 随笔写作弹窗：浮动窗口，标题栏拖拽 / 右下角缩放 ---- */
+/* ---- 随笔写作弹窗：浮动窗口（包裹层定位+缩放手柄），标题栏拖拽 / 右下角缩放 ---- */
 
-.win {
+/* 包裹层：负责定位与尺寸；缩放手柄挂在这一层，不被窗口切角裁剪 */
+.winWrap {
   position: fixed;
   z-index: calc(var(--z-modal-top) + 10);
+}
+
+/* 窗口本体：切角终端风（视觉层，裁剪不影响手柄交互） */
+.win {
+  position: absolute;
+  inset: 0;
   display: flex;
   flex-direction: column;
   background: var(--bg-secondary);
@@ -149,16 +156,17 @@
   filter: brightness(1.12);
 }
 
-/* ---- 右下角缩放手柄 ---- */
+/* ---- 右下角缩放手柄（挂在包裹层，盖在窗口之上） ---- */
 
 .resizeHandle {
   position: absolute;
   right: 0;
   bottom: 0;
-  width: 18px;
-  height: 18px;
+  width: 22px;
+  height: 22px;
   cursor: nwse-resize;
   touch-action: none;
+  z-index: 2;
   background: linear-gradient(
     135deg,
     transparent 0 50%,
