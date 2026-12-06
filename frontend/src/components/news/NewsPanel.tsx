@@ -97,22 +97,22 @@ export function NewsPanel() {
     <div className={`${styles.panel} ${isOpen ? styles.open : ''}`}>
       <div className={styles.header}>
         <div className={styles.title}>
-          {bookmarkFilterActive ? '收藏' : isContinentMode ? continentTitle : selectedCountry || '新闻'}
+          {bookmarkFilterActive ? t('panelTitleBookmarks') : isContinentMode ? continentTitle : selectedCountry || t('panelTitleNews')}
         </div>
         <div className={styles.headerBtns}>
           {followTarget && (
             <button
               className={`${styles.unreadBtn} ${following ? styles.unreadActive : ''}`}
               onClick={handleFollow}
-              title={following ? '已关注，在关注订阅面板管理' : '关注，有新进展时提示'}
+              title={following ? t('followedBtn') : t('followBtn')}
             >
-              {following ? '✦ 已关注' : '☆ 关注'}
+              {following ? t('followedBtn') : t('followBtn')}
             </button>
           )}
           <button
             className={`${styles.unreadBtn} ${unreadOnly ? styles.unreadActive : ''}`}
             onClick={toggleUnreadOnly}
-            title="只显示未读新闻"
+            title={t("onlyUnread")}
           >
             未读
           </button>
@@ -126,18 +126,18 @@ export function NewsPanel() {
 
       <div className={styles.filters}>
         {([
-          { key: 'ALL', label: '全部' },
-          { key: 'TECH', label: '科技' },
-          { key: 'ECONOMY', label: '经济' },
-          { key: 'ENERGY', label: '能源' },
-          { key: 'POLITICS', label: '政治' },
-          { key: 'HEALTH', label: '卫生' },
-          { key: 'DEFENSE', label: '防务' },
-          { key: 'DISASTER', label: '灾害' },
-          { key: 'JUSTICE', label: '司法' },
-          { key: 'SPORTS', label: '体育' },
-          { key: 'ENTERTAINMENT', label: '娱乐' },
-          { key: 'GENERAL', label: '综合' },
+          { key: 'ALL', label: t('fAll') },
+          { key: 'TECH', label: t('fTech') },
+          { key: 'ECONOMY', label: t('fEconomy') },
+          { key: 'ENERGY', label: t('fEnergy') },
+          { key: 'POLITICS', label: t('fPolitics') },
+          { key: 'HEALTH', label: t('fHealth') },
+          { key: 'DEFENSE', label: t('fDefense') },
+          { key: 'DISASTER', label: t('fDisaster') },
+          { key: 'JUSTICE', label: t('fJustice') },
+          { key: 'SPORTS', label: t('fSports') },
+          { key: 'ENTERTAINMENT', label: t('fEntertainment') },
+          { key: 'GENERAL', label: t('fGeneral') },
         ] as const).map(({ key, label }) => (
           <button
             key={key}
@@ -151,10 +151,10 @@ export function NewsPanel() {
 
       <div className={styles.filters}>
         {([
-          { key: 'ALL', label: '全部' },
-          { key: 'CRIT', label: '危急' },
-          { key: 'WARN', label: '警告' },
-          { key: 'STBL', label: '稳定' },
+          { key: 'ALL', label: t('fAll') },
+          { key: 'CRIT', label: t('sevCrit') },
+          { key: 'WARN', label: t('sevWarn') },
+          { key: 'STBL', label: t('sevStbl') },
         ] as const).map(({ key, label }) => (
           <button
             key={key}

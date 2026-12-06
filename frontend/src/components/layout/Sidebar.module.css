@@ -445,20 +445,21 @@
   pointer-events: none;
   position: absolute;
   inset: 0;
-  background: rgba(10, 12, 14, 0.55);
-  mask-image: url('/deco/contour-lines.png'), linear-gradient(transparent calc(100% - 96px), #000 calc(100% - 20px));
-  mask-size: auto 96px, 100% 100%;
+  /* 等高线用比底色更亮的灰绘制（暗色上叠暗色 = 不可见），微弱冷灰保持终端感又看得清 */
+  background: rgba(158, 168, 178, 0.15);
+  mask-image: url('/deco/contour-lines.png'), linear-gradient(transparent calc(100% - 128px), #000 calc(100% - 16px));
+  mask-size: auto 128px, 100% 100%;
   mask-repeat: repeat, no-repeat;
   mask-position: 0 100%, 0 0;
   mask-composite: intersect;
-  -webkit-mask-image: url('/deco/contour-lines.png'), linear-gradient(transparent calc(100% - 96px), #000 calc(100% - 20px));
-  -webkit-mask-size: auto 96px, 100% 100%;
+  -webkit-mask-image: url('/deco/contour-lines.png'), linear-gradient(transparent calc(100% - 128px), #000 calc(100% - 16px));
+  -webkit-mask-size: auto 128px, 100% 100%;
   -webkit-mask-repeat: repeat, no-repeat;
   -webkit-mask-position: 0 100%, 0 0;
   -webkit-mask-composite: source-in;
 }
 
-/* 亮色主题：底部等高线装饰用浅色遮罩 */
+/* 亮色主题：底部等高线装饰用深灰线条 */
 :global([data-theme='light']) .shellDeco {
-  background: rgba(240, 240, 236, 0.6);
+  background: rgba(70, 74, 70, 0.16);
 }

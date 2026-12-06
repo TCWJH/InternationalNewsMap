@@ -454,22 +454,22 @@ export function WorldMap() {
   useEffect(() => {
     if (!chartInstance) return;
 
-    // 当前着色模式下该国的数值说明
+    // 当前着色模式下该国的数值说明（随界面语言切换）
     const buildModeLine = (riskData: { riskScore: number; newsCount: number } | undefined, layer: { population?: number; gdpBillions?: number } | undefined): string => {
       switch (riskMapMode) {
         case 'heatmap':
-          return riskData && riskData.riskScore > 0 ? `RISK SCORE: ${Math.round(riskData.riskScore)}` : 'RISK SCORE: --';
+          return riskData && riskData.riskScore > 0 ? t('modeRisk', { v: Math.round(riskData.riskScore) }) : t('modeRisk', { v: '--' });
         case 'density':
-          return `NEWS DENSITY: ${riskData?.newsCount ?? 0}`;
+          return t('modeDensity', { v: riskData?.newsCount ?? 0 });
         case 'population': {
           const pop = layer?.population;
-          if (!pop) return 'POPULATION: --';
-          return pop >= 1e8 ? `POPULATION: ${(pop / 1e8).toFixed(1)}亿` : `POPULATION: ${(pop / 1e4).toFixed(0)}万`;
+          if (!pop) return t('modePopulation', { v: '--' });
+          return pop >= 1e8 ? t('modePopulation', { v: `${(pop / 1e8).toFixed(1)}亿` }) : t('modePopulation', { v: `${(pop / 1e4).toFixed(0)}万` });
         }
         case 'gdp': {
           const gdp = layer?.gdpBillions;
-          if (!gdp) return 'GDP: --';
-          return gdp >= 1000 ? `GDP: $${(gdp / 1000).toFixed(1)}T` : `GDP: $${Math.round(gdp)}B`;
+          if (!gdp) return t('modeGdp', { v: '--' });
+          return gdp >= 1000 ? t('modeGdp', { v: `$${(gdp / 1000).toFixed(1)}T` }) : t('modeGdp', { v: `$${Math.round(gdp)}B` });
         }
         default:
           return '';
@@ -512,7 +512,7 @@ export function WorldMap() {
         name: nameEnByKey.get(contKey) ?? contKey.toUpperCase(),
         nameCn: continents[contKey]?.name ?? contKey,
         count: total,
-        modeLine: `REGIONS: ${covered}`,
+        modeLine: t('modeRegions', { v: covered }),
         color: continentColors[contKey],
         isContinent: true,
       });
@@ -599,7 +599,7 @@ export function WorldMap() {
         console.warn('[WorldMap] Hover cleanup error:', e);
       }
     };
-  }, [chartInstance, riskMapData, layerData, riskMapMode, newsMap, countryToContinentMap]);
+  }, [chartInstance, riskMapData, layerData, riskMapMode, newsMap, countryToContinentMap, t]);
 
   // 国家筹码条：当前大洲内有新闻的国家按条数降序（解决欧洲小国难点中）
   const displayContinentKey = currentContinent?.key ?? roamContinent;
@@ -651,7 +651,7 @@ export function WorldMap() {
               </button>
             </>
           ) : (
-            <span className={styles.loadingText}>Loading map data...</span>
+            <span className={styles.loadingText}>{t('loadingMap')}</span>
           )}
         </div>
       )}
@@ -673,11 +673,11 @@ export function WorldMap() {
       <div className={styles.zoomHud}>
         {(['world', 'continent', 'country'] as const).map((l) => (
           <span key={l} className={`${styles.zoomCell} ${lod === l ? styles.zoomCellActive : ''}`}>
-            {l === 'world' ? 'WORLD' : l === 'continent' ? 'CONTINENT' : 'COUNTRY'}
+            {l === 'world' ? t('hudWorld') : l === 'continent' ? t('hudContinent') : t('hudCountry')}
           </span>
         ))}
         <button className={styles.zoomReset} onClick={handleReset} title={t('resetView')}>
-          RESET
+          {t('hudReset')}
         </button>
       </div>
       {/* 国家筹码条：非 world 层级显示当前大洲有新闻的国家 */}
@@ -697,7 +697,7 @@ export function WorldMap() {
                     selectCountry(name);
                     openNewsPanel();
                   }}
-                  title={`${cn} · ${count} 条新闻`}
+                  title={t('chipsNewsCount', { cn, n: count })}
                 >
                   {cn}
                   <span className={styles.chipCount}>{count}</span>

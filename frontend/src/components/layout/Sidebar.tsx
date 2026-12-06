@@ -135,17 +135,17 @@ export function Sidebar() {
 
   // 分类元数据：全部固定第一、其他固定最后，中间按计数降序（高频分类排前）
   const categoryMeta = [
-    { key: 'TECH', label: '科技动态', sub: 'TECH', icon: <IconCpu /> },
-    { key: 'ECONOMY', label: '经济金融', sub: 'ECONOMY', icon: <IconChart /> },
-    { key: 'ENERGY', label: '能源供应', sub: 'ENERGY', icon: <IconBolt /> },
-    { key: 'POLITICS', label: '政治局势', sub: 'POLITICS', icon: <IconBank /> },
-    { key: 'HEALTH', label: '卫生疫情', sub: 'HEALTH', icon: <IconHealth /> },
-    { key: 'DEFENSE', label: '防务安全', sub: 'DEFENSE', icon: <IconShield /> },
-    { key: 'DISASTER', label: '灾害事故', sub: 'DISASTER', icon: <IconAlert /> },
-    { key: 'JUSTICE', label: '司法法治', sub: 'JUSTICE', icon: <IconScale /> },
-    { key: 'SPORTS', label: '体育赛事', sub: 'SPORTS', icon: <IconTrophy /> },
-    { key: 'ENTERTAINMENT', label: '文娱产业', sub: 'ENTERTAINMENT', icon: <IconTv /> },
-    { key: 'GENERAL', label: '其他', sub: 'GENERAL', icon: <IconHex /> },
+    { key: 'TECH', label: '科技动态', sub: t('subTECH'), icon: <IconCpu /> },
+    { key: 'ECONOMY', label: '经济金融', sub: t('subECONOMY'), icon: <IconChart /> },
+    { key: 'ENERGY', label: '能源供应', sub: t('subENERGY'), icon: <IconBolt /> },
+    { key: 'POLITICS', label: '政治局势', sub: t('subPOLITICS'), icon: <IconBank /> },
+    { key: 'HEALTH', label: '卫生疫情', sub: t('subHEALTH'), icon: <IconHealth /> },
+    { key: 'DEFENSE', label: '防务安全', sub: t('subDEFENSE'), icon: <IconShield /> },
+    { key: 'DISASTER', label: '灾害事故', sub: t('subDISASTER'), icon: <IconAlert /> },
+    { key: 'JUSTICE', label: '司法法治', sub: t('subJUSTICE'), icon: <IconScale /> },
+    { key: 'SPORTS', label: '体育赛事', sub: t('subSPORTS'), icon: <IconTrophy /> },
+    { key: 'ENTERTAINMENT', label: '文娱产业', sub: t('subENTERTAINMENT'), icon: <IconTv /> },
+    { key: 'GENERAL', label: '其他', sub: t('subGENERAL'), icon: <IconHex /> },
   ];
   const categories = useMemo(() => {
     const middle = categoryMeta
@@ -170,29 +170,29 @@ export function Sidebar() {
     antarctica: '南极',
   };
   const viewportItems = [
-    { key: 'GLOBAL', label: t('regionGLOBAL'), sub: 'GLOBAL', icon: <IconCompass /> },
+    { key: 'GLOBAL', label: t('regionGLOBAL'), sub: t('subGlobal'), icon: <IconCompass /> },
     ...Object.entries(continents).map(([key, conf]) => ({
       key,
       label: t(('region' + key[0].toUpperCase() + key.slice(1)) as I18nKey) || conf.name,
-      sub: key.toUpperCase(),
+      sub: t(('sub' + key[0].toUpperCase() + key.slice(1)) as I18nKey),
       icon: <span className={styles.continentGlyph}>{CONTINENT_GLYPHS[key] ?? conf.name.slice(0, 1)}</span>,
     })),
   ];
 
   const terminalItems = [
-    { key: 'brief', label: t('fnBrief'), sub: 'BRIEF', icon: <IconDoc />, active: isBriefingOpen, onClick: toggleBriefing },
-    { key: 'weekly', label: t('fnWeekly'), sub: 'WEEKLY', icon: <IconCalendar />, active: isWeeklyOpen, onClick: toggleWeekly },
-    { key: 'follows', label: t('fnFollows'), sub: 'FOLLOW', icon: <IconStar />, active: isFollowsOpen, onClick: toggleFollows },
-    { key: 'analytics', label: t('fnAnalytics'), sub: 'ANALYTICS', icon: <IconTrend />, active: isAnalyticsOpen, onClick: toggleAnalytics },
-    { key: 'events', label: t('fnEvents'), sub: 'EVENTS', icon: <IconBranch />, active: isEventPanelOpen, onClick: toggleEventPanel },
-    { key: 'notes', label: t('fnNotes'), sub: 'NOTES', icon: <IconPen />, active: isNotesOpen, onClick: toggleNotes },
+    { key: 'brief', label: t('fnBrief'), sub: t('subBrief'), icon: <IconDoc />, active: isBriefingOpen, onClick: toggleBriefing },
+    { key: 'weekly', label: t('fnWeekly'), sub: t('subWeekly'), icon: <IconCalendar />, active: isWeeklyOpen, onClick: toggleWeekly },
+    { key: 'follows', label: t('fnFollows'), sub: t('subFollow'), icon: <IconStar />, active: isFollowsOpen, onClick: toggleFollows },
+    { key: 'analytics', label: t('fnAnalytics'), sub: t('subAnalytics'), icon: <IconTrend />, active: isAnalyticsOpen, onClick: toggleAnalytics },
+    { key: 'events', label: t('fnEvents'), sub: t('subEvents'), icon: <IconBranch />, active: isEventPanelOpen, onClick: toggleEventPanel },
+    { key: 'notes', label: t('fnNotes'), sub: t('subNotes'), icon: <IconPen />, active: isNotesOpen, onClick: toggleNotes },
   ];
 
   return (
     <aside className={`${styles.sidebar} ${isRail ? styles.sidebarRail : ''}`}>
       <nav className={styles.nav}>
         {/* 新闻分类 —— 点击弹出总览覆盖层（显示该分类全部新闻）；主图标 = 报纸（新闻档案的具象标识） */}
-        <Section label={t('groupCategories')} sub="CATEGORIES" icon={<IconNewspaper />} collapsed={collapsed.feed} onToggle={() => toggleSection('feed')}>
+        <Section label={t('groupCategories')} sub={t('subCategories')} icon={<IconNewspaper />} collapsed={collapsed.feed} onToggle={() => toggleSection('feed')}>
           {categories.map(({ key, label, sub, icon, dim }) => (
             <NavLink
               key={key}
@@ -212,7 +212,7 @@ export function Sidebar() {
         {/* 态势等级已并入总览覆盖层（级别筛选条），侧边栏不再单独分组 */}
 
         {/* 区域视角 —— 只弹总览覆盖层，不切换地图视口（地图保持完整世界地图，国家点击仍走右侧面板） */}
-        <Section label={t('groupViewport')} sub="VIEWPORT" icon={<IconCompass />} collapsed={collapsed.viewport} onToggle={() => toggleSection('viewport')}>
+        <Section label={t('groupViewport')} sub={t('subViewport')} icon={<IconCompass />} collapsed={collapsed.viewport} onToggle={() => toggleSection('viewport')}>
           {viewportItems.map(({ key, label, sub, icon }) => (
             <NavLink
               key={key}
@@ -226,7 +226,7 @@ export function Sidebar() {
         </Section>
 
         {/* 终端功能（主图标 = 手机：终端的具象标识） */}
-        <Section label={t('groupTerminal')} sub="TERMINAL" icon={<IconPhone />} collapsed={collapsed.terminal} onToggle={() => toggleSection('terminal')}>
+        <Section label={t('groupTerminal')} sub={t('subTerminal')} icon={<IconPhone />} collapsed={collapsed.terminal} onToggle={() => toggleSection('terminal')}>
           {terminalItems.map(({ key, label, sub, icon, active, onClick }) => (
             <NavLink key={key} icon={icon} label={label} sub={sub} active={active} onClick={onClick} />
           ))}
