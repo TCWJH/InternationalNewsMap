@@ -42,7 +42,7 @@ const zh = {
   collapseSidebar: '收起侧边栏',
   expandSidebar: '展开侧边栏',
   // 新闻分类
-  tagALL: '全部情报',
+  tagALL: '全部新闻',
   tagTECH: '科技动态',
   tagECONOMY: '经济金融',
   tagENERGY: '能源供应',
