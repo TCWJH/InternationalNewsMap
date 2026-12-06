@@ -66,6 +66,8 @@ export function chartTheme(t: ThemeMode) {
       mapArea: '#d2d2ca',
       mapBorder: '#ababa3',
       mapHover: '#b8960c',
+      // 地图标签描边：亮色下用浅色晕（暗字+白晕）避免黑块
+      mapLabelBorder: 'rgba(255, 255, 255, 0.9)',
     };
   }
   return {
@@ -76,8 +78,10 @@ export function chartTheme(t: ThemeMode) {
     axisLabel: '#484f58',
     tooltipBg: '#1f1f1f',
     tooltipBorder: '#2b3136',
-    mapArea: '#232326',
-    mapBorder: '#3a3a40',
-    mapHover: '#f2cc00',
-  };
+      mapArea: '#232326',
+      mapBorder: '#3a3a40',
+      mapHover: '#f2cc00',
+      // 地图标签描边：暗色下用黑色晕（亮字+黑晕）
+      mapLabelBorder: 'rgba(0, 0, 0, 0.8)',
+    };
 }

@@ -203,7 +203,7 @@ export function WorldMap() {
           show: labelShow,
           fontSize: region.label?.fontSize ?? 10,
           color: ct.textPrimary,
-          textBorderColor: 'rgba(0, 0, 0, 0.8)',
+          textBorderColor: ct.mapLabelBorder,
           textBorderWidth: 2,
         },
       };
@@ -233,7 +233,7 @@ export function WorldMap() {
           show: lod === 'country',
           fontSize: 10,
           color: ct.textPrimary,
-          textBorderColor: 'rgba(0, 0, 0, 0.8)',
+          textBorderColor: ct.mapLabelBorder,
           textBorderWidth: 2,
         },
         itemStyle: {
@@ -271,7 +271,7 @@ export function WorldMap() {
             fontSize: 13,
             color: ct.textPrimary,
             fontWeight: 'bold',
-            textBorderColor: 'rgba(0, 0, 0, 0.8)',
+            textBorderColor: ct.mapLabelBorder,
             textBorderWidth: 4,
           },
         },
