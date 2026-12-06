@@ -166,24 +166,24 @@
   color: var(--text-muted);
 }
 
-/* ---- 缩放层级指示器（右下角：三格 mono 指示灯 + 复位按钮） ---- */
+/* ---- 缩放层级指示器（左上角：三格 mono 指示灯 + 复位按钮；原右下角会被新闻面板遮挡） ---- */
 .zoomHud {
   position: absolute;
-  right: 12px;
-  bottom: 12px;
+  left: 12px;
+  top: 12px;
   z-index: var(--z-panel);
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 5px;
   user-select: none;
 }
 
 .zoomCell {
   font-family: var(--font-mono);
-  font-size: 9px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.1em;
-  padding: 3px 8px;
+  padding: 7px 13px;
   color: var(--text-muted);
   background: var(--bg-secondary);
   border: 1px solid var(--border-primary);
@@ -202,11 +202,11 @@
 
 .zoomReset {
   font-family: var(--font-mono);
-  font-size: 9px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.1em;
-  padding: 3px 8px;
-  margin-left: 4px;
+  padding: 7px 13px;
+  margin-left: 5px;
   color: var(--text-muted);
   background: var(--bg-secondary);
   border: 1px solid var(--border-primary);

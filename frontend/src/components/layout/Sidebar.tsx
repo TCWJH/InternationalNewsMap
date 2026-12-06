@@ -3,10 +3,11 @@ import type { ReactNode } from 'react';
 import { useUiStore } from '@/stores/uiStore';
 import { useAllNews } from '@/hooks/useNewsData';
 import { continents } from '@/data/continents';
+import { useT, type I18nKey } from '@/i18n';
 import {
   IconGlobe, IconCpu, IconChart, IconBolt, IconBank, IconHealth,
   IconShield, IconAlert, IconScale, IconTrophy, IconTv, IconHex,
-  IconCompass,
+  IconCompass, IconPhone, IconNewspaper,
   IconDoc, IconCalendar, IconStar, IconTrend, IconBranch, IconChevron,
 } from './sidebarIcons';
 import styles from './Sidebar.module.css';
@@ -97,6 +98,7 @@ export function Sidebar() {
   const isWeeklyOpen = useUiStore((s) => s.isWeeklyOpen);
   const toggleWeekly = useUiStore((s) => s.toggleWeekly);
   const openOverview = useUiStore((s) => s.openOverview);
+  const t = useT();
 
   // 分组折叠状态：新闻分类默认展开，其余三组默认收起（分层次浏览）
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({
@@ -148,36 +150,46 @@ export function Sidebar() {
       .filter((c) => c.key !== 'GENERAL')
       .sort((a, b) => counts[b.key] - counts[a.key]);
     return [
-      { key: 'ALL', label: '全部情报', sub: 'ALL', icon: <IconGlobe />, dim: false },
-      ...middle.map((c) => ({ ...c, dim: false })),
-      { ...categoryMeta.find((c) => c.key === 'GENERAL')!, dim: true },
+      { key: 'ALL', label: t('tagALL'), sub: 'ALL', icon: <IconGlobe />, dim: false },
+      ...middle.map((c) => ({ ...c, label: t(('tag' + c.key) as I18nKey), dim: false })),
+      { ...categoryMeta.find((c) => c.key === 'GENERAL')!, label: t('tagGENERAL'), dim: true },
     ];
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [counts.ALL, counts.TECH, counts.ECONOMY, counts.ENERGY, counts.POLITICS, counts.HEALTH, counts.DEFENSE, counts.DISASTER, counts.JUSTICE, counts.SPORTS, counts.ENTERTAINMENT, counts.GENERAL]);
+  }, [counts.ALL, counts.TECH, counts.ECONOMY, counts.ENERGY, counts.POLITICS, counts.HEALTH, counts.DEFENSE, counts.DISASTER, counts.JUSTICE, counts.SPORTS, counts.ENTERTAINMENT, counts.GENERAL, t]);
 
+  // 区域视角大洲代表字（罗盘图标 → 名字代表字，与"缩放栏图表改代表字"反馈一致）
+  const CONTINENT_GLYPHS: Record<string, string> = {
+    asia: '亚',
+    europe: '欧',
+    africa: '非',
+    northamerica: '北美',
+    southamerica: '南美',
+    oceania: '洋',
+    antarctica: '南极',
+  };
   const viewportItems = [
-    { key: 'GLOBAL', label: '全球视图', sub: 'GLOBAL', icon: <IconCompass /> },
+    { key: 'GLOBAL', label: t('regionGLOBAL'), sub: 'GLOBAL', icon: <IconCompass /> },
     ...Object.entries(continents).map(([key, conf]) => ({
       key,
-      label: conf.name,
+      label: t(('region' + key[0].toUpperCase() + key.slice(1)) as I18nKey) || conf.name,
       sub: key.toUpperCase(),
-      icon: <IconCompass />,
+      icon: <span className={styles.continentGlyph}>{CONTINENT_GLYPHS[key] ?? conf.name.slice(0, 1)}</span>,
     })),
   ];
 
   const terminalItems = [
-    { key: 'brief', label: '今日简报', sub: 'BRIEF', icon: <IconDoc />, active: isBriefingOpen, onClick: toggleBriefing },
-    { key: 'weekly', label: '每周简报', sub: 'WEEKLY', icon: <IconCalendar />, active: isWeeklyOpen, onClick: toggleWeekly },
-    { key: 'follows', label: '关注订阅', sub: 'FOLLOW', icon: <IconStar />, active: isFollowsOpen, onClick: toggleFollows },
-    { key: 'analytics', label: '数据分析', sub: 'ANALYTICS', icon: <IconTrend />, active: isAnalyticsOpen, onClick: toggleAnalytics },
-    { key: 'events', label: '事件脉络', sub: 'EVENTS', icon: <IconBranch />, active: isEventPanelOpen, onClick: toggleEventPanel },
+    { key: 'brief', label: t('fnBrief'), sub: 'BRIEF', icon: <IconDoc />, active: isBriefingOpen, onClick: toggleBriefing },
+    { key: 'weekly', label: t('fnWeekly'), sub: 'WEEKLY', icon: <IconCalendar />, active: isWeeklyOpen, onClick: toggleWeekly },
+    { key: 'follows', label: t('fnFollows'), sub: 'FOLLOW', icon: <IconStar />, active: isFollowsOpen, onClick: toggleFollows },
+    { key: 'analytics', label: t('fnAnalytics'), sub: 'ANALYTICS', icon: <IconTrend />, active: isAnalyticsOpen, onClick: toggleAnalytics },
+    { key: 'events', label: t('fnEvents'), sub: 'EVENTS', icon: <IconBranch />, active: isEventPanelOpen, onClick: toggleEventPanel },
   ];
 
   return (
     <aside className={`${styles.sidebar} ${isRail ? styles.sidebarRail : ''}`}>
       <nav className={styles.nav}>
-        {/* 新闻分类 —— 点击弹出总览覆盖层（显示该分类全部新闻） */}
-        <Section label="新闻分类" sub="CATEGORIES" icon={<IconGlobe />} collapsed={collapsed.feed} onToggle={() => toggleSection('feed')}>
+        {/* 新闻分类 —— 点击弹出总览覆盖层（显示该分类全部新闻）；主图标 = 报纸（新闻档案的具象标识） */}
+        <Section label={t('groupCategories')} sub="CATEGORIES" icon={<IconNewspaper />} collapsed={collapsed.feed} onToggle={() => toggleSection('feed')}>
           {categories.map(({ key, label, sub, icon, dim }) => (
             <NavLink
               key={key}
@@ -197,7 +209,7 @@ export function Sidebar() {
         {/* 态势等级已并入总览覆盖层（级别筛选条），侧边栏不再单独分组 */}
 
         {/* 区域视角 —— 只弹总览覆盖层，不切换地图视口（地图保持完整世界地图，国家点击仍走右侧面板） */}
-        <Section label="区域视角" sub="VIEWPORT" icon={<IconCompass />} collapsed={collapsed.viewport} onToggle={() => toggleSection('viewport')}>
+        <Section label={t('groupViewport')} sub="VIEWPORT" icon={<IconCompass />} collapsed={collapsed.viewport} onToggle={() => toggleSection('viewport')}>
           {viewportItems.map(({ key, label, sub, icon }) => (
             <NavLink
               key={key}
@@ -210,8 +222,8 @@ export function Sidebar() {
           ))}
         </Section>
 
-        {/* 终端功能 */}
-        <Section label="终端功能" sub="TERMINAL" icon={<IconTrend />} collapsed={collapsed.terminal} onToggle={() => toggleSection('terminal')}>
+        {/* 终端功能（主图标 = 手机：终端的具象标识） */}
+        <Section label={t('groupTerminal')} sub="TERMINAL" icon={<IconPhone />} collapsed={collapsed.terminal} onToggle={() => toggleSection('terminal')}>
           {terminalItems.map(({ key, label, sub, icon, active, onClick }) => (
             <NavLink key={key} icon={icon} label={label} sub={sub} active={active} onClick={onClick} />
           ))}
@@ -222,7 +234,7 @@ export function Sidebar() {
       <button
         className={styles.railToggle}
         onClick={() => setIsRail((v) => !v)}
-        title={isRail ? '展开侧边栏 EXPAND' : '收起侧边栏 COLLAPSE'}
+        title={isRail ? t('expandSidebar') : t('collapseSidebar')}
       >
         <span className={styles.railToggleIcon} style={{ transform: isRail ? 'rotate(180deg)' : 'none' }}>
           <IconChevron />

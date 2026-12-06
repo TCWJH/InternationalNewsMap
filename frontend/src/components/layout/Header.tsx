@@ -4,6 +4,7 @@ import { useNewsStore } from '@/stores/newsStore';
 import { useMapStore } from '@/stores/mapStore';
 import { useAuthStore } from '@/stores/authStore';
 import { useThemeStore } from '@/stores/themeStore';
+import { useT } from '@/i18n';
 import { UserDropdown } from '@/components/auth/UserDropdown';
 import { useBriefing } from '@/hooks/useBriefing';
 import { useReadStore } from '@/stores/readStore';
@@ -20,6 +21,7 @@ export function Header() {
   const toggleBriefing = useUiStore((s) => s.toggleBriefing);
   const toggleBookmarkCenter = useUiStore((s) => s.toggleBookmarkCenter);
   const bookmarkCount = useNewsStore((s) => s.bookmarkedIds.size);
+  const toggleSettings = useUiStore((s) => s.toggleSettings);
   const openOverview = useUiStore((s) => s.openOverview);
   const selectCountry = useMapStore((s) => s.selectCountry);
   // 亮/暗主题：订阅 theme 触发图标重渲染，toggle 持久化到 localStorage
@@ -27,6 +29,7 @@ export function Header() {
   const toggleTheme = useThemeStore((s) => s.toggle);
   const { data: briefing } = useBriefing();
   const readNews = useReadStore((s) => s.readNews);
+  const t = useT();
 
   // 简报里尚未读过的条数（点过详情即算已读；直接比对 readNews 使其成为真实依赖）
   const briefingUnread = useMemo(() => {
@@ -73,7 +76,7 @@ export function Header() {
         <span className={styles.searchIcon}>⌕</span>
         <input
           type="text"
-          placeholder="搜索条目：新闻、国家、分类..."
+          placeholder={t('searchPlaceholder')}
           value={searchInput}
           onChange={(e) => setSearchInput(e.target.value)}
           onKeyDown={handleKeyDown}
@@ -86,25 +89,25 @@ export function Header() {
         <button
           className={styles.iconBtn}
           onClick={() => { selectCountry('GLOBAL'); openOverview({ mode: 'region', key: 'GLOBAL' }); }}
-          title="全球流：无法归属单一国家的新闻（美联储降息、OpenAI 发模型、国际油价等）"
+          title={t('globalFeed')}
         >
           ◍
         </button>
-        <button className={styles.iconBtn} onClick={togglePlayback} title="历史回放">
+        <button className={styles.iconBtn} onClick={togglePlayback} title={t('playback')}>
           ⏪
         </button>
-        <button className={styles.iconBtn} onClick={toggleBriefing} title="每日简报">
+        <button className={styles.iconBtn} onClick={toggleBriefing} title={t('dailyBriefing')}>
           ▤
           {briefingUnread > 0 && <span className={styles.iconDot}>{briefingUnread > 99 ? '99+' : briefingUnread}</span>}
         </button>
-        <button className={styles.iconBtn} onClick={toggleBookmarkCenter} title="收藏中心">
+        <button className={styles.iconBtn} onClick={toggleBookmarkCenter} title={t('bookmarkCenter')}>
           ☆
           {bookmarkCount > 0 && <span className={styles.iconDot}>{bookmarkCount > 99 ? '99+' : bookmarkCount}</span>}
         </button>
         <button
           className={styles.iconBtn}
           onClick={toggleTheme}
-          title={theme === 'dark' ? '切换亮色主题' : '切换暗色主题'}
+          title={theme === 'dark' ? t('toggleTheme') : t('toggleThemeDark')}
         >
           {theme === 'dark' ? '☾' : '☀'}
         </button>
@@ -114,11 +117,31 @@ export function Header() {
         <span className={styles.clock}>{clock}</span>
       </div>
 
+      {/* 设置入口（齿轮）：时间与登录之间，打开偏好设置覆盖层（语言/主题） */}
+      <div className={styles.userSection}>
+        <button className={styles.iconBtn} onClick={toggleSettings} title={t('settings')}>
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden
+          >
+            <circle cx="12" cy="12" r="3" />
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+          </svg>
+        </button>
+      </div>
+
       <div className={styles.userSection}>
         {isAuthenticated ? (
           <UserDropdown />
         ) : (
-          <button className={styles.loginBtn} onClick={openLogin} title="登录">
+          <button className={styles.loginBtn} onClick={openLogin} title={t('login')}>
             <svg
               className={styles.loginIcon}
               width="15"
@@ -134,7 +157,7 @@ export function Header() {
               <circle cx="12" cy="7.5" r="4" />
               <path d="M4.5 20.5c0-3.8 3.4-6.3 7.5-6.3s7.5 2.5 7.5 6.3" />
             </svg>
-            <span>登录</span>
+            <span>{t('login')}</span>
           </button>
         )}
       </div>

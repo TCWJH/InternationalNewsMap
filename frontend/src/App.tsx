@@ -18,6 +18,7 @@ import '@/styles/global.css';
 const DashboardPage = lazy(() => import('@/pages/DashboardPage').then((m) => ({ default: m.DashboardPage })));
 const AdminPage = lazy(() => import('@/pages/AdminPage').then((m) => ({ default: m.AdminPage })));
 const ProfilePage = lazy(() => import('@/pages/ProfilePage').then((m) => ({ default: m.ProfilePage })));
+const SettingsOverlay = lazy(() => import('@/components/layout/SettingsOverlay').then((m) => ({ default: m.SettingsOverlay })));
 
 function ProtectedRoute({ children, requireAdmin = false }: { children: React.ReactNode; requireAdmin?: boolean }) {
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
@@ -93,6 +94,8 @@ function AppContent() {
           ui.closeSearch();
         } else if (ui.isNewsDetailOpen) {
           ui.closeNewsDetail();
+        } else if (ui.isSettingsOpen) {
+          ui.closeSettings();
         } else if (ui.overview) {
           ui.closeOverview();
         } else if (ui.isBookmarkCenterOpen) {
@@ -153,6 +156,11 @@ function AppContent() {
       <LoginOverlay />
       <SearchOverlay />
       <NewsDetail />
+      {splashVisible ? null : (
+        <Suspense fallback={null}>
+          <SettingsOverlay />
+        </Suspense>
+      )}
       <Toast />
     </>
   );

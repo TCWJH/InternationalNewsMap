@@ -1,6 +1,6 @@
-/* eslint-disable react-hooks/refs -- 视角保持模式：viewRef/viewKeyRef 在 georoam 事件处理器中写入，
+/* eslint-disable react-hooks/refs, react-hooks/immutability -- 视角保持模式：viewRef/viewKeyRef/lodRef 在事件处理器中写入，
    在 option 构建时读取以还原用户当前 zoom/center（避免 regions/LOD 更新触发 re-setOption 时视角被打回预设）。
-   ref 只在事件回调中写入、渲染期只读，时序安全。 */
+   ref 只在事件回调/渲染同步中写入、渲染期只读，时序安全。 */
 import { useEffect, useRef, useState, useMemo } from 'react';
 import { useECharts, echarts } from '@/hooks/useECharts';
 import { useMapStore } from '@/stores/mapStore';
@@ -10,6 +10,7 @@ import { useAllNews } from '@/hooks/useNewsData';
 import { useThemeStore, chartTheme } from '@/stores/themeStore';
 import { continentScatterData, continents } from '@/data/continents';
 import { normalizeCountryName } from '@/data/countryAliases';
+import { useT, type I18nKey } from '@/i18n';
 import type { EChartsOption } from 'echarts';
 import styles from './WorldMap.module.css';
 
@@ -71,6 +72,7 @@ export function WorldMap() {
   const countryToContinentMap = useMapStore((s) => s.countryToContinentMap);
 
   const openNewsPanel = useUiStore((s) => s.openNewsPanel);
+  const t = useT();
 
   const { data: riskMap } = useRiskMap();
   const { data: layers } = useLayers();
@@ -292,6 +294,12 @@ export function WorldMap() {
         const center = (geo0.center as [number, number] | undefined) ?? [0, 10];
         viewRef.current = { zoom, center };
         const nextLod: LodLevel = zoom < LOD_WORLD_MAX ? 'world' : zoom < LOD_CONTINENT_MAX ? 'continent' : 'country';
+        // 层级回落到 world 时清除情报框（WORLD 层级不显示国家情报）
+        if (nextLod === 'world' && lodRef.current !== 'world') {
+          popupCountryRef.current = null;
+          setPopupPos(null);
+          setPopupData(null);
+        }
         setLod((prev) => (prev === nextLod ? prev : nextLod));
         const contKey = nearestContinentKey(center);
         setRoamContinent((prev) => (prev === contKey ? prev : contKey));
@@ -324,6 +332,9 @@ export function WorldMap() {
         const p = params as { componentType?: string; name?: string };
         // 大洲标签仅作视觉标识：scatter 已全局 silent，不响应点击、不跳转、无位移动画
         if (p.componentType !== 'geo' || !p.name) return;
+        // 仅在放大到国家名显现的层级（CONTINENT/COUNTRY）才可选中国家查看信息；
+        // WORLD 层级（只见大洲名）点击国家无效，避免误触。
+        if (lod === 'world') return;
 
         const normalized = normalizeCountryName(p.name);
         // 点击国家 = 先平滑滑动到该国，再打开新闻面板（类似原点击大洲的位移动画）
@@ -360,9 +371,13 @@ export function WorldMap() {
         console.warn('[WorldMap] Cleanup error:', e);
       }
     };
-  }, [chartInstance, countryCenters, selectCountry, openNewsPanel]);
+  }, [chartInstance, countryCenters, selectCountry, openNewsPanel, lod]);
 
-  // 鼠标悬浮显示 popup（所有层级可用：world 层级即可预览国家情报）
+  // 鼠标悬浮显示 popup：仅在放大到国家名显现的层级（CONTINENT/COUNTRY）启用，
+  // WORLD 层级只见大洲名，不弹国家情报框（渲染受 lod 条件兜底，见下方 popup 渲染）。
+  const lodRef = useRef(lod);
+  lodRef.current = lod;
+
   useEffect(() => {
     if (!chartInstance) return;
 
@@ -412,6 +427,8 @@ export function WorldMap() {
           event?: { offsetX?: number; offsetY?: number };
         };
         if (p.componentType !== 'geo' || !p.name) return;
+        // WORLD 层级（大洲名阶段）不显示国家情报框
+        if (lodRef.current === 'world') return;
         setDataForCountry(p.name);
         const ev = p.event;
         if (ev?.offsetX == null || ev.offsetY == null || !containerRef.current) return;
@@ -511,32 +528,34 @@ export function WorldMap() {
         </div>
       )}
       <div
-        className={`${styles.popup} ${popupPos ? styles.visible : ''} ${popupPos?.flipX ? styles.popupFlipX : ''} ${popupPos?.flipY ? styles.popupFlipY : ''}`}
+        className={`${styles.popup} ${popupPos && lod !== 'world' ? styles.visible : ''} ${popupPos?.flipX ? styles.popupFlipX : ''} ${popupPos?.flipY ? styles.popupFlipY : ''}`}
         style={{ left: popupPos?.x ?? 0, top: popupPos?.y ?? 0 }}
       >
         <div className={styles.popupName}>{popupData?.name}</div>
         {popupData?.nameCn && <div className={styles.popupCn}>{popupData.nameCn}</div>}
-        <div className={styles.popupCount}>{popupData?.count ?? 0} 条新闻</div>
+        <div className={styles.popupCount}>{t('mapNewsCount', { n: popupData?.count ?? 0 })}</div>
         {popupData?.modeLine && (
           <div className={styles.popupMode}>{popupData.modeLine}</div>
         )}
-        <div className={styles.popupHint}>点击查看该国新闻 →</div>
+        <div className={styles.popupHint}>{t('mapClickHint')}</div>
       </div>
-      {/* 缩放层级指示器：WORLD / CONTINENT / COUNTRY 三格 + 复位 */}
+      {/* 缩放层级指示器：WORLD / CONTINENT / COUNTRY 三格 + 复位（左上角，避免被右侧新闻面板遮挡） */}
       <div className={styles.zoomHud}>
         {(['world', 'continent', 'country'] as const).map((l) => (
           <span key={l} className={`${styles.zoomCell} ${lod === l ? styles.zoomCellActive : ''}`}>
             {l === 'world' ? 'WORLD' : l === 'continent' ? 'CONTINENT' : 'COUNTRY'}
           </span>
         ))}
-        <button className={styles.zoomReset} onClick={handleReset} title="复位到全球视角">
+        <button className={styles.zoomReset} onClick={handleReset} title={t('resetView')}>
           RESET
         </button>
       </div>
       {/* 国家筹码条：非 world 层级显示当前大洲有新闻的国家 */}
       {lod !== 'world' && displayContinentKey && chipItems.length > 0 && (
         <div className={styles.chipBar}>
-          <span className={styles.chipBarLabel}>{continents[displayContinentKey]?.name ?? ''}</span>
+          <span className={styles.chipBarLabel}>
+            {t(('region' + displayContinentKey[0].toUpperCase() + displayContinentKey.slice(1)) as I18nKey)}
+          </span>
           <div className={styles.chipTrack}>
             {chipItems.map(([name, count]) => {
               const cn = riskMapData[name]?.nameCn || layerData[name]?.nameCn || name;
@@ -566,11 +585,12 @@ export function WorldMap() {
 
 /** 着色模式图例：随 heatmap/density/population/gdp 模式切换显示对应色带 */
 function MapLegend({ mode }: { mode: string }) {
+  const t = useT();
   if (mode === 'population' || mode === 'gdp') {
     const isPop = mode === 'population';
     return (
       <div className={styles.legend}>
-        <div className={styles.legendTitle}>{isPop ? 'POPULATION / 人口规模' : 'GDP / 经济规模'}</div>
+        <div className={styles.legendTitle}>{isPop ? t('legendPopulation') : t('legendGdp')}</div>
         <div
           className={styles.legendBar}
           style={{
@@ -603,7 +623,7 @@ function MapLegend({ mode }: { mode: string }) {
   return (
     <div className={styles.legend}>
       <div className={styles.legendTitle}>
-        {mode === 'heatmap' ? 'RISK / 风险等级' : 'DENSITY / 新闻密度'}
+        {mode === 'heatmap' ? t('legendRisk') : t('legendDensity')}
       </div>
       <div className={styles.legendSwatches}>
         {items.map((it) => (

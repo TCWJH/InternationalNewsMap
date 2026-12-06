@@ -128,6 +128,12 @@ export const IconCompass = () => (
 );
 
 /* ---- 终端功能 ---- */
+export const IconPhone = () => (
+  <Base>
+    <rect x="7" y="2.5" width="10" height="19" rx="2" />
+    <path d="M10.5 5.5h3M10.5 18.5h3" />
+  </Base>
+);
 export const IconDoc = () => (
   <Base>
     <path d="M6.5 3h7.5l3.5 3.5V21h-11V3z" />
@@ -164,5 +170,14 @@ export const IconBranch = () => (
 export const IconChevron = (props: SVGProps<SVGSVGElement>) => (
   <Base width="14" height="14" {...props}>
     <path d="M6 9l6 6 6-6" />
+  </Base>
+);
+
+/* ---- 分组主图标 ---- */
+export const IconNewspaper = () => (
+  <Base>
+    <rect x="3.5" y="4.5" width="14" height="15" rx="1" />
+    <path d="M17.5 8h2a1 1 0 0 1 1 1v8.5a2 2 0 0 1-2 2H5.5" />
+    <path d="M7 8.5h7M7 11.5h7M7 14.5h4" />
   </Base>
 );

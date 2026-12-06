@@ -28,7 +28,7 @@
   display: none;
 }
 
-/* Rail 模式：分组标题换为分组图标（三个分组可辨识） */
+/* Rail 模式：分组标题换为分组图标（报纸/罗盘/手机徽章，与条目细线副图标一眼区分） */
 .sectionRailIcon {
   display: none;
 }
@@ -37,9 +37,24 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 22px;
-  height: 22px;
+  width: 30px;
+  height: 30px;
   color: var(--accent-primary);
+  background: var(--bg-tertiary);
+  border: 1px solid var(--accent-primary);
+  box-shadow: 0 0 8px rgba(242, 204, 0, 0.12);
+}
+
+.sidebarRail .sectionRailIcon svg {
+  width: 17px;
+  height: 17px;
+}
+
+/* Rail 模式：副图标（条目）统一缩小降权，让主图标徽章层级更高 */
+.sidebarRail .linkIcon {
+  width: 16px;
+  height: 16px;
+  opacity: 0.9;
 }
 
 .sidebarRail .sectionHeader {
@@ -401,6 +416,17 @@
 .linkDim:hover,
 .linkDim.linkActive {
   opacity: 1;
+}
+
+/* 区域视角大洲代表字图标（亚 / 欧 / 北美 / 洋…）：代替罗盘，收起后仍可一眼辨识 */
+.continentGlyph {
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  user-select: none;
 }
 
 /* 态势色点 */
