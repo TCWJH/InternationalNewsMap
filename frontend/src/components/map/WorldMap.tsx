@@ -69,6 +69,12 @@ export function WorldMap() {
   const viewRef = useRef<{ zoom: number; center: [number, number] } | null>(null);
   // 自定义边界拖拽的状态：拖拽起点像素 / 起点中心 / 每像素经纬度增量
   const panRef = useRef<{ startX: number; startY: number; center: [number, number]; lonPerPx: number; latPerPx: number } | null>(null);
+  // 拖拽流畅性：最新待应用中心点 + rAF 句柄 + 拖拽中标记（抑制悬浮情报框的重渲染）
+  const pendingCenterRef = useRef<[number, number] | null>(null);
+  const panRafRef = useRef<number | null>(null);
+  const draggingRef = useRef(false);
+  // 滚轮 georoam 合帧句柄
+  const roamRafRef = useRef<number | null>(null);
   const viewKeyRef = useRef('');
 
   const isGlobalView = useMapStore((s) => s.isGlobalView);
@@ -145,9 +151,11 @@ export function WorldMap() {
     if (layers) useMapStore.getState().setLayerData(layers);
   }, [layers]);
 
-  // 主题色板：亮暗切换时重建地图底色/描边/文字（订阅 theme 保证 hooks 一致性）
+  // 主题色板：亮暗切换时重建地图底色/描边/文字（订阅 theme 保证 hooks 一致性）。
+  // 关键：必须 useMemo —— chartTheme 每次调用返回新对象，若直接用作 option useMemo 的依赖，
+  // 任何无关 setState（如情报框位置更新）都会使 option 重建 → 全量 setOption 重渲染整张地图
   const theme = useThemeStore((s) => s.theme);
-  const ct = chartTheme(theme);
+  const ct = useMemo(() => chartTheme(theme), [theme]);
 
   // 计算热力图颜色
   const getRiskColor = (score: number | null | undefined): string => {
@@ -284,8 +292,11 @@ export function WorldMap() {
           data: continentScatterData,
           symbol: 'circle',
           symbolSize: 140,
-          // 大洲名字仅作视觉标识：始终静默，不拦截国家 hover/点击、不响应点击跳转
+          // 大洲名字仅作视觉标识：始终静默，不拦截国家 hover/点击、不响应点击跳转；
+          // 关闭更新动画——平移/缩放时每次 setOption 都会触发系列重新定位，
+          // 200ms 动画叠加连续 setOption 会造成拖拽拖影与卡顿
           silent: true,
+          animation: false,
           itemStyle: { color: 'transparent', borderColor: 'transparent' },
           label: {
             show: lod === 'world',
@@ -312,26 +323,31 @@ export function WorldMap() {
     if (!chartInstance) return;
 
     const handleRoam = () => {
-      try {
-        const opt = chartInstance.getOption() as { geo?: { zoom?: number; center?: [number, number] }[] };
-        const geo0 = opt.geo?.[0];
-        if (!geo0) return;
-        const zoom = geo0.zoom ?? 1.1;
-        const center = (geo0.center as [number, number] | undefined) ?? [0, 10];
-        viewRef.current = { zoom, center };
-        const nextLod: LodLevel = zoom < LOD_WORLD_MAX ? 'world' : zoom < LOD_CONTINENT_MAX ? 'continent' : 'country';
-        // 层级回落到 world 时清除情报框（WORLD 层级不显示国家情报）
-        if (nextLod === 'world' && lodRef.current !== 'world') {
-          popupCountryRef.current = null;
-          setPopupPos(null);
-          setPopupData(null);
+      // 滚轮缩放高频触发 georoam，getOption() 全量读取成本高：rAF 合帧，每帧最多处理一次
+      if (roamRafRef.current != null) return;
+      roamRafRef.current = requestAnimationFrame(() => {
+        roamRafRef.current = null;
+        try {
+          const opt = chartInstance.getOption() as { geo?: { zoom?: number; center?: [number, number] }[] };
+          const geo0 = opt.geo?.[0];
+          if (!geo0) return;
+          const zoom = geo0.zoom ?? 1.1;
+          const center = (geo0.center as [number, number] | undefined) ?? [0, 10];
+          viewRef.current = { zoom, center };
+          const nextLod: LodLevel = zoom < LOD_WORLD_MAX ? 'world' : zoom < LOD_CONTINENT_MAX ? 'continent' : 'country';
+          // 层级回落到 world 时清除情报框（WORLD 层级不显示国家情报）
+          if (nextLod === 'world' && lodRef.current !== 'world') {
+            popupCountryRef.current = null;
+            setPopupPos(null);
+            setPopupData(null);
+          }
+          setLod((prev) => (prev === nextLod ? prev : nextLod));
+          const contKey = nearestContinentKey(center);
+          setRoamContinent((prev) => (prev === contKey ? prev : contKey));
+        } catch (e) {
+          console.warn('[WorldMap] handleRoam error:', e);
         }
-        setLod((prev) => (prev === nextLod ? prev : nextLod));
-        const contKey = nearestContinentKey(center);
-        setRoamContinent((prev) => (prev === contKey ? prev : contKey));
-      } catch (e) {
-        console.warn('[WorldMap] handleRoam error:', e);
-      }
+      });
     };
 
     try {
@@ -345,6 +361,10 @@ export function WorldMap() {
         chartInstance.off('georoam', handleRoam);
       } catch (e) {
         console.warn('[WorldMap] roam cleanup error:', e);
+      }
+      if (roamRafRef.current != null) {
+        cancelAnimationFrame(roamRafRef.current);
+        roamRafRef.current = null;
       }
     };
   }, [chartInstance]);
@@ -374,7 +394,33 @@ export function WorldMap() {
       if (!Number.isFinite(lonPerPx) || !Number.isFinite(latPerPx) || lonPerPx === 0 || latPerPx === 0) return;
       const startCenter = viewRef.current?.center ?? [0, 10];
       panRef.current = { startX: e.clientX, startY: e.clientY, center: [startCenter[0], startCenter[1]], lonPerPx, latPerPx };
+      // 拖拽开始：进入"拖拽中"状态，抑制悬浮情报框（每帧 setState 重渲染是卡顿来源之一）。
+      // 注意：只清 popup 相关状态（纯 DOM 更新，regions/option 不变、图表不重渲染）；
+      // 若在此清除 hoverContinent 会导致 regions 重建，mousedown→click 之间图表重渲染会吞掉点击事件
+      draggingRef.current = true;
+      popupCountryRef.current = null;
+      hoverContRef.current = null;
+      setPopupPos(null);
+      setPopupData(null);
       e.preventDefault();
+    };
+
+    // rAF 合帧：mousemove 事件频率（高刷屏 120Hz+）远高于渲染帧率，
+    // 每个事件都 setOption 会导致 ECharts 全量重渲染排队堆积 → 卡顿。
+    // 这里只记录最新目标中心点，每渲染帧最多应用一次。
+    const applyPendingCenter = () => {
+      panRafRef.current = null;
+      const target = pendingCenterRef.current;
+      if (!target) return;
+      pendingCenterRef.current = null;
+      // 中心点无实际变化（如纯点击未拖动）时不触发 setOption，
+      // 避免图表更新管线干扰 click 事件、也省掉无意义重渲染
+      const prevCenter = viewRef.current?.center;
+      if (prevCenter && prevCenter[0] === target[0] && prevCenter[1] === target[1]) return;
+      viewRef.current = { zoom: viewRef.current?.zoom ?? 1.1, center: target };
+      chartInstance.setOption({ geo: { center: target } });
+      const contKey = nearestContinentKey(target);
+      setRoamContinent((prev) => (prev === contKey ? prev : contKey));
     };
 
     const onPanMove = (e: MouseEvent) => {
@@ -385,14 +431,21 @@ export function WorldMap() {
       // 拖动内容跟随鼠标：内容右移 = 视角中心西移；内容下移 = 视角中心北移
       const newLon = clamp(pan.center[0] - dx * pan.lonPerPx, BOUND_LON[0], BOUND_LON[1]);
       const newLat = clamp(pan.center[1] + dy * pan.latPerPx, BOUND_LAT[0], BOUND_LAT[1]);
-      viewRef.current = { zoom: viewRef.current?.zoom ?? 1.1, center: [newLon, newLat] };
-      chartInstance.setOption({ geo: { center: [newLon, newLat] } });
-      const contKey = nearestContinentKey([newLon, newLat]);
-      setRoamContinent((prev) => (prev === contKey ? prev : contKey));
+      pendingCenterRef.current = [newLon, newLat];
+      if (panRafRef.current == null) {
+        panRafRef.current = requestAnimationFrame(applyPendingCenter);
+      }
     };
 
     const onPanEnd = () => {
       panRef.current = null;
+      draggingRef.current = false;
+      // 帧收尾：若还有未应用的中心点，立即应用一次保证拖拽终点精确
+      if (panRafRef.current != null) {
+        cancelAnimationFrame(panRafRef.current);
+        applyPendingCenter();
+      }
+      pendingCenterRef.current = null;
     };
 
     container.addEventListener('mousedown', onPanStart);
@@ -404,6 +457,12 @@ export function WorldMap() {
       window.removeEventListener('mousemove', onPanMove);
       window.removeEventListener('mouseup', onPanEnd);
       window.removeEventListener('blur', onPanEnd);
+      if (panRafRef.current != null) {
+        cancelAnimationFrame(panRafRef.current);
+        panRafRef.current = null;
+      }
+      pendingCenterRef.current = null;
+      draggingRef.current = false;
     };
   }, [chartInstance]);
 
@@ -414,6 +473,27 @@ export function WorldMap() {
     const PAN_PX = 12; // 每步移动等效像素
     const pressed = new Set<'n' | 's' | 'w' | 'e'>();
     let timer: ReturnType<typeof setInterval> | null = null;
+    // 每像素经纬度增量缓存：按住期间 zoom 不变，无需每步（30ms）都做 3 次 convertFromPixel；
+    // 缩放变化（zoom 值不同）时自动失效重算
+    let rateCache: { zoom: number; lonPerPx: number; latPerPx: number } | null = null;
+
+    const getRates = (): { lonPerPx: number; latPerPx: number } | null => {
+      const rect = containerRef.current?.getBoundingClientRect();
+      if (!rect) return null;
+      const zoom = viewRef.current?.zoom ?? 1.1;
+      if (rateCache && rateCache.zoom === zoom) return rateCache;
+      const cx = rect.width / 2;
+      const cy = rect.height / 2;
+      const g0 = chartInstance.convertFromPixel('geo', [cx, cy]);
+      const gx = chartInstance.convertFromPixel('geo', [cx + 10, cy]);
+      const gy = chartInstance.convertFromPixel('geo', [cx, cy + 10]);
+      if (!Array.isArray(g0) || !Array.isArray(gx) || !Array.isArray(gy)) return null;
+      const lonPerPx = (gx[0] - g0[0]) / 10;
+      const latPerPx = (g0[1] - gy[1]) / 10;
+      if (!Number.isFinite(lonPerPx) || !Number.isFinite(latPerPx)) return null;
+      rateCache = { zoom, lonPerPx, latPerPx };
+      return rateCache;
+    };
 
     const isTypingTarget = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;
@@ -437,25 +517,15 @@ export function WorldMap() {
 
     const moveOnce = () => {
       try {
-        const rect = containerRef.current?.getBoundingClientRect();
-        if (!rect) return;
-        // 视口中心 geo 坐标 + 每像素经纬度增量（zoom 不变时为常数）
-        const cx = rect.width / 2;
-        const cy = rect.height / 2;
-        const g0 = chartInstance.convertFromPixel('geo', [cx, cy]);
-        const gx = chartInstance.convertFromPixel('geo', [cx + 10, cy]);
-        const gy = chartInstance.convertFromPixel('geo', [cx, cy + 10]);
-        if (!Array.isArray(g0) || !Array.isArray(gx) || !Array.isArray(gy)) return;
-        const lonPerPx = (gx[0] - g0[0]) / 10;
-        const latPerPx = (g0[1] - gy[1]) / 10;
-        if (!Number.isFinite(lonPerPx) || !Number.isFinite(latPerPx)) return;
+        const rates = getRates();
+        if (!rates) return;
         const [baseLon, baseLat] = viewRef.current?.center ?? [0, 10];
         let lon = baseLon;
         let lat = baseLat;
-        if (pressed.has('n')) lat += latPerPx * PAN_PX;
-        if (pressed.has('s')) lat -= latPerPx * PAN_PX;
-        if (pressed.has('e')) lon += lonPerPx * PAN_PX;
-        if (pressed.has('w')) lon -= lonPerPx * PAN_PX;
+        if (pressed.has('n')) lat += rates.latPerPx * PAN_PX;
+        if (pressed.has('s')) lat -= rates.latPerPx * PAN_PX;
+        if (pressed.has('e')) lon += rates.lonPerPx * PAN_PX;
+        if (pressed.has('w')) lon -= rates.lonPerPx * PAN_PX;
         lon = clamp(lon, BOUND_LON[0], BOUND_LON[1]);
         lat = clamp(lat, BOUND_LAT[0], BOUND_LAT[1]);
         viewRef.current = { zoom: viewRef.current?.zoom ?? 1.1, center: [lon, lat] };
@@ -664,6 +734,9 @@ export function WorldMap() {
     // 靠近右/下边缘时翻转到鼠标另一侧，避免信息框溢出容器。
     const handleMouseMove = (params: unknown) => {
       try {
+        // 拖拽平移期间跳过悬浮处理：情报框 setState + regions 高亮刷新
+        // 会与每帧的 setOption 平移渲染叠加，是拖拽卡顿的主要来源之一
+        if (draggingRef.current) return;
         const p = params as {
           componentType?: string; name?: string;
           event?: { offsetX?: number; offsetY?: number };
