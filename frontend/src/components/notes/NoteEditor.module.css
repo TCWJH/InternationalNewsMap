@@ -167,6 +167,8 @@
   cursor: nwse-resize;
   touch-action: none;
   z-index: 2;
+  /* 命中区裁成右下角三角：避免左上矩形部分盖住保存按钮右侧（点击按钮偏右会被手柄截胡） */
+  clip-path: polygon(100% 0, 100% 100%, 0 100%);
   background: linear-gradient(
     135deg,
     transparent 0 50%,
