@@ -3,6 +3,7 @@ import { useNewsCorrelations } from '@/hooks/useNewsData';
 import { useMapStore } from '@/stores/mapStore';
 import { echarts } from '@/hooks/useECharts';
 import { useThemeStore, chartTheme } from '@/stores/themeStore';
+import { useT, type I18nKey } from '@/i18n';
 import styles from './CorrelationTab.module.css';
 
 const CONT_COLORS: Record<string, string> = {
@@ -14,13 +15,13 @@ const CONT_COLORS: Record<string, string> = {
   oceania: '#58a6ff',
 };
 
-const CONT_LEGEND: { key: string; label: string }[] = [
-  { key: 'asia', label: '亚洲' },
-  { key: 'europe', label: '欧洲' },
-  { key: 'africa', label: '非洲' },
-  { key: 'northamerica', label: '北美' },
-  { key: 'southamerica', label: '南美' },
-  { key: 'oceania', label: '大洋洲' },
+const CONT_LEGEND_KEYS: { key: string; i18nKey: I18nKey }[] = [
+  { key: 'asia', i18nKey: 'regionAsia' },
+  { key: 'europe', i18nKey: 'regionEurope' },
+  { key: 'africa', i18nKey: 'regionAfrica' },
+  { key: 'northamerica', i18nKey: 'regionNorthamerica' },
+  { key: 'southamerica', i18nKey: 'regionSouthamerica' },
+  { key: 'oceania', i18nKey: 'regionOceania' },
 ];
 
 export function CorrelationTab() {
@@ -28,6 +29,12 @@ export function CorrelationTab() {
   const { data: correlations, isLoading } = useNewsCorrelations();
   const countryToContinentMap = useMapStore((s) => s.countryToContinentMap);
   const theme = useThemeStore((s) => s.theme);
+  const t = useT();
+  // 大洲图例随界面语言（复用区域视角 region* 键）
+  const contLegend = useMemo(
+    () => CONT_LEGEND_KEYS.map((c) => ({ key: c.key, label: t(c.i18nKey) })),
+    [t]
+  );
   // chartTheme 每次调用返回新对象，必须 memo 稳定引用，否则 effect 每次渲染都重建图表
   const ct = useMemo(() => chartTheme(theme), [theme]);
 
@@ -98,9 +105,9 @@ export function CorrelationTab() {
               data?: { source?: string; target?: string; value?: number; name?: string; zhName?: string; deg?: number };
             };
             if (p.dataType === 'edge') {
-              return `<b>${p.data?.source} ↔ ${p.data?.target}</b><br/>共现新闻: ${p.data?.value} 条`;
+              return `<b>${p.data?.source} ↔ ${p.data?.target}</b><br/>${t('corrTooltipEdge', { n: p.data?.value ?? 0 })}`;
             }
-            return `<b>${p.data?.zhName ?? p.data?.name}</b> (${p.data?.name})<br/>关联国家: ${p.data?.deg ?? 0}`;
+            return `<b>${p.data?.zhName ?? p.data?.name}</b> (${p.data?.name})<br/>${t('corrTooltipNodes', { n: p.data?.deg ?? 0 })}`;
           },
         },
         series: [
@@ -146,7 +153,7 @@ export function CorrelationTab() {
       // 用 effect 内捕获的实例（避免 cleanup 时读到已变化的 ref）
       chart.dispose();
     };
-  }, [correlations, countryToContinentMap, ct]);
+  }, [correlations, countryToContinentMap, ct, t]);
 
   if (isLoading) {
     return <div className={styles.loading}>Loading correlations...</div>;
@@ -156,11 +163,11 @@ export function CorrelationTab() {
     return (
       <div className={styles.empty}>
         <div className={styles.emptyIcon}>⊕</div>
-        <div className={styles.emptyTitle}>暂无关联数据</div>
+        <div className={styles.emptyTitle}>{t('corrEmptyTitle')}</div>
         <div className={styles.emptyHint}>
-          关联图需要至少 2 个国家在同一天出现 2 次以上的新闻
+          {t('corrEmptyHint')}
           <br />
-          请等待数据采集（每 30 分钟一次）或添加更多新闻
+          {t('corrEmptyHint2')}
         </div>
       </div>
     );
@@ -178,11 +185,11 @@ export function CorrelationTab() {
   return (
     <div className={styles.container}>
       <div className={styles.statsBar}>
-        <span className={styles.statItem}>// 国家 <b>{countryCount.size}</b></span>
-        <span className={styles.statItem}>关联 <b>{correlations.length}</b></span>
-        <span className={styles.statItem}>共现 <b>{coTotal}</b> 条</span>
+        <span className={styles.statItem}>{t('corrStatCountries')} <b>{countryCount.size}</b></span>
+        <span className={styles.statItem}>{t('corrStatLinks')} <b>{correlations.length}</b></span>
+        <span className={styles.statItem}>{t('corrStatCoocPrefix')} <b>{coTotal}</b>{t('corrStatCoocSuffix')}</span>
         <span className={styles.legend}>
-          {CONT_LEGEND.map((c) => (
+          {contLegend.map((c) => (
             <span key={c.key} className={styles.legendItem}>
               <i style={{ background: CONT_COLORS[c.key] }} />
               {c.label}

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useUiStore } from '@/stores/uiStore';
-import { useAllNews } from '@/hooks/useNewsData';
+import { useAllNews, NEWS_WINDOW_DAYS } from '@/hooks/useNewsData';
 import { continents } from '@/data/continents';
 import { useT, type I18nKey } from '@/i18n';
 import {
@@ -192,7 +192,7 @@ export function Sidebar() {
     <aside className={`${styles.sidebar} ${isRail ? styles.sidebarRail : ''}`}>
       <nav className={styles.nav}>
         {/* 新闻分类 —— 点击弹出总览覆盖层（显示该分类全部新闻）；主图标 = 报纸（新闻档案的具象标识） */}
-        <Section label={t('groupCategories')} sub={t('subCategories')} icon={<IconNewspaper />} collapsed={collapsed.feed} onToggle={() => toggleSection('feed')}>
+        <Section label={t('groupCategories')} sub={`${t('subCategories')} · ${NEWS_WINDOW_DAYS}D`} icon={<IconNewspaper />} collapsed={collapsed.feed} onToggle={() => toggleSection('feed')}>
           {categories.map(({ key, label, sub, icon, dim }) => (
             <NavLink
               key={key}

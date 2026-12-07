@@ -1,5 +1,6 @@
 package com.mohong.newsmap.service;
 
+import com.mohong.newsmap.config.SseBroadcaster;
 import com.mohong.newsmap.dto.CreateNewsRequest;
 import com.mohong.newsmap.entity.Country;
 import com.mohong.newsmap.repository.NewsItemRepository;
@@ -20,6 +21,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeMap;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
 
 /**
@@ -36,10 +39,39 @@ public class NewsItemProcessor {
 
     private final NewsItemRepository newsItemRepository;
     private final NewsService newsService;
+    private final SseBroadcaster sseBroadcaster;
 
-    public NewsItemProcessor(NewsItemRepository newsItemRepository, NewsService newsService) {
+    /**
+     * 本轮采集各国新增条数：轮末汇总成一条 batch 广播。
+     * 逐条广播 created:id 会让客户端每轮重拉 N 次全量数据，这里改成"一轮一条"。
+     */
+    private final Map<String, Integer> roundNewByCountry = new ConcurrentHashMap<>();
+
+    public NewsItemProcessor(NewsItemRepository newsItemRepository, NewsService newsService,
+                             SseBroadcaster sseBroadcaster) {
         this.newsItemRepository = newsItemRepository;
         this.newsService = newsService;
+        this.sseBroadcaster = sseBroadcaster;
+    }
+
+    /** 采集轮开始：清空上一轮的分国计数 */
+    public void beginRound() {
+        roundNewByCountry.clear();
+    }
+
+    /**
+     * 采集轮结束：若本轮有新增，汇总广播一次 batch。
+     * 载荷形如 batch:CHINA=3,USA=5，客户端据此只失效受影响的国家缓存。
+     */
+    public void finishRound() {
+        if (roundNewByCountry.isEmpty()) {
+            return;
+        }
+        Map<String, Integer> snapshot = new TreeMap<>(roundNewByCountry);
+        roundNewByCountry.clear();
+        sseBroadcaster.broadcastBatch(snapshot);
+        log.info("SSE: 本轮新增 {} 条，按国家汇总广播一次（替代逐条推送）", snapshot.values().stream()
+                .mapToInt(Integer::intValue).sum());
     }
 
     /**
@@ -251,7 +283,9 @@ public class NewsItemProcessor {
         request.setPublishedAt(publishedAt);
 
         try {
-            newsService.createNews(request);
+            // notify=false：采集通道不逐条广播，改由 finishRound() 轮末汇总一次
+            newsService.createNews(request, false);
+            roundNewByCountry.merge(countryCode, 1, Integer::sum);
             return true;
         } catch (IllegalArgumentException e) {
             log.warn("PRTS FETCH: 创建新闻失败 (country={}) - {}", countryCode, e.getMessage());

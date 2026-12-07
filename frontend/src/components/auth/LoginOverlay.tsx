@@ -96,9 +96,9 @@ export function LoginOverlay() {
       setCaptchaKey(res.data.captchaKey);
       setCaptchaImg(res.data.captchaImage);
     } catch {
-      setError('验证码加载失败');
+      setError(t('loginCaptchaLoadFail'));
     }
-  }, []);
+  }, [t]);
 
   // 打开时彻底重置表单（渲染期调整模式，避免 effect 内同步 setState）
   const [wasOpen, setWasOpen] = useState(isOpen);
@@ -142,7 +142,7 @@ export function LoginOverlay() {
       return;
     }
     if (trimmed.length < 3) {
-      setUsernameCheck({ status: 'invalid', message: '用户名至少 3 个字符' });
+      setUsernameCheck({ status: 'invalid', message: t('loginUsernameMin') });
       return;
     }
     setUsernameCheck({ status: 'checking' });
@@ -166,7 +166,7 @@ export function LoginOverlay() {
       return;
     }
     if (!trimmed.match(/^[\w.-]+@[\w.-]+\.[a-zA-Z]{2,}$/)) {
-      setEmailCheck({ status: 'invalid', message: '邮箱格式不正确' });
+      setEmailCheck({ status: 'invalid', message: t('loginEmailInvalid') });
       return;
     }
     setEmailCheck({ status: 'checking' });
@@ -174,8 +174,8 @@ export function LoginOverlay() {
       const res = await authApi.checkEmail(trimmed);
       setEmailCheck(
         res.data.available
-          ? { status: 'ok', message: '✓ 可用' }
-          : { status: 'taken', message: res.data.message || '已被占用' }
+          ? { status: 'ok', message: t('nameAvailable') }
+          : { status: 'taken', message: res.data.message || t('nameTaken') }
       );
     } catch {
       setEmailCheck({ status: 'idle' });
@@ -190,7 +190,7 @@ export function LoginOverlay() {
       return;
     }
     if (!trimmed.match(/^1[3-9]\d{9}$/)) {
-      setPhoneCheck({ status: 'invalid', message: '手机号格式不正确' });
+      setPhoneCheck({ status: 'invalid', message: t('loginPhoneInvalid') });
       return;
     }
     setPhoneCheck({ status: 'checking' });
@@ -198,8 +198,8 @@ export function LoginOverlay() {
       const res = await authApi.checkPhone(trimmed);
       setPhoneCheck(
         res.data.available
-          ? { status: 'ok', message: '✓ 可用' }
-          : { status: 'taken', message: res.data.message || '已被占用' }
+          ? { status: 'ok', message: t('nameAvailable') }
+          : { status: 'taken', message: res.data.message || t('nameTaken') }
       );
     } catch {
       setPhoneCheck({ status: 'idle' });
@@ -212,10 +212,10 @@ export function LoginOverlay() {
     setError('');
     const success = await login(username, password, captchaKey, captchaCode, rememberMe);
     if (success) {
-      toast(`欢迎回来，${username}`);
+      toast(t('loginWelcome', { name: username }));
       closeLogin();
     } else {
-      setError('登录失败，请检查用户名、密码和验证码');
+      setError(t('loginFailed'));
       loadCaptcha();
     }
   };
@@ -225,28 +225,28 @@ export function LoginOverlay() {
     e.preventDefault();
     setError('');
     if (password.length < 6) {
-      setError('密码至少 6 个字符');
+      setError(t('loginPasswordMin'));
       return;
     }
     if (password !== confirmPassword) {
-      setError('两次输入的密码不一致');
+      setError(t('loginPasswordMismatch'));
       return;
     }
     if (usernameCheck.status === 'taken') {
-      setError('该用户名已被占用');
+      setError(t('loginUsernameTaken'));
       return;
     }
     if (emailCheck.status === 'taken') {
-      setError('该邮箱已被占用');
+      setError(t('loginEmailTaken'));
       return;
     }
     if (phoneCheck.status === 'taken') {
-      setError('该手机号已被占用');
+      setError(t('loginPhoneTaken'));
       return;
     }
     // 注册需要图形验证码（后端强制校验）；验证码一次性消费，失败/成功后都要刷新
     if (!captchaKey || !captchaCode.trim()) {
-      setError('请输入图形验证码');
+      setError(t('loginCaptchaRequired'));
       return;
     }
     const errMsg = await register(username, password, captchaKey, captchaCode, email || undefined, phone || undefined);
@@ -264,7 +264,7 @@ export function LoginOverlay() {
   // 发送验证码
   const handleSendCode = async () => {
     if (!codeIdentifier.trim()) {
-      setError('请输入邮箱或手机号');
+      setError(t('loginIdentifierRequired'));
       return;
     }
     try {
@@ -273,7 +273,7 @@ export function LoginOverlay() {
       setCodeCountdown(60);
       setError('');
     } catch {
-      setError('验证码发送失败');
+      setError(t('loginCodeSendFail'));
     }
   };
 
@@ -292,10 +292,10 @@ export function LoginOverlay() {
         await useAuthStore.getState().checkStatus();
         closeLogin();
       } else {
-        setError(res.data.message || '免密登录失败');
+        setError(res.data.message || t('loginCodeFail'));
       }
     } catch {
-      setError('免密登录失败');
+      setError(t('loginCodeFail'));
     }
   };
 
@@ -303,28 +303,28 @@ export function LoginOverlay() {
     <div className={`${styles.overlay} ${isOpen ? styles.open : ''}`} onClick={handleOverlayClick}>
       <div className={styles.modal} ref={modalRef}>
         <div className={styles.header}>
-          <span className={styles.title}>用户认证</span>
+          <span className={styles.title}>{t('loginTitle')}</span>
           <span className={styles.closeBtn} onClick={closeLogin}>✕</span>
         </div>
 
         <div className={styles.tabs}>
-          <button className={`${styles.tab} ${tab === 'login' ? styles.active : ''}`} onClick={() => switchTab('login')}>登录</button>
-          <button className={`${styles.tab} ${tab === 'register' ? styles.active : ''}`} onClick={() => switchTab('register')}>注册</button>
-          <button className={`${styles.tab} ${tab === 'code' ? styles.active : ''}`} onClick={() => switchTab('code')}>免密登录</button>
+          <button className={`${styles.tab} ${tab === 'login' ? styles.active : ''}`} onClick={() => switchTab('login')}>{t('login')}</button>
+          <button className={`${styles.tab} ${tab === 'register' ? styles.active : ''}`} onClick={() => switchTab('register')}>{t('loginTabRegister')}</button>
+          <button className={`${styles.tab} ${tab === 'code' ? styles.active : ''}`} onClick={() => switchTab('code')}>{t('loginTabCode')}</button>
         </div>
 
         {tab === 'login' && (
           <form className={styles.form} onSubmit={handleLogin}>
             <div className={styles.inputGroup}>
-              <label className={styles.label}>用户名</label>
+              <label className={styles.label}>{t('loginUsername')}</label>
               <input className={styles.input} value={username} onChange={(e) => setUsername(e.target.value)} required />
             </div>
             <div className={styles.inputGroup}>
-              <label className={styles.label}>密码</label>
+              <label className={styles.label}>{t('loginPassword')}</label>
               <input className={styles.input} type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
             </div>
             <div className={styles.inputGroup}>
-              <label className={styles.label}>验证码</label>
+              <label className={styles.label}>{t('loginCaptcha')}</label>
               <div className={styles.captchaRow}>
                 <input className={styles.input} style={{ flex: 1 }} value={captchaCode} onChange={(e) => setCaptchaCode(e.target.value)} required />
                 {captchaImg && <img className={styles.captchaImg} src={captchaImg} alt="captcha" onClick={loadCaptcha} style={{ cursor: 'pointer' }} />}
@@ -332,11 +332,11 @@ export function LoginOverlay() {
             </div>
             <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: 'var(--text-xs)', color: 'var(--text-secondary)', cursor: 'pointer' }}>
               <input type="checkbox" checked={rememberMe} onChange={(e) => setRememberMe(e.target.checked)} />
-              记住我 (7天)
+              {t('loginRemember')}
             </label>
             {error && <div className={styles.error}>{error}</div>}
             <button className={styles.submitBtn} type="submit" disabled={loading}>
-              {loading ? '登录中...' : '登录'}
+              {loading ? t('loginSigningIn') : t('login')}
             </button>
           </form>
         )}
@@ -344,7 +344,7 @@ export function LoginOverlay() {
         {tab === 'register' && (
           <form className={styles.form} onSubmit={handleRegister}>
             <div className={styles.inputGroup}>
-              <label className={styles.label}>用户名 *</label>
+              <label className={styles.label}>{t('loginUsernameRequired')}</label>
               <input
                 className={styles.input}
                 value={username}
@@ -359,11 +359,11 @@ export function LoginOverlay() {
               )}
             </div>
             <div className={styles.inputGroup}>
-              <label className={styles.label}>密码 * (至少 6 位)</label>
+              <label className={styles.label}>{t('loginPasswordHint')}</label>
               <input className={styles.input} type="password" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={6} />
             </div>
             <div className={styles.inputGroup}>
-              <label className={styles.label}>确认密码 *</label>
+              <label className={styles.label}>{t('loginConfirmPassword')}</label>
               <input
                 className={styles.input}
                 type="password"
@@ -372,11 +372,11 @@ export function LoginOverlay() {
                 required
               />
               {confirmPassword && password !== confirmPassword && (
-                <div style={checkStyle('invalid')}>两次输入的密码不一致</div>
+                <div style={checkStyle('invalid')}>{t('loginPasswordMismatch')}</div>
               )}
             </div>
             <div className={styles.inputGroup}>
-              <label className={styles.label}>邮箱 (选填)</label>
+              <label className={styles.label}>{t('loginEmailOptional')}</label>
               <input
                 className={styles.input}
                 type="email"
@@ -391,7 +391,7 @@ export function LoginOverlay() {
               )}
             </div>
             <div className={styles.inputGroup}>
-              <label className={styles.label}>电话 (选填)</label>
+              <label className={styles.label}>{t('loginPhoneOptional')}</label>
               <input
                 className={styles.input}
                 value={phone}
@@ -405,7 +405,7 @@ export function LoginOverlay() {
               )}
             </div>
             <div className={styles.inputGroup}>
-              <label className={styles.label}>验证码</label>
+              <label className={styles.label}>{t('loginCaptcha')}</label>
               <div className={styles.captchaRow}>
                 <input className={styles.input} style={{ flex: 1 }} value={captchaCode} onChange={(e) => setCaptchaCode(e.target.value)} required />
                 {captchaImg && <img className={styles.captchaImg} src={captchaImg} alt="captcha" onClick={loadCaptcha} />}
@@ -413,7 +413,7 @@ export function LoginOverlay() {
             </div>
             {error && <div className={styles.error}>{error}</div>}
             <button className={styles.submitBtn} type="submit" disabled={loading}>
-              {loading ? '注册中...' : '注册'}
+              {loading ? t('loginRegistering') : t('loginTabRegister')}
             </button>
           </form>
         )}
@@ -421,30 +421,30 @@ export function LoginOverlay() {
         {tab === 'code' && (
           <form className={styles.form} onSubmit={handleCodeLogin}>
             <div className={styles.inputGroup}>
-              <label className={styles.label}>类型</label>
+              <label className={styles.label}>{t('loginType')}</label>
               <div style={{ display: 'flex', gap: '8px' }}>
-                <button type="button" className={`${styles.tab} ${codeType === 'email' ? styles.active : ''}`} onClick={() => setCodeType('email')}>邮箱</button>
-                <button type="button" className={`${styles.tab} ${codeType === 'phone' ? styles.active : ''}`} onClick={() => setCodeType('phone')}>电话</button>
+                <button type="button" className={`${styles.tab} ${codeType === 'email' ? styles.active : ''}`} onClick={() => setCodeType('email')}>{t('loginEmail')}</button>
+                <button type="button" className={`${styles.tab} ${codeType === 'phone' ? styles.active : ''}`} onClick={() => setCodeType('phone')}>{t('loginPhone')}</button>
               </div>
             </div>
             <div className={styles.inputGroup}>
-              <label className={styles.label}>{codeType === 'email' ? '邮箱' : '电话'}</label>
+              <label className={styles.label}>{codeType === 'email' ? t('loginEmail') : t('loginPhone')}</label>
               <input
                 className={styles.input}
                 type={codeType === 'email' ? 'email' : 'tel'}
-                placeholder={codeType === 'email' ? '输入邮箱' : '输入手机号'}
+                placeholder={codeType === 'email' ? t('loginEmailPlaceholder') : t('loginPhonePlaceholder')}
                 value={codeIdentifier}
                 onChange={(e) => setCodeIdentifier(e.target.value)}
                 required
               />
             </div>
             <div className={styles.inputGroup}>
-              <label className={styles.label}>验证码</label>
+              <label className={styles.label}>{t('loginCaptcha')}</label>
               <div className={styles.captchaRow}>
                 <input
                   className={styles.input}
                   style={{ flex: 1 }}
-                  placeholder="验证码"
+                  placeholder={t('loginCaptcha')}
                   value={verifyCode}
                   onChange={(e) => setVerifyCode(e.target.value)}
                   required
@@ -456,12 +456,12 @@ export function LoginOverlay() {
                   onClick={handleSendCode}
                   disabled={codeCountdown > 0}
                 >
-                  {codeCountdown > 0 ? `${codeCountdown}秒` : '发送'}
+                  {codeCountdown > 0 ? t('loginResendIn', { n: codeCountdown }) : t('loginSend')}
                 </button>
               </div>
             </div>
             {error && <div className={styles.error}>{error}</div>}
-            <button className={styles.submitBtn} type="submit">登录</button>
+            <button className={styles.submitBtn} type="submit">{t('login')}</button>
           </form>
         )}
       </div>

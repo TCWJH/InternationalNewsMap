@@ -3,7 +3,7 @@ import { useUiStore } from '@/stores/uiStore';
 import { useNewsStore } from '@/stores/newsStore';
 import { useAuthStore } from '@/stores/authStore';
 import { useT, tagI18nKey } from '@/i18n';
-import { useAllNews } from '@/hooks/useNewsData';
+import { useAllNews, useNewsByIds } from '@/hooks/useNewsData';
 import { TAG_LABELS } from '@/data/tagLabels';
 import { toast } from '@/stores/toastStore';
 import type { NewsItemDTO } from '@/types';
@@ -34,6 +34,16 @@ export function BookmarkCenter() {
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const { data: newsMap, isLoading } = useAllNews();
 
+  // 收藏可能早于首页时间窗（7 天），这些条目不在 newsMap 里，必须按 id 回查，
+  // 否则"收藏的新闻过几天自己消失"。
+  const windowItems = useMemo(() => Object.values(newsMap ?? {}).flat(), [newsMap]);
+  const windowIds = useMemo(() => new Set(windowItems.map((n) => n.id)), [windowItems]);
+  const missingIds = useMemo(
+    () => [...bookmarkedIds].filter((id) => !windowIds.has(id)),
+    [bookmarkedIds, windowIds]
+  );
+  const { data: extraItems } = useNewsByIds(missingIds);
+
   const [tagFilter, setTagFilter] = useState('ALL');
   const [keyword, setKeyword] = useState('');
   const [selected, setSelected] = useState<Set<number>>(() => new Set());
@@ -46,9 +56,11 @@ export function BookmarkCenter() {
   }
 
   const items = useMemo(() => {
-    const all = Object.values(newsMap ?? {}).flat();
-    return all.filter((n) => bookmarkedIds.has(n.id));
-  }, [newsMap, bookmarkedIds]);
+    const merged = new Map<number, NewsItemDTO>();
+    windowItems.forEach((n) => merged.set(n.id, n));
+    (extraItems ?? []).forEach((n) => merged.set(n.id, n));
+    return [...merged.values()].filter((n) => bookmarkedIds.has(n.id));
+  }, [windowItems, extraItems, bookmarkedIds]);
 
   // 出现过的分类（按全局标签顺序排列），供分类轨道与分组使用
   const tags = useMemo(() => {

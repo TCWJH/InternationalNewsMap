@@ -4,16 +4,30 @@ import { newsApi } from '@/api/news';
 import { useNewsStore } from '@/stores/newsStore';
 import type { Tag, Severity, NewsItemDTO } from '@/types';
 
+/**
+ * 首页时间窗（天）：与后端 NewsService.DEFAULT_WINDOW_DAYS 保持一致。
+ * 地图/侧栏/底栏只看最近 7 天，避免把整表（只增不减）每次全量拉下来。
+ */
+export const NEWS_WINDOW_DAYS = 7;
+
+/**
+ * 首页数据（实时/历史快照）的 query key。
+ * 单独抽出来是为了让 SSE 推送只需失效这一个 key，不必 `['news']` 全军覆没。
+ */
+export function allNewsKey(playbackDate: string | null) {
+  return ['news', playbackDate ? 'history' : 'all', playbackDate ?? NEWS_WINDOW_DAYS] as const;
+}
+
 export function useAllNews() {
   const playbackDate = useNewsStore((s) => s.playbackDate);
   return useQuery({
-    queryKey: ['news', playbackDate ? 'history' : 'all', playbackDate],
+    queryKey: allNewsKey(playbackDate),
     queryFn: async () => {
       if (playbackDate) {
         const res = await newsApi.getHistory(playbackDate);
         return res.data;
       }
-      const res = await newsApi.getAll();
+      const res = await newsApi.getAll(NEWS_WINDOW_DAYS);
       return res.data;
     },
     staleTime: playbackDate ? 0 : 5 * 60 * 1000,
@@ -25,10 +39,10 @@ export function useCountryNews(countryCode: string | null, tag?: Tag, severity?:
   // 历史回放时 useAllNews 已加载按国家分组的快照；右侧新闻列表必须复用同一份快照，
   // 否则地图切到历史、列表仍是实时数据（回放数据不一致的根因）。
   const historyQ = useQuery({
-    queryKey: ['news', playbackDate ? 'history' : 'all', playbackDate],
+    queryKey: allNewsKey(playbackDate),
     queryFn: async () => {
       if (playbackDate) return (await newsApi.getHistory(playbackDate)).data;
-      return (await newsApi.getAll()).data;
+      return (await newsApi.getAll(NEWS_WINDOW_DAYS)).data;
     },
     staleTime: playbackDate ? 0 : 5 * 60 * 1000,
     enabled: !!playbackDate && !!countryCode, // 仅回放且有目标国家时复用，避免日常多一次请求
@@ -73,6 +87,24 @@ export function useNewsItem(id: number | null) {
       return res.data;
     },
     enabled: !!id,
+  });
+}
+
+/**
+ * 按 id 批量取新闻（收藏中心用）。
+ * 首页只加载最近 7 天，早于此的收藏不在窗口内——不能用首页数据兜底，必须按 id 回查。
+ */
+export function useNewsByIds(ids: number[]) {
+  const sortedIds = useMemo(() => [...new Set(ids)].sort((a, b) => a - b), [ids]);
+  return useQuery({
+    queryKey: ['news', 'byIds', sortedIds],
+    queryFn: async () => {
+      if (!sortedIds.length) return [] as NewsItemDTO[];
+      const res = await newsApi.getByIds(sortedIds);
+      return res.data;
+    },
+    enabled: sortedIds.length > 0,
+    staleTime: 5 * 60 * 1000,
   });
 }
 

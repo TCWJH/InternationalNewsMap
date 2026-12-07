@@ -28,9 +28,24 @@ public class NewsController {
         this.sseBroadcaster = sseBroadcaster;
     }
 
+    /**
+     * GET /api/news?days=7&perCountry=30
+     * 首页地图数据：只返回最近 days 天、每国最多 perCountry 条（时间窗下发，避免整表传输）。
+     */
     @GetMapping
-    public ResponseEntity<Map<String, List<NewsItemDTO>>> getAllNews() {
-        return ResponseEntity.ok(newsService.getAllNewsGroupedByCountry());
+    public ResponseEntity<Map<String, List<NewsItemDTO>>> getAllNews(
+            @RequestParam(defaultValue = "7") int days,
+            @RequestParam(defaultValue = "30") int perCountry) {
+        return ResponseEntity.ok(newsService.getAllNewsGroupedByCountry(days, perCountry));
+    }
+
+    /**
+     * GET /api/news/by-ids?ids=1,2,3
+     * 按 id 批量取新闻（收藏中心用）：收藏的时间可能早于首页时间窗，不能依赖窗口数据。
+     */
+    @GetMapping("/by-ids")
+    public ResponseEntity<List<NewsItemDTO>> getNewsByIds(@RequestParam List<Long> ids) {
+        return ResponseEntity.ok(newsService.getNewsByIds(ids));
     }
 
     /**

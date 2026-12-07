@@ -1,11 +1,13 @@
 import { useUiStore } from '@/stores/uiStore';
 import { useMapStore, type RiskMapMode } from '@/stores/mapStore';
+import { useT } from '@/i18n';
 import { OverviewTab } from './OverviewTab';
 import { TrendTab } from './TrendTab';
 import { CorrelationTab } from './CorrelationTab';
 import styles from './AnalyticsPanel.module.css';
 
 export function AnalyticsPanel() {
+  const t = useT();
   const isOpen = useUiStore((s) => s.isAnalyticsOpen);
   const closeAnalytics = useUiStore((s) => s.closeAnalytics);
   const tab = useUiStore((s) => s.analyticsTab);
@@ -14,39 +16,39 @@ export function AnalyticsPanel() {
   const setRiskMapMode = useMapStore((s) => s.setRiskMapMode);
 
   const modes: { key: RiskMapMode; label: string }[] = [
-    { key: 'heatmap', label: '风险' },
-    { key: 'density', label: '密度' },
-    { key: 'population', label: '人口' },
+    { key: 'heatmap', label: t('anaModeRisk') },
+    { key: 'density', label: t('anaModeDensity') },
+    { key: 'population', label: t('anaModePopulation') },
     { key: 'gdp', label: 'GDP' },
   ];
 
   return (
     <div className={`ovl ${isOpen ? 'ovl-open' : 'ovl-hidden'}`}>
       <div className="ovl-header">
-        <span className="ovl-title">数据分析</span>
+        <span className="ovl-title">{t('fnAnalytics')}</span>
         <span className="ovl-sub">ANALYTICS</span>
-        <span className="ovl-stamp">风险热力 / 密度 / 人口 / GDP 图层切换</span>
-        <button className="ovl-close" onClick={closeAnalytics} title="关闭">✕</button>
+        <span className="ovl-stamp">{t('anaStamp')}</span>
+        <button className="ovl-close" onClick={closeAnalytics} title={t('close')}>✕</button>
       </div>
 
       <div className={styles.toolbar}>
         <div className={styles.tabs}>
           {([
-            { key: 'overview' as const, label: '概览' },
-            { key: 'trend' as const, label: '趋势' },
-            { key: 'correlation' as const, label: '关联' },
-          ]).map((t) => (
+            { key: 'overview' as const, label: t('anaTabOverview') },
+            { key: 'trend' as const, label: t('anaTabTrend') },
+            { key: 'correlation' as const, label: t('anaTabCorrelation') },
+          ]).map((tb) => (
             <button
-              key={t.key}
-              className={`${styles.tab} ${tab === t.key ? styles.active : ''}`}
-              onClick={() => setTab(t.key)}
+              key={tb.key}
+              className={`${styles.tab} ${tab === tb.key ? styles.active : ''}`}
+              onClick={() => setTab(tb.key)}
             >
-              {t.label}
+              {tb.label}
             </button>
           ))}
         </div>
         <div className={styles.layerControls}>
-          <span className={styles.layerLabel}>地图图层</span>
+          <span className={styles.layerLabel}>{t('anaMapLayer')}</span>
           {modes.map((m) => (
             <button
               key={m.key}

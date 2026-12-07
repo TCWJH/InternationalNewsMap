@@ -74,6 +74,7 @@ public class NewsFetchService {
         try {
             log.info("PRTS FETCH: 开始 RSS 定时采集...");
             health.beginRound();
+            processor.beginRound();
             // 媒体源先跑：它们直连可达、带真实摘要，不该被其它通道的限流拖累。
             // 三个通道互相独立：任一通道的限流/失败只影响自己
             //（rss2json 冷却走 HttpFetchChannel 的 proxyCooldownUntil，直连熔断走 per-host 状态），
@@ -84,6 +85,13 @@ public class NewsFetchService {
             log.info("PRTS FETCH: RSS 采集完成，共新增 {} 条新闻", mediaNew + gdeltNew + countryNew);
             health.endRound(mediaNew, gdeltNew, countryNew);
         } finally {
+            // 轮末汇总广播：本轮有新增就推一条 batch，没有就什么都不推。
+            // 放在 finally 里，保证中途异常也能把已入库的那部分通知出去。
+            try {
+                processor.finishRound();
+            } catch (Exception e) {
+                log.warn("PRTS FETCH: 轮末广播失败 - {}", e.getMessage());
+            }
             fetching.set(false);
         }
     }

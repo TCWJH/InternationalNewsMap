@@ -29,12 +29,27 @@ testBackend().then((available) => {
 });
 
 export const newsApi = {
-  // 获取全部新闻（按国家分组）
-  getAll: async () => {
+  // 获取首页新闻（按国家分组，时间窗下发）
+  // days 缺省时由后端按 7 天处理；传 null 表示"全量"（历史回放等旧行为，仅限内部使用）
+  getAll: async (days: number | null = 7, perCountry = 30) => {
     if (useMockData) {
       return { data: getMockAllNews() };
     }
-    return apiClient.get<Record<string, NewsItemDTO[]>>('/news');
+    const params: Record<string, number> = { perCountry };
+    if (days !== null) {
+      params.days = days;
+    }
+    return apiClient.get<Record<string, NewsItemDTO[]>>('/news', { params });
+  },
+
+  // 按 id 批量取新闻（收藏中心用：收藏可能早于首页时间窗）
+  getByIds: async (ids: number[]) => {
+    if (!ids.length) {
+      return { data: [] as NewsItemDTO[] };
+    }
+    return apiClient.get<NewsItemDTO[]>('/news/by-ids', {
+      params: { ids: ids.join(',') },
+    });
   },
 
   // 获取指定国家新闻

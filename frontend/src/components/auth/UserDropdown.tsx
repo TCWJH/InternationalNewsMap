@@ -3,10 +3,12 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '@/stores/authStore';
 import { useUiStore } from '@/stores/uiStore';
 import { useNewsStore } from '@/stores/newsStore';
+import { useT } from '@/i18n';
 import styles from './UserDropdown.module.css';
 import { toast } from '@/stores/toastStore';
 
 export function UserDropdown() {
+  const t = useT();
   const [visible, setVisible] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
@@ -30,7 +32,7 @@ export function UserDropdown() {
   const handleLogout = async () => {
     await logout();
     setVisible(false);
-    toast('已退出登录');
+    toast(t('logoutDone'));
     navigate('/');
   };
 
@@ -67,7 +69,7 @@ export function UserDropdown() {
               setVisible(false);
             }}
           >
-            ★ 收藏
+            {t('menuBookmarks')}
           </div>
           <div className={styles.itemDivider} />
           <Link
@@ -75,18 +77,18 @@ export function UserDropdown() {
             className={styles.item}
             onClick={() => setVisible(false)}
           >
-            管理面板
+            {t('menuAdmin')}
           </Link>
           <Link
             to="/profile"
             className={styles.item}
             onClick={() => setVisible(false)}
           >
-            个人资料
+            {t('menuProfile')}
           </Link>
           <div className={styles.itemDivider} />
           <div className={styles.item} onClick={handleLogout}>
-            退出登录
+            {t('menuLogout')}
           </div>
         </div>
       )}

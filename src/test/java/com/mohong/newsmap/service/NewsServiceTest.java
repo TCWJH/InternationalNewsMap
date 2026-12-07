@@ -65,7 +65,9 @@ class NewsServiceTest {
 
     @Test
     void getAllNewsGroupedByCountry_returnsGroupedMap() {
-        when(newsItemRepository.findAllActive()).thenReturn(Arrays.asList(testNewsItem));
+        when(newsItemRepository.findActiveSince(any())).thenReturn(List.of(testNewsItem));
+        when(countryRepository.findByCodeNotOrderBySortOrderAscIdAsc(Country.GLOBAL))
+                .thenReturn(List.of(testCountry));
 
         Map<String, List<NewsItemDTO>> result = newsService.getAllNewsGroupedByCountry();
 
@@ -74,6 +76,69 @@ class NewsServiceTest {
         assertEquals(1, result.get("CHINA").size());
         assertEquals("测试新闻标题", result.get("CHINA").get(0).getTitle());
         assertEquals("TECH", result.get("CHINA").get(0).getTag());
+    }
+
+    @Test
+    void getAllNewsGroupedByCountry_respectsPerCountryLimit() {
+        NewsItem a = newItem(1L, "A");
+        NewsItem b = newItem(2L, "B");
+        NewsItem c = newItem(3L, "C");
+        when(newsItemRepository.findActiveSince(any())).thenReturn(List.of(a, b, c));
+        when(countryRepository.findByCodeNotOrderBySortOrderAscIdAsc(Country.GLOBAL))
+                .thenReturn(List.of(testCountry));
+
+        Map<String, List<NewsItemDTO>> result = newsService.getAllNewsGroupedByCountry(7, 2);
+
+        assertEquals(2, result.get("CHINA").size(), "单国条数上限应生效");
+    }
+
+    @Test
+    void getAllNewsGroupedByCountry_fallsBackWhenWindowEmpty() {
+        // 窗口内没有任何新闻的国家，回补它自己的最近几条，避免地图上整块国家消失
+        when(newsItemRepository.findActiveSince(any())).thenReturn(List.of());
+        when(countryRepository.findByCodeNotOrderBySortOrderAscIdAsc(Country.GLOBAL))
+                .thenReturn(List.of(testCountry));
+        when(newsItemRepository.findRecentByCountry(eq("CHINA"), any()))
+                .thenReturn(List.of(testNewsItem));
+
+        Map<String, List<NewsItemDTO>> result = newsService.getAllNewsGroupedByCountry(7, 30);
+
+        assertTrue(result.containsKey("CHINA"));
+        assertEquals(1, result.get("CHINA").size());
+    }
+
+    @Test
+    void getNewsByIds_keepsInputOrderAndFiltersInactive() {
+        NewsItem first = newItem(1L, "第一条");
+        NewsItem second = newItem(2L, "第二条");
+        NewsItem deleted = newItem(3L, "已删除");
+        deleted.setIsActive(false);
+        when(newsItemRepository.findAllById(anyList()))
+                .thenReturn(List.of(second, first, deleted));
+
+        List<NewsItemDTO> result = newsService.getNewsByIds(List.of(1L, 2L, 3L));
+
+        assertEquals(2, result.size(), "软删的条目不应返回");
+        assertEquals("第一条", result.get(0).getTitle(), "应按入参顺序返回");
+        assertEquals("第二条", result.get(1).getTitle());
+    }
+
+    private NewsItem newItem(Long id, String title) {
+        NewsItem item = new NewsItem();
+        try {
+            var idField = NewsItem.class.getDeclaredField("id");
+            idField.setAccessible(true);
+            idField.set(item, id);
+        } catch (Exception e) {
+            fail("设置 id 失败: " + e.getMessage());
+        }
+        item.setTitle(title);
+        item.setTimeDesc("刚刚");
+        item.setTag("TECH");
+        item.setSeverity("STBL");
+        item.setCountry(testCountry);
+        item.setIsActive(true);
+        return item;
     }
 
     @Test

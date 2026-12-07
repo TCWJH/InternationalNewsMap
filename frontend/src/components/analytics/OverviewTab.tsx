@@ -2,7 +2,7 @@ import { useRef, useEffect, useMemo } from 'react';
 import { useNewsStatistics } from '@/hooks/useNewsData';
 import { echarts } from '@/hooks/useECharts';
 import { useThemeStore, chartTheme } from '@/stores/themeStore';
-import { useT } from '@/i18n';
+import { useT, type I18nKey } from '@/i18n';
 import styles from './OverviewTab.module.css';
 
 /** 全站标签色板（与 theme.css --tag-* 暗色值一致） */
@@ -31,9 +31,10 @@ const CONT_COLORS: Record<string, string> = {
   ANTARCTICA: '#8b949e',
 };
 
-const CONT_NAMES: Record<string, string> = {
-  ASIA: '亚洲', EUROPE: '欧洲', AFRICA: '非洲',
-  NORTHAMERICA: '北美', SOUTHAMERICA: '南美', OCEANIA: '大洋洲', ANTARCTICA: '南极洲',
+const CONT_NAMES_KEYS: Record<string, I18nKey> = {
+  ASIA: 'regionAsia', EUROPE: 'regionEurope', AFRICA: 'regionAfrica',
+  NORTHAMERICA: 'regionNorthamerica', SOUTHAMERICA: 'regionSouthamerica',
+  OCEANIA: 'regionOceania', ANTARCTICA: 'regionAntarctica',
 };
 
 /** 严重度配色（随主题对齐 theme.css --sev-*） */
@@ -60,6 +61,12 @@ export function OverviewTab() {
     }),
     [t]
   );
+  // 大洲名随界面语言（复用区域视角 region* 键）
+  const contNames = useMemo(() => {
+    const names: Record<string, string> = {};
+    for (const [code, key] of Object.entries(CONT_NAMES_KEYS)) names[code] = t(key);
+    return names;
+  }, [t]);
 
   useEffect(() => {
     if (!stats) return;
@@ -163,7 +170,7 @@ export function OverviewTab() {
         .filter(([, v]) => v > 0)
         .map(([key, value]) => ({
           value,
-          name: CONT_NAMES[key] || key,
+          name: contNames[key] || key,
           itemStyle: { color: CONT_COLORS[key] || '#8b949e' },
         }));
       chart.setOption({
@@ -194,7 +201,7 @@ export function OverviewTab() {
         if (ref.current) echarts.getInstanceByDom(ref.current)?.dispose();
       });
     };
-  }, [stats, ct, theme, tagNames]);
+  }, [stats, ct, theme, tagNames, contNames]);
 
   if (isLoading || !stats) {
     return <div className={styles.loading}>LOADING STATISTICS...</div>;
@@ -212,27 +219,27 @@ export function OverviewTab() {
       <div className={styles.kpiStrip}>
         <div className={`${styles.kpi} ${styles.kpiTotal}`}>
           <span className={styles.kpiValue}>{stats.activeNews}</span>
-          <span className={styles.kpiLabel}>活跃条目<em>ACTIVE</em></span>
+          <span className={styles.kpiLabel}>{t('anaKpiActive')}<em>ACTIVE</em></span>
         </div>
         <div className={`${styles.kpi} ${styles.kpiCrit}`}>
           <span className={styles.kpiValue}>{crit}</span>
-          <span className={styles.kpiLabel}>危急<em>CRITICAL</em></span>
+          <span className={styles.kpiLabel}>{t('anaKpiCrit')}<em>CRITICAL</em></span>
         </div>
         <div className={`${styles.kpi} ${styles.kpiWarn}`}>
           <span className={styles.kpiValue}>{warn}</span>
-          <span className={styles.kpiLabel}>警告<em>WARNING</em></span>
+          <span className={styles.kpiLabel}>{t('anaKpiWarn')}<em>WARNING</em></span>
         </div>
         <div className={`${styles.kpi} ${styles.kpiStbl}`}>
           <span className={styles.kpiValue}>{stbl}</span>
-          <span className={styles.kpiLabel}>稳定<em>STABLE</em></span>
+          <span className={styles.kpiLabel}>{t('anaKpiStable')}<em>STABLE</em></span>
         </div>
         <div className={styles.kpi}>
           <span className={styles.kpiValue}>{coveredContinents}<small>/7</small></span>
-          <span className={styles.kpiLabel}>覆盖大洲<em>CONTINENTS</em></span>
+          <span className={styles.kpiLabel}>{t('anaKpiContinents')}<em>CONTINENTS</em></span>
         </div>
         <div className={styles.kpi}>
           <span className={styles.kpiValue}>{top ? top.count : 0}</span>
-          <span className={styles.kpiLabel}>{top ? `${top.nameCn} · 最高` : '暂无数据'}<em>TOP COUNTRY</em></span>
+          <span className={styles.kpiLabel}>{top ? t('anaKpiTop', { name: top.nameCn }) : t('anaNoData')}<em>TOP COUNTRY</em></span>
         </div>
       </div>
 
@@ -240,7 +247,7 @@ export function OverviewTab() {
       <div className={styles.card}>
         <div className={styles.cardHead}>
           <span className={styles.cardIndex}>01</span>
-          <span className={styles.cardTitle}>标签分布</span>
+          <span className={styles.cardTitle}>{t('anaCardTags')}</span>
           <span className={styles.cardStamp}>TAGS.DISTRIBUTION</span>
         </div>
         <div ref={tagChartRef} className={styles.chart} style={{ height: '190px' }} />
@@ -251,7 +258,7 @@ export function OverviewTab() {
       <div className={styles.card}>
         <div className={styles.cardHead}>
           <span className={styles.cardIndex}>02</span>
-          <span className={styles.cardTitle}>严重度</span>
+          <span className={styles.cardTitle}>{t('anaCardSeverity')}</span>
           <span className={styles.cardStamp}>SEVERITY.LEVELS</span>
         </div>
         <div ref={sevChartRef} className={styles.chart} style={{ height: '190px' }} />
@@ -262,7 +269,7 @@ export function OverviewTab() {
       <div className={styles.card}>
         <div className={styles.cardHead}>
           <span className={styles.cardIndex}>03</span>
-          <span className={styles.cardTitle}>热门国家</span>
+          <span className={styles.cardTitle}>{t('anaCardTopCountries')}</span>
           <span className={styles.cardStamp}>TOP.COUNTRIES</span>
         </div>
         <div ref={topChartRef} className={styles.chart} style={{ height: '190px' }} />
@@ -273,7 +280,7 @@ export function OverviewTab() {
       <div className={styles.card}>
         <div className={styles.cardHead}>
           <span className={styles.cardIndex}>04</span>
-          <span className={styles.cardTitle}>大洲分布</span>
+          <span className={styles.cardTitle}>{t('anaCardContinents')}</span>
           <span className={styles.cardStamp}>CONTINENTS</span>
         </div>
         <div ref={contChartRef} className={styles.chart} style={{ height: '190px' }} />

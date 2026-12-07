@@ -26,6 +26,22 @@ public interface NewsItemRepository extends JpaRepository<NewsItem, Long> {
     @Query("SELECT n FROM NewsItem n WHERE n.isActive = true ORDER BY n.publishedAt DESC")
     List<NewsItem> findAllActive();
 
+    /**
+     * 时间窗内的活跃新闻（带国家，避免逐条懒加载）。
+     * 首页地图只展示"最近 N 天"，不再整表下发——这是 /api/news 窗口化改造的底层查询。
+     */
+    @Query("SELECT n FROM NewsItem n JOIN FETCH n.country WHERE n.isActive = true " +
+           "AND n.publishedAt >= :from ORDER BY n.publishedAt DESC")
+    List<NewsItem> findActiveSince(@Param("from") LocalDateTime from);
+
+    /**
+     * 某国最近若干条（窗口内无新闻时的保底查询），保证地图上不会整块国家凭空消失。
+     * 只对 to-one 关联做 JOIN FETCH，可安全配合 Pageable。
+     */
+    @Query("SELECT n FROM NewsItem n JOIN FETCH n.country WHERE n.isActive = true " +
+           "AND n.country.code = :code ORDER BY n.publishedAt DESC")
+    List<NewsItem> findRecentByCountry(@Param("code") String code, Pageable pageable);
+
     @Query("SELECT n FROM NewsItem n WHERE n.country.code = :code " +
            "AND n.isActive = true ORDER BY n.publishedAt DESC")
     List<NewsItem> findActiveByCountryCode(@Param("code") String code);
