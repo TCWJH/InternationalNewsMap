@@ -72,3 +72,8 @@ frontend/scripts/diag-*.mjs
 
 ### Word 锁文件 ###
 ~$*
+
+tmp_*.py
+tmp_*.mjs
+tmp_*.png
+tmp_*.txt
