@@ -1,0 +1,16 @@
+{
+  "theme": "neutral",
+  "fontFamily": "Microsoft YaHei, SimHei, sans-serif",
+  "flowchart": { "htmlLabels": true, "curve": "basis" },
+  "sequence": { "showSequenceNumbers": false },
+  "er": { "layoutDirection": "TB" },
+  "themeVariables": {
+    "fontSize": "15px",
+    "primaryColor": "#eef2f7",
+    "primaryBorderColor": "#3a5a78",
+    "primaryTextColor": "#1a2733",
+    "lineColor": "#4a6a88",
+    "secondaryColor": "#e8f0f6",
+    "tertiaryColor": "#f5f8fa"
+  }
+}

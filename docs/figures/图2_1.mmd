@@ -1,0 +1,25 @@
+flowchart TB
+    subgraph L1["展示层 · React19 + TS + Vite + zustand"]
+        direction LR
+        A1["世界地图ECharts"] & A2["新闻面板"] & A3["简报"] & A4["数据分析"] & A5["管理端"]
+    end
+    subgraph L2["服务层 · Spring Boot 3.4.5 · 18个Controller"]
+        direction LR
+        B1["NewsController"] & B2["EventController"] & B3["BriefingController"] & B4["AuthController"] & B5["AdminController"]
+    end
+    subgraph L3["领域层"]
+        direction LR
+        C1["采集调度"] & C2["分类漏斗"] & C3["聚类服务"] & C4["向量服务"] & C5["LLM兜底"] & C6["简报生成"] & C7["RBAC"]
+    end
+    subgraph L4["数据层 · MySQL8 / InnoDB"]
+        direction LR
+        D1["news"] & D2["country"] & D3["news_event"] & D4["user"] & D5["bookmark"] & D6["follow"] & D7["briefing"] & D8["fetch_round"]
+    end
+    subgraph L5["采集层"]
+        direction LR
+        E1["媒体源直连RSS"] & E2["GDELT(FIPS10-4)"] & E3["Google News按国检索"]
+    end
+    L1 -->|"HTTP/SSE"| L2
+    L2 --> L3
+    L3 -->|"JPA"| L4
+    L5 -->|"入库"| L4

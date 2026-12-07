@@ -1,0 +1,13 @@
+sequenceDiagram
+    autonumber
+    participant U as 用户
+    participant F as 前端
+    participant A as AuthController
+    participant D as MySQL/Security
+    U->>F: 输入用户名/口令/验证码
+    F->>A: POST /api/auth/login
+    A->>D: BCrypt校验口令散列
+    D-->>A: 返回用户记录与角色
+    A-->>F: 签发会话令牌(ROLE_USER/ADMIN)
+    F-->>U: 令牌写入请求头,跳转主界面
+    Note over A,D: 口令仅存BCrypt自适应散列,不可逆

@@ -1,0 +1,61 @@
+erDiagram
+    COUNTRY ||--o{ NEWS : "包含"
+    NEWS }o--o| NEWS_EVENT : "归入"
+    USER ||--o{ USER_BOOKMARK : "收藏"
+    USER_BOOKMARK }o--|| NEWS : "指向"
+    USER ||--o{ USER_FOLLOW : "订阅"
+    NEWS ||--o{ DAILY_BRIEFING : "汇总入"
+    NEWS ||--o{ WEEKLY_BRIEFING : "汇总入"
+    FETCH_ROUND ||--o{ NEWS : "产出"
+    COUNTRY {
+        string code PK
+        string name
+        string continent
+    }
+    NEWS {
+        bigint id PK
+        string title UK
+        string tag
+        string severity
+        blob embedding
+        bigint event_id FK
+    }
+    NEWS_EVENT {
+        bigint id PK
+        string title
+        string center
+        int member_count
+    }
+    USER {
+        bigint id PK
+        string username UK
+        string password_hash
+        string role
+    }
+    USER_BOOKMARK {
+        bigint id PK
+        bigint user_id FK
+        bigint news_id FK
+    }
+    USER_FOLLOW {
+        bigint id PK
+        bigint user_id FK
+        string target_type
+        string target_value
+    }
+    DAILY_BRIEFING {
+        bigint id PK
+        date briefing_date
+        string country_code FK
+    }
+    WEEKLY_BRIEFING {
+        bigint id PK
+        int week_no
+        string country_code FK
+    }
+    FETCH_ROUND {
+        bigint id PK
+        datetime started_at
+        int rss_added
+        int gdelt_added
+    }
