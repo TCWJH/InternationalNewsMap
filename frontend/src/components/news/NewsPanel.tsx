@@ -157,9 +157,9 @@ export function NewsPanel() {
       <div className={styles.filters}>
         {([
           { key: 'ALL', label: t('fAll') },
-          { key: 'CRIT', label: t('sevCrit') },
-          { key: 'WARN', label: t('sevWarn') },
-          { key: 'STBL', label: t('sevStbl') },
+          { key: 'CRIT', label: t('sevCRIT') },
+          { key: 'WARN', label: t('sevWARN') },
+          { key: 'STBL', label: t('sevSTBL') },
         ] as const).map(({ key, label }) => (
           <button
             key={key}
