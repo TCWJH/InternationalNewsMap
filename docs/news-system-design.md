@@ -52,7 +52,7 @@ for (Country country : countryRepository.findByCodeNotOrderBySortOrderAscIdAsc(C
 }
 ```
 
-**窗口化的连带影响**：收藏中心不能再用首页数据兜底（收藏可能早于 7 天），超出窗口的 id 走
+**窗口化的连带影响**：收藏视图不能再用首页数据兜底（收藏可能早于 7 天），超出窗口的 id 走
 `GET /api/news/by-ids` 回查；SSE 也从"每条新闻各推一次"改为轮末汇总一次的 `batch:CHINA=3,USA=5`。
 
 **过滤机制**：前端支持多种过滤条件组合：
@@ -70,7 +70,10 @@ for (Country country : countryRepository.findByCodeNotOrderBySortOrderAscIdAsc(C
 | NewsItemCard | `components/news/NewsItemCard.tsx` | 单条新闻卡片（分类/严重度标签，未登录点收藏引导登录） |
 | CountryDetailCard | `components/news/CountryDetailCard.tsx` | 国家详情卡片 |
 | NewsDetail | `components/news/NewsDetail.tsx` | 新闻详情档案卡（NEWS 编号/SUMMARY/SOURCE/READ 戳/相关新闻，←→ 队列导航） |
-| OverviewPanel | `components/overview/OverviewPanel.tsx` | 分类/区域新闻总览覆盖层（已读灰显） |
+| OverviewPanel | `components/overview/OverviewPanel.tsx` | 分类/区域新闻总览覆盖层（已读灰显 + 「☆ 关注此类」） |
+| LibraryPanel | `components/library/LibraryPanel.tsx` | 关注与收藏合并覆盖层，标签页由 `uiStore.libraryTab` 决定 |
+| BookmarksView | `components/library/BookmarksView.tsx` | 收藏新闻视图（未登录门禁、分类分组、批量取消、CSV/JSON 导出、超窗 id 回查） |
+| FollowsView | `components/library/FollowsView.tsx` | 关注频道视图（国家/主题/事件三类订阅、未读进展、查看动态） |
 
 ---
 
@@ -432,6 +435,8 @@ https://news.google.com/rss/search?q={keyword}&hl=en&gl={ISO}&ceid={ISO}:en
 
 **收藏云同步**：登录态下 `toggleBookmark(id)` 经 `bookmarkApi`（`/api/bookmarks`）写云端；登录后 `syncBookmarksFromCloud()` 拉取云端收藏与本地合并；API 失败自动降级纯本地。
 
+**收藏视图的登录门禁**：`BookmarksView` 在 `isAuthenticated === false` 时整块渲染登录引导（`bmLoginTitle` / `bmLoginDesc` / 「登录 →」），不再展示"仅本地收藏"的降级列表；本地写入只作为接口失败时的兜底，不作为未登录可用的功能。
+
 ### 6.2 地图相关状态（mapStore）
 
 | 状态字段 | 类型 | 说明 |
@@ -453,7 +458,7 @@ https://news.google.com/rss/search?q={keyword}&hl=en&gl={ISO}&ceid={ISO}:en
 | readStore | 已读状态（localStorage 持久化、未读计数、批量标记） |
 | themeStore | 暗色/亮色主题（localStorage `newsmap_theme` + `chartTheme()` 图表令牌） |
 | toastStore | 全局轻提示队列 |
-| uiStore | 面板开关（互斥）、分析标签页、新闻导航队列（newsQueue）、Esc 分层关闭 |
+| uiStore | 面板开关（互斥）、`isLibraryOpen` + `libraryTab`（关注与收藏合并面板）、分析标签页、新闻导航队列（newsQueue）、Esc 分层关闭 |
 
 ### 6.3 数据获取流程
 

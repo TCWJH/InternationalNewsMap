@@ -182,7 +182,7 @@ CSS 变量统一定义在 `frontend/src/styles/theme.css`（含 `[data-theme='li
 
 | 目录 | 文件 | 作用 |
 |------|------|------|
-| `layout/` | `Header.tsx` | 顶部导航栏（56px）：品牌区、大搜索框（`/` 快捷键角标）、图标组（全球流/回放/简报/收藏中心☆/主题切换）、时钟、齿轮设置入口、实心黄登录按钮 |
+| `layout/` | `Header.tsx` | 顶部导航栏（56px）：品牌区、大搜索框（`/` 快捷键角标）、图标组（全球流/回放/简报/关注与收藏☆/主题切换）、时钟、齿轮设置入口、实心黄登录按钮 |
 | | `Sidebar.tsx` | 侧边栏：三分组（新闻分类=报纸/区域视角=罗盘/终端功能=手机 主图标徽章）+ 大洲代表字条目（亚/欧/北美/南美/非/洋/南极）+ COLLAPSE 折叠（收起后主徽章与条目细线副图标层级分明） |
 | | `SettingsOverlay.tsx` | 偏好设置覆盖层（fz偏好设置风格）：语言（中文/English）+ 主题（深/浅）切换 + 快捷键分区（地图移动WASD/方向键、缩放滚轮/加减键）+ 随笔存储分区（占用统计/位置详情/一键清理）；全屏覆盖层叠加显示，关闭其它面板状态原样保留 |
 | | `BottomTicker.tsx` | 底部新闻滚动条：纯黑底 + 闪烁黄方块LIVE标识 + `//` 分隔 + hover暂停；**只滚动最近50条**（按发布时间降序，性能关键——全量渲染5500+条会拖垮整站）；点击新闻**国家级聚焦**（按国家面积自适应缩放倍率，无中心坐标时降级大洲预设视角） |
@@ -193,7 +193,9 @@ CSS 变量统一定义在 `frontend/src/styles/theme.css`（含 `[data-theme='li
 | | `NewsItemCard.tsx` | 单条新闻卡片：分类/严重度标签、时间、标题、收藏（未登录引导登录） |
 | | `CountryDetailCard.tsx` | 国家详情卡片：风险评分、新闻数量 |
 | `overview/` | `OverviewPanel.tsx` | 分类/区域新闻总览覆盖层：分类切换、统计条、已读灰显 + READ 戳、←→ 队列导航 |
-| `bookmarks/` | `BookmarkCenter.tsx` | 收藏中心：按分类分组、关键词筛选、勾选批量取消、CSV/JSON 导出（独立 lazy chunk） |
+| `library/` | `LibraryPanel.tsx` | 关注与收藏合并面板（ovl 覆面骨架）：标题栏带两枚标签「关注频道 / 收藏新闻」，`uiStore.libraryTab` 决定当前页；侧栏入口定位关注、顶栏 ☆ 定位收藏 |
+| | `BookmarksView.tsx` | 收藏新闻视图：**未登录先登录门禁**（档案柜需登录，登录后可跨设备云同步）；分类轨道、关键词筛选、勾选批量取消、CSV/JSON 导出；收藏早于 7 天时间窗的条目按 id 回查补齐 |
+| | `FollowsView.tsx` | 关注频道视图：订阅列表（国家/主题/事件）、未读进展数、查看动态直达、取消关注、登录引导 |
 | `analytics/` | `AnalyticsPanel.tsx` | 数据分析面板容器：统计概览、趋势、关联图 |
 | | `OverviewTab.tsx` | 统计概览：KPI 读数条 + 四张编号档案卡（标签/严重度/热门国家/大洲，配色对齐全站色板） |
 | | `TrendTab.tsx` | 趋势图表：按日期+标签聚合的折线图 |
@@ -202,7 +204,6 @@ CSS 变量统一定义在 `frontend/src/styles/theme.css`（含 `[data-theme='li
 | `notes/` | `NotesPanel.tsx` | 随笔面板：**覆面图布局**（ovl 统一骨架，与简报/收藏中心一致）——本地文档列表（按创建日期分组：今天/昨天/日期头，组内新→旧）、标题/摘要/更新时间/字数、二次确认删除 |
 | | `NoteEditor.tsx` | 随笔写作弹窗：**全局独立层**（挂载于App根级，z-index高于一切覆盖层）——切换面板/打开新闻详情时保持开启，可边浏览新闻边记录；可拖拽（标题栏）+ 可缩放（右下角手柄，置于包裹层避免被切角裁掉点击区）、Ctrl+S/保存按钮保存后自动关闭、Esc只关弹窗、每次打开全新输入态（seq重挂载防草稿残留） |
 | `briefing/` | `BriefingPanel.tsx` | 每日简报页：数字概览、信号、Top 8 看点、主题速览、区域热度、日期切换 |
-| `follows/` | `FollowsPanel.tsx` | 关注订阅面板：订阅列表、未读进展数、查看动态直达、取消关注、登录引导 |
 | `weekly/` | `WeeklyPanel.tsx` | 每周简报页：环比概览、7 天趋势、主题分布、Top 事件、区域热度对照 |
 | `playback/` | `PlaybackControls.tsx` | 历史回放控制器：时间轴滑动、日期选择、日/周粒度切换 |
 | `auth/` | `LoginOverlay.tsx` | 登录弹窗：用户名/密码登录、免密登录、注册 |
@@ -458,15 +459,17 @@ curl -sL -o model.onnx $base/onnx/model.onnx
 3. **已登录**：`toggleBookmark(id)` 调用 `/api/bookmarks`（POST 切换 / DELETE 取消），后端按当前用户隔离存储
 4. 登录后 `syncBookmarksFromCloud()` 拉取云端收藏并与本地合并
 5. API 失败时自动降级本地 localStorage（`news_bookmarks`），恢复后可用"只看收藏"过滤
-6. 顶栏 ☆ 图标（带条数角标）打开**收藏中心**：按分类分组整理、关键词筛选、勾选批量取消、CSV/JSON 导出；新闻面板另支持"只看收藏"过滤模式
+6. 顶栏 ☆ 图标（带条数角标）打开**关注与收藏**合并面板并直接落在「收藏新闻」标签页；新闻面板另支持"只看收藏"过滤模式
 
-**收藏中心**（`components/bookmarks/BookmarkCenter.tsx`，独立 lazy chunk）：
+**收藏新闻视图**（`components/library/BookmarksView.tsx`，随 `LibraryPanel` 走 lazy chunk）：
 
+- **未登录先门禁**：正文区换成"收藏档案柜需要登录 / 登录后即可收藏新闻并跨设备云同步"的入口，点「登录 →」开登录弹窗；不再有"仅本地收藏"的降级浏览
 - 分类轨道（全部 + 出现过的分类，带各自条数）+ 标题/国家代号关键词筛选
 - 按分类分组展示（fz 档案柜风格），行内显示分类/严重度/国家/时间，点击标题直达新闻详情
+- **超出 7 天时间窗的收藏按 id 回查**：首页只下发近 7 天，`useNewsByIds` 把 `bookmarkedIds` 里不在窗口内的 id 批量补回，避免"收藏过几天自己消失"
 - 勾选后批量取消：`newsStore.removeBookmarks(ids)` 一次本地写入 + 一次 toast，云端逐条删除并汇总失败提示
 - 导出当前筛选结果：CSV（UTF-8 BOM，Excel 中文不乱码）或 JSON，文件名带日期
-- 与其余覆盖层互斥，Esc 分层关闭优先级链已纳入
+- 与其余覆盖层互斥，Esc 分层关闭优先级链已纳入；标签页切换时视图整体卸载，勾选状态自然重置
 
 ### 10. 加载动画
 
@@ -523,16 +526,16 @@ curl -sL -o model.onnx $base/onnx/model.onnx
 5. 新闻面板提供「只看未读」开关（打开/关闭面板时自动复位，与收藏过滤一致）
 6. 阅读状态是私人数据且无跨设备需求，故放浏览器本地；将来要云同步只需替换 readStore 的读写
 
-### 13. 关注订阅
+### 13. 关注与收藏（关注频道）
 
-**实现逻辑**（`FollowService.java` + `user_follow` 表）：关注国家 / 主题 / 事件，有新报道时提示。
+**实现逻辑**（`FollowService.java` + `user_follow` 表）：关注国家 / 主题 / 事件，有新报道时提示。前端与收藏共用一个覆盖层，此节讲其中「关注频道」标签页。
 
 1. 一张表覆盖三种类型：`targetValue` 统一存字符串——COUNTRY 存国家代码（USA）、TAG 存标签名（DEFENSE）、EVENT 存事件 id
 2. 「新进展」判定：`publishedAt > lastSeenAt` 的活跃报道数，**实时查询不冗余存储**；lastSeenAt 在查看动态时推进
 3. 目标存在性校验（国家代码/十类主题标签/事件 id），重复订阅幂等，每人上限 30 条
 4. 未读报道 id 一并返回（新→旧最多 20 条），点「查看动态」批量记入本地已读
 5. 全部接口需登录；未认证 AJAX 由 Security 入口点返回 401 JSON
-6. 入口：新闻面板顶部「☆ 关注」（选中国家优先，其次当前主题）、事件脉络每行星标、侧栏 FOLLOW 面板管理
+6. 入口：新闻面板顶部「☆ 关注」（选中国家优先，其次当前主题）、事件脉络每行星标、分类/区域总览头部「☆ 关注此类」、侧栏「关注与收藏」入口定位到本标签页
 
 ### 14. 每周简报
 
@@ -939,6 +942,15 @@ security:
 ---
 
 ## 更新日志
+
+### 2026-12-07 关注与收藏合并为一个面板 + 登录体验修复
+
+- **面板合并**：`components/bookmarks/BookmarkCenter.tsx` 与 `components/follows/FollowsPanel.tsx` 退役，合并为 `components/library/`（`LibraryPanel` + `BookmarksView` + `FollowsView`）。`uiStore` 的 `isFollowsOpen` / `isBookmarkCenterOpen` 收敛为 `isLibraryOpen` + `libraryTab: 'follows' | 'bookmarks'`，`openLibrary(tab)` 为幂等操作（已打开时传 tab 只切标签页）。侧栏「关注与收藏」定位关注频道，顶栏 ☆ 定位收藏新闻；Esc 分层链少了一层。
+- **收藏改为必须登录**：未登录时「收藏新闻」页显示"收藏档案柜需要登录 / 登录后即可收藏新闻并跨设备云同步"的入口，去掉原先"仅本地收藏，登录后自动云同步"的降级浏览；`newsStore` 的本地降级写入保留，仅用于 API 失败时兜底。
+- **收藏按 id 回查**：首页改 7 天时间窗后，超窗收藏由 `useNewsByIds` 补齐（`BookmarksView` 内 `missingIds` 计算），避免收藏自己消失。
+- **分类总览可一键订阅**：`OverviewPanel` 头部按分类浏览时出现「☆ 关注此类 / ✦ 已关注」，写 `TAG` 类型关注，已关注时点击跳到关注频道。
+- **登录弹窗交互修复**：去掉"点击遮罩关闭"的 60px 死区判定（改为严格由 ✕ / Esc 关闭，杜绝误触关闭）；打开后焦点自动进入当前表单首个输入框，回车由表单 `onSubmit` 处理，焦点不在表单内时 `requestSubmit()` 兜底（保留 `required`/`minLength` 原生校验）；关闭按钮由 `<span onClick>` 改为带 `aria-label` 的 `<button type="button">`。
+- **回归**：tsc/lint/build 0 错误；`index-*.js` 70.24kB（gzip 23.17kB）。
 
 ### 2026-12-07 首页改时间窗下发 + SSE 由逐条改轮末汇总
 
