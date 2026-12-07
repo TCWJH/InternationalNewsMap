@@ -66,3 +66,9 @@ boot_check.log
 docs/figures/node_modules/
 frontend/docs/
 frontend/scripts/diag-*.mjs
+
+### 已从版本库移除的旧稿 ###
+241040100101陈杰.docx
+
+### Word 锁文件 ###
+~$*
