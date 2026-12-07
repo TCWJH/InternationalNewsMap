@@ -93,8 +93,9 @@ export function Sidebar() {
   const toggleEventPanel = useUiStore((s) => s.toggleEventPanel);
   const isBriefingOpen = useUiStore((s) => s.isBriefingOpen);
   const toggleBriefing = useUiStore((s) => s.toggleBriefing);
-  const isFollowsOpen = useUiStore((s) => s.isFollowsOpen);
-  const toggleFollows = useUiStore((s) => s.toggleFollows);
+  const isLibraryOpen = useUiStore((s) => s.isLibraryOpen);
+  const libraryTab = useUiStore((s) => s.libraryTab);
+  const openLibrary = useUiStore((s) => s.openLibrary);
   const isWeeklyOpen = useUiStore((s) => s.isWeeklyOpen);
   const toggleWeekly = useUiStore((s) => s.toggleWeekly);
   const isNotesOpen = useUiStore((s) => s.isNotesOpen);
@@ -182,7 +183,7 @@ export function Sidebar() {
   const terminalItems = [
     { key: 'brief', label: t('fnBrief'), sub: t('subBrief'), icon: <IconDoc />, active: isBriefingOpen, onClick: toggleBriefing },
     { key: 'weekly', label: t('fnWeekly'), sub: t('subWeekly'), icon: <IconCalendar />, active: isWeeklyOpen, onClick: toggleWeekly },
-    { key: 'follows', label: t('fnFollows'), sub: t('subFollow'), icon: <IconStar />, active: isFollowsOpen, onClick: toggleFollows },
+    { key: 'follows', label: t('fnFollows'), sub: t('subFollow'), icon: <IconStar />, active: isLibraryOpen && libraryTab === 'follows', onClick: () => openLibrary('follows') },
     { key: 'analytics', label: t('fnAnalytics'), sub: t('subAnalytics'), icon: <IconTrend />, active: isAnalyticsOpen, onClick: toggleAnalytics },
     { key: 'events', label: t('fnEvents'), sub: t('subEvents'), icon: <IconBranch />, active: isEventPanelOpen, onClick: toggleEventPanel },
     { key: 'notes', label: t('fnNotes'), sub: t('subNotes'), icon: <IconPen />, active: isNotesOpen, onClick: toggleNotes },

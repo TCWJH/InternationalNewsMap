@@ -5,6 +5,8 @@ import type { OverviewTarget } from '@/stores/uiStore';
 import { useMapStore } from '@/stores/mapStore';
 import { useReadStore } from '@/stores/readStore';
 import { useAllNews } from '@/hooks/useNewsData';
+import { useAuthStore } from '@/stores/authStore';
+import { useFollows, useFollowMutations } from '@/hooks/useFollows';
 import { normalizeCountryName } from '@/data/countryAliases';
 import { continents } from '@/data/continents';
 import type { NewsItemDTO } from '@/types';
@@ -69,6 +71,11 @@ export function OverviewPanel() {
   const overview = useUiStore((s) => s.overview);
   const closeOverview = useUiStore((s) => s.closeOverview);
   const openNewsDetail = useUiStore((s) => s.openNewsDetail);
+  const openLogin = useUiStore((s) => s.openLogin);
+  const openLibrary = useUiStore((s) => s.openLibrary);
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  const { data: follows } = useFollows();
+  const { add: addFollow } = useFollowMutations();
   const countryToContinentMap = useMapStore((s) => s.countryToContinentMap);
   const { data: newsMap } = useAllNews();
 
@@ -181,6 +188,16 @@ export function OverviewPanel() {
 
   const shown = items.slice(0, limit);
 
+  // 按分类浏览时可一键订阅该类事务（后端 FollowService 校验 TAG 目标，11 类全支持）
+  const isTagScope = target.mode === 'tag' && target.key !== 'ALL';
+  const tagFollowed = isTagScope && (follows ?? []).some((f) => f.type === 'TAG' && f.targetValue === target.key);
+
+  const handleTagFollow = () => {
+    if (!isAuthenticated) { openLogin(); return; }
+    if (tagFollowed) { openLibrary('follows'); return; }
+    addFollow.mutate({ type: 'TAG', targetValue: target.key });
+  };
+
   return (
     <div className={`ovl ${isOpen ? 'ovl-open' : 'ovl-hidden'}`}>
       <div className="ovl-header">
@@ -189,6 +206,18 @@ export function OverviewPanel() {
         <span className="ovl-stamp">
           共 {stats.total} 条 · 最新 {items[0] ? fmtTime(items[0].item) : '--'}
         </span>
+        {isTagScope && (
+          <button
+            className={`${styles.followBtn} ${tagFollowed ? styles.followBtnActive : ''}`}
+            onClick={handleTagFollow}
+            disabled={addFollow.isPending}
+            title={tagFollowed
+              ? `已订阅「${title}」的新进展，点击前往关注频道`
+              : `订阅「${title}」这一类事务，有新报道时在关注频道提醒`}
+          >
+            {tagFollowed ? '✦ 已关注' : addFollow.isPending ? '订阅中...' : '☆ 关注此类'}
+          </button>
+        )}
         <button className="ovl-close" onClick={closeOverview} title="关闭">
           ✕
         </button>

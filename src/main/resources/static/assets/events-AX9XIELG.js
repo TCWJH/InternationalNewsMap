@@ -1,0 +1,1 @@
+import{r as e}from"./authStore-DBFqrW4Q.js";var t={list:(t=14,n=50)=>e.get(`/events`,{params:{days:t,limit:n}}),detail:t=>e.get(`/events/${t}`)};export{t};

@@ -152,11 +152,28 @@
   cursor: not-allowed;
 }
 
-.cloudHint {
-  margin-left: auto;
-  font-family: var(--font-mono);
-  font-size: 11px;
+/* ---- 未登录登录引导（整个标签页的门槛视图） ---- */
+.gateIcon {
+  font-size: 30px;
   color: var(--text-muted);
+}
+
+.loginBtn {
+  margin-top: 10px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 6px 22px;
+  color: var(--accent-primary);
+  background: transparent;
+  border: 1px solid var(--accent-primary);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.loginBtn:hover {
+  background: rgba(242, 204, 0, 0.1);
 }
 
 .body {

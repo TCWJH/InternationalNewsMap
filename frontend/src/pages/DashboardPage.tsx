@@ -8,10 +8,9 @@ import { PlaybackControls } from '@/components/playback/PlaybackControls';
 const AnalyticsPanel = lazy(() => import('@/components/analytics/AnalyticsPanel').then((m) => ({ default: m.AnalyticsPanel })));
 const EventTreePanel = lazy(() => import('@/components/events/EventTreePanel').then((m) => ({ default: m.EventTreePanel })));
 const BriefingPanel = lazy(() => import('@/components/briefing/BriefingPanel').then((m) => ({ default: m.BriefingPanel })));
-const FollowsPanel = lazy(() => import('@/components/follows/FollowsPanel').then((m) => ({ default: m.FollowsPanel })));
+const LibraryPanel = lazy(() => import('@/components/library/LibraryPanel').then((m) => ({ default: m.LibraryPanel })));
 const WeeklyPanel = lazy(() => import('@/components/weekly/WeeklyPanel').then((m) => ({ default: m.WeeklyPanel })));
 const OverviewPanel = lazy(() => import('@/components/overview/OverviewPanel').then((m) => ({ default: m.OverviewPanel })));
-const BookmarkCenter = lazy(() => import('@/components/bookmarks/BookmarkCenter').then((m) => ({ default: m.BookmarkCenter })));
 
 export function DashboardPage() {
   return (
@@ -23,10 +22,9 @@ export function DashboardPage() {
         <AnalyticsPanel />
         <EventTreePanel />
         <BriefingPanel />
-        <FollowsPanel />
+        <LibraryPanel />
         <WeeklyPanel />
         <OverviewPanel />
-        <BookmarkCenter />
       </Suspense>
       <PlaybackControls />
     </AppLayout>

@@ -7,7 +7,7 @@ import { useAllNews, useNewsByIds } from '@/hooks/useNewsData';
 import { TAG_LABELS } from '@/data/tagLabels';
 import { toast } from '@/stores/toastStore';
 import type { NewsItemDTO } from '@/types';
-import styles from './BookmarkCenter.module.css';
+import styles from './BookmarksView.module.css';
 
 function download(name: string, content: string, mime: string) {
   const blob = new Blob([content], { type: mime });
@@ -23,12 +23,15 @@ function stamp() {
   return new Date().toISOString().slice(0, 10);
 }
 
-/** 收藏中心：按分类整理、勾选批量取消、CSV/JSON 导出（fz 终端档案柜风格） */
-export function BookmarkCenter() {
+/**
+ * 收藏新闻视图：合并面板的「收藏新闻」标签页内容。
+ * 按分类整理、勾选批量取消、CSV/JSON 导出（fz 终端档案柜风格）。
+ * 标签页切换时整体卸载，勾选状态自然重置，无需监听面板开关。
+ */
+export function BookmarksView() {
   const t = useT();
-  const isOpen = useUiStore((s) => s.isBookmarkCenterOpen);
-  const closeBookmarkCenter = useUiStore((s) => s.closeBookmarkCenter);
   const openNewsDetail = useUiStore((s) => s.openNewsDetail);
+  const openLogin = useUiStore((s) => s.openLogin);
   const bookmarkedIds = useNewsStore((s) => s.bookmarkedIds);
   const removeBookmarks = useNewsStore((s) => s.removeBookmarks);
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
@@ -47,13 +50,6 @@ export function BookmarkCenter() {
   const [tagFilter, setTagFilter] = useState('ALL');
   const [keyword, setKeyword] = useState('');
   const [selected, setSelected] = useState<Set<number>>(() => new Set());
-
-  // 关闭面板时清空勾选（渲染期调整模式，避免 effect 内同步 setState）
-  const [wasOpen, setWasOpen] = useState(isOpen);
-  if (wasOpen !== isOpen) {
-    setWasOpen(isOpen);
-    if (!isOpen) setSelected(new Set());
-  }
 
   const items = useMemo(() => {
     const merged = new Map<number, NewsItemDTO>();
@@ -141,17 +137,27 @@ export function BookmarkCenter() {
     toast(t('bmExportedJson', { n: visible.length }));
   };
 
-  return (
-    <div className={`ovl ${isOpen ? 'ovl-open' : 'ovl-hidden'}`}>
-      <div className="ovl-header">
-        <span className="ovl-title">{t('bookmarkCenter')}</span>
-        <span className="ovl-sub">BOOKMARK ARCHIVE</span>
-        <span className="ovl-stamp">{String(items.length).padStart(3, '0')} ITEMS</span>
-        <button className="ovl-close" onClick={closeBookmarkCenter} title={t('close')}>
-          ✕
-        </button>
+  // 收藏功能需登录：未登录时整个标签页只展示登录引导（与关注频道一致）
+  if (!isAuthenticated) {
+    return (
+      <div className={`ovl-body ${styles.body}`}>
+        <div className={styles.hint}>
+          <span className={styles.gateIcon}>☆</span>
+          <br />
+          {t('bmLoginTitle')}
+          <br />
+          <span className={styles.hintSub}>{t('bmLoginDesc')}</span>
+          <br />
+          <button type="button" className={styles.loginBtn} onClick={openLogin}>
+            {t('login')} →
+          </button>
+        </div>
       </div>
+    );
+  }
 
+  return (
+    <>
       <div className={styles.toolbar}>
         <div className={styles.tagRail}>
           <button
@@ -194,7 +200,6 @@ export function BookmarkCenter() {
         <button className={styles.dangerBtn} onClick={batchRemove} disabled={selected.size === 0}>
           {t('bmBatchRemove')}
         </button>
-        {!isAuthenticated && <span className={styles.cloudHint}>{t('bmCloudHint')}</span>}
       </div>
 
       <div className={`ovl-body ${styles.body}`}>
@@ -252,6 +257,6 @@ export function BookmarkCenter() {
           </section>
         ))}
       </div>
-    </div>
+    </>
   );
 }

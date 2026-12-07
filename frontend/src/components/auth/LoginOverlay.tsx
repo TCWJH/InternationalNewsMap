@@ -17,7 +17,7 @@ export function LoginOverlay() {
   const register = useAuthStore((s) => s.register);
   const loading = useAuthStore((s) => s.loading);
 
-  const modalRef = useRef<HTMLDivElement>(null);
+  const formRef = useRef<HTMLFormElement>(null);
 
   const [tab, setTab] = useState<Tab>('login');
   const [username, setUsername] = useState('');
@@ -117,22 +117,33 @@ export function LoginOverlay() {
     }
   }, [isOpen, loadCaptcha]);
 
-  // 点击 backdrop 关闭：使用"死区"判断
-  // 距离模态框 60px 以内的点击不关闭（避免误触），只有关闭更远区域才关闭
-  const handleOverlayClick = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (!modalRef.current) return;
-    const rect = modalRef.current.getBoundingClientRect();
-    const buffer = 60; // 死区大小（像素）
-    const isInDeadZone =
-      e.clientX >= rect.left - buffer &&
-      e.clientX <= rect.right + buffer &&
-      e.clientY >= rect.top - buffer &&
-      e.clientY <= rect.bottom + buffer;
-    // 死区外（真正空旷处）的点击才关闭
-    if (!isInDeadZone) {
-      closeLogin();
-    }
-  };
+  // 登录框打开后把焦点移入当前表单，避免回车仍作用在顶栏"登录"按钮上
+  // 回车提交由各 form 的 onSubmit 统一处理，这里只负责建立正确的焦点上下文
+  useEffect(() => {
+    if (!isOpen) return;
+    const id = window.requestAnimationFrame(() => {
+      const firstInput = formRef.current?.querySelector<HTMLInputElement>(
+        'input:not([type="checkbox"]):not([disabled])'
+      );
+      firstInput?.focus();
+    });
+    return () => window.cancelAnimationFrame(id);
+  }, [isOpen, tab]);
+
+  // 回车兜底：焦点不在表单/按钮内时，显式提交当前表单。
+  // 表单内部仍走浏览器原生提交，以保留 required/minLength 等校验行为。
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Enter' || e.shiftKey) return;
+      const target = e.target as HTMLElement | null;
+      if (target?.closest('form, button, a, textarea')) return;
+      e.preventDefault();
+      formRef.current?.requestSubmit();
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, tab]);
 
   // 实时校验用户名
   const checkUsernameAvailability = async (value: string) => {
@@ -300,21 +311,28 @@ export function LoginOverlay() {
   };
 
   return (
-    <div className={`${styles.overlay} ${isOpen ? styles.open : ''}`} onClick={handleOverlayClick}>
-      <div className={styles.modal} ref={modalRef}>
+    <div className={`${styles.overlay} ${isOpen ? styles.open : ''}`}>
+      <div className={styles.modal}>
         <div className={styles.header}>
           <span className={styles.title}>{t('loginTitle')}</span>
-          <span className={styles.closeBtn} onClick={closeLogin}>✕</span>
+          <button
+            type="button"
+            className={styles.closeBtn}
+            onClick={closeLogin}
+            aria-label={t('close')}
+          >
+            ✕
+          </button>
         </div>
 
         <div className={styles.tabs}>
-          <button className={`${styles.tab} ${tab === 'login' ? styles.active : ''}`} onClick={() => switchTab('login')}>{t('login')}</button>
-          <button className={`${styles.tab} ${tab === 'register' ? styles.active : ''}`} onClick={() => switchTab('register')}>{t('loginTabRegister')}</button>
-          <button className={`${styles.tab} ${tab === 'code' ? styles.active : ''}`} onClick={() => switchTab('code')}>{t('loginTabCode')}</button>
+          <button type="button" className={`${styles.tab} ${tab === 'login' ? styles.active : ''}`} onClick={() => switchTab('login')}>{t('login')}</button>
+          <button type="button" className={`${styles.tab} ${tab === 'register' ? styles.active : ''}`} onClick={() => switchTab('register')}>{t('loginTabRegister')}</button>
+          <button type="button" className={`${styles.tab} ${tab === 'code' ? styles.active : ''}`} onClick={() => switchTab('code')}>{t('loginTabCode')}</button>
         </div>
 
         {tab === 'login' && (
-          <form className={styles.form} onSubmit={handleLogin}>
+          <form ref={formRef} className={styles.form} onSubmit={handleLogin}>
             <div className={styles.inputGroup}>
               <label className={styles.label}>{t('loginUsername')}</label>
               <input className={styles.input} value={username} onChange={(e) => setUsername(e.target.value)} required />
@@ -342,7 +360,7 @@ export function LoginOverlay() {
         )}
 
         {tab === 'register' && (
-          <form className={styles.form} onSubmit={handleRegister}>
+          <form ref={formRef} className={styles.form} onSubmit={handleRegister}>
             <div className={styles.inputGroup}>
               <label className={styles.label}>{t('loginUsernameRequired')}</label>
               <input
@@ -419,7 +437,7 @@ export function LoginOverlay() {
         )}
 
         {tab === 'code' && (
-          <form className={styles.form} onSubmit={handleCodeLogin}>
+          <form ref={formRef} className={styles.form} onSubmit={handleCodeLogin}>
             <div className={styles.inputGroup}>
               <label className={styles.label}>{t('loginType')}</label>
               <div style={{ display: 'flex', gap: '8px' }}>

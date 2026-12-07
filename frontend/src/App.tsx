@@ -100,8 +100,8 @@ function AppContent() {
           ui.closeSettings();
         } else if (ui.overview) {
           ui.closeOverview();
-        } else if (ui.isBookmarkCenterOpen) {
-          ui.closeBookmarkCenter();
+        } else if (ui.isLibraryOpen) {
+          ui.closeLibrary();
         } else if (ui.isBriefingOpen) {
           ui.closeBriefing();
         } else if (ui.isWeeklyOpen) {
@@ -110,8 +110,6 @@ function AppContent() {
           ui.closeAnalytics();
         } else if (ui.isEventPanelOpen) {
           ui.closeEventPanel();
-        } else if (ui.isFollowsOpen) {
-          ui.closeFollows();
         } else if (ui.isNotesOpen) {
           ui.closeNotes();
         } else if (ui.isNewsPanelOpen) {

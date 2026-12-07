@@ -19,7 +19,7 @@ export function Header() {
   const openLogin = useUiStore((s) => s.openLogin);
   const togglePlayback = useUiStore((s) => s.togglePlayback);
   const toggleBriefing = useUiStore((s) => s.toggleBriefing);
-  const toggleBookmarkCenter = useUiStore((s) => s.toggleBookmarkCenter);
+  const openLibrary = useUiStore((s) => s.openLibrary);
   const bookmarkCount = useNewsStore((s) => s.bookmarkedIds.size);
   const toggleSettings = useUiStore((s) => s.toggleSettings);
   const openOverview = useUiStore((s) => s.openOverview);
@@ -100,7 +100,7 @@ export function Header() {
           ▤
           {briefingUnread > 0 && <span className={styles.iconDot}>{briefingUnread > 99 ? '99+' : briefingUnread}</span>}
         </button>
-        <button className={styles.iconBtn} onClick={toggleBookmarkCenter} title={t('bookmarkCenter')}>
+        <button className={styles.iconBtn} onClick={() => openLibrary('bookmarks')} title={t('libraryTitle')}>
           ☆
           {bookmarkCount > 0 && <span className={styles.iconDot}>{bookmarkCount > 99 ? '99+' : bookmarkCount}</span>}
         </button>
