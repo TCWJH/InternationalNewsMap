@@ -1,16 +1,16 @@
 sequenceDiagram
     autonumber
     participant U as 用户
-    participant W as WorldMap组件
+    participant W as WorldMap
     participant N as NewsController
     participant D as MySQL
     U->>W: 打开首页
-    W->>N: GET /api/news(按国家分组)
-    N->>D: 查询is_active并按country_id聚合
-    D-->>N: 返回分组统计结果
-    N-->>W: 返回JSON
-    W->>W: 计算各国条目数与最高严重度,渲染筹码条
-    U->>W: 滚轮缩放/WASD
-    W->>W: 按zoomLevel切换三级LOD
-    U->>W: 点击国家/条目
-    W-->>U: 聚焦或弹出详情档案卡
+    W->>N: GET /api/news?days=7&perCountry=30
+    N->>D: 按时间窗查询活跃条目
+    D-->>N: 按国家分组的条目
+    N-->>W: JSON, 21 国加 GLOBAL
+    W->>W: 统计各国条数与最高严重度, 渲染筹码条
+    U->>W: 滚轮缩放或 WASD 平移
+    W->>W: 按 zoom 切换 WORLD, CONTINENT, COUNTRY
+    U->>W: 点击国家或条目
+    W-->>U: 聚焦该国或弹出详情卡

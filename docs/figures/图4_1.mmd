@@ -1,14 +1,13 @@
 flowchart TD
-    S([开始]) --> IN["输入账号/口令"]
-    IN --> CAP{"验证码校验"}
-    CAP -->|失败| REJ["拒绝登录并返回错误提示"]
-    CAP -->|通过| Q["查库比对BCrypt散列"]
-    Q --> OK{"校验通过?"}
-    OK -->|否| REJ
-    OK -->|是| TOKEN["按role签发令牌<br/>ROLE_USER/ROLE_ADMIN"]
-    TOKEN --> SESS["写入会话"]
-    SESS --> RES["访问受保护资源"]
-    RES --> CHK{"角色校验"}
-    CHK -->|ADMIN| ADMIN["管理接口/api/admin/**"]
-    CHK -->|USER| USER["普通用户接口"]
-    CHK -->|越权| E403["403 Forbidden"]
+    A["输入账号, 口令与图形验证码"] --> B{"验证码校验"}
+    B -->|"失败"| R["拒绝登录并提示"]
+    B -->|"通过"| C["查库比对 BCrypt 散列"]
+    C --> D{"口令正确"}
+    D -->|"否"| R
+    D -->|"是"| E["按 role 装配权限<br/>ROLE_USER 或 ROLE_ADMIN"]
+    E --> F["写入会话, 可选记住我 7 天"]
+    F --> G["访问受保护资源"]
+    G --> H{"角色校验"}
+    H -->|"ADMIN"| I["/api/admin/** 放行"]
+    H -->|"USER"| J["普通接口放行"]
+    H -->|"越权"| K["403 拒绝"]

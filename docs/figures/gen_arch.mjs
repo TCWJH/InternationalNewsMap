@@ -8,18 +8,17 @@ const chips = (arr) => arr.map((c) => `<span class="chip">${c}</span>`).join('')
 
 const html = `<!doctype html><html><head><meta charset="utf-8"><style>
 *{margin:0;padding:0;box-sizing:border-box}
-body{width:1240px;height:660px;background:#fff;font-family:"Microsoft YaHei","Segoe UI",sans-serif;color:#243447;position:relative}
-.band{position:absolute;border:1px solid #b9c8d6;border-radius:6px;background:#fbfcfe}
-.bt{background:#e9eff5;border-bottom:1px solid #b9c8d6;border-radius:5px 5px 0 0;
-    font-size:15px;font-weight:700;color:#1f3550;padding:8px 14px;letter-spacing:.3px}
-.chips{display:flex;flex-wrap:wrap;gap:8px;padding:11px 14px}
-.chip{background:#fff;border:1px solid #c3d0dc;border-radius:4px;padding:6px 11px;font-size:13px;line-height:1.1;color:#33475b}
-.lbl{position:absolute;font-size:12.5px;color:#5c7186;background:#fff;padding:0 5px}
-#b1{left:36px;top:20px;width:1168px;height:90px}
-#b2{left:36px;top:152px;width:1168px;height:96px}
-#b3{left:36px;top:288px;width:1168px;height:96px}
-#b4{left:36px;top:448px;width:470px;height:168px}
-#b5{left:640px;top:448px;width:564px;height:168px}
+body{width:1180px;height:640px;background:#fff;font-family:"SimSun","宋体",serif;color:#111;position:relative}
+.band{position:absolute;border:1.2px solid #333;background:#fff}
+.bt{border-bottom:1.2px solid #333;font-size:16px;font-weight:700;color:#111;padding:7px 12px;letter-spacing:.4px}
+.chips{display:flex;flex-wrap:wrap;gap:7px;padding:10px 12px}
+.chip{background:#fff;border:1px solid #555;padding:6px 10px;font-size:14px;line-height:1.1;color:#111}
+.lbl{position:absolute;font-size:13.5px;color:#111;background:#fff;padding:0 4px}
+#b1{left:24px;top:16px;width:1132px;height:88px}
+#b2{left:24px;top:142px;width:1132px;height:92px}
+#b3{left:24px;top:272px;width:1132px;height:92px}
+#b4{left:24px;top:412px;width:452px;height:150px}
+#b5{left:560px;top:412px;width:596px;height:150px}
 </style></head><body>
 <div class="band" id="b1"><div class="bt">展示层 · React 19 + TypeScript + Vite + zustand</div>
   <div class="chips">${chips(['世界地图 ECharts', '新闻面板', '简报', '数据分析', '管理端'])}</div></div>
@@ -31,22 +30,22 @@ body{width:1240px;height:660px;background:#fff;font-family:"Microsoft YaHei","Se
   <div class="chips">${chips(['媒体源直连 RSS', 'GDELT（FIPS 10-4）', 'Google News 按国检索'])}</div></div>
 <div class="band" id="b5"><div class="bt">持久层 · MySQL 8 / InnoDB</div>
   <div class="chips">${chips(['news_item', 'news_event', 'country', 'daily_briefing', 'weekly_briefing', 'fetch_round', 'admin_user', 'user_bookmark', 'user_follow'])}</div></div>
-<svg width="1240" height="660" style="position:absolute;left:0;top:0">
-  <defs><marker id="a" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto">
-    <path d="M0,0 L7,3 L0,6 z" fill="#7d93a8"/></marker></defs>
-  <g stroke="#7d93a8" stroke-width="1.6" fill="none" marker-end="url(#a)">
-    <line x1="620" y1="110" x2="620" y2="150"/>
-    <line x1="620" y1="248" x2="620" y2="286"/>
-    <line x1="300" y1="384" x2="300" y2="446"/>
-    <line x1="720" y1="384" x2="720" y2="446"/>
-    <line x1="506" y1="532" x2="638" y2="532"/>
+<svg width="1180" height="640" style="position:absolute;left:0;top:0">
+  <defs><marker id="a" markerWidth="10" markerHeight="10" refX="8" refY="3.2" orient="auto">
+    <path d="M0,0 L8,3.2 L0,6.4 z" fill="#333"/></marker></defs>
+  <g stroke="#333" stroke-width="1.2" fill="none" marker-end="url(#a)">
+    <line x1="590" y1="104" x2="590" y2="140"/>
+    <line x1="590" y1="234" x2="590" y2="270"/>
+    <line x1="278" y1="364" x2="278" y2="410"/>
+    <line x1="700" y1="364" x2="700" y2="410"/>
+    <line x1="476" y1="492" x2="556" y2="492"/>
   </g>
 </svg>
-<div class="lbl" style="left:628px;top:114px">HTTP / SSE</div>
-<div class="lbl" style="left:628px;top:252px">方法调用</div>
-<div class="lbl" style="left:308px;top:396px">触发</div>
-<div class="lbl" style="left:728px;top:396px">Spring Data JPA</div>
-<div class="lbl" style="left:540px;top:508px">入库</div>
+<div class="lbl" style="left:596px;top:108px">HTTP / SSE</div>
+<div class="lbl" style="left:596px;top:238px">方法调用</div>
+<div class="lbl" style="left:284px;top:368px">触发</div>
+<div class="lbl" style="left:706px;top:368px">Spring Data JPA</div>
+<div class="lbl" style="left:492px;top:470px">入库</div>
 </body></html>`;
 
 const browser = await puppeteer.launch({
@@ -55,7 +54,7 @@ const browser = await puppeteer.launch({
   args: ['--no-sandbox'],
 });
 const page = await browser.newPage();
-await page.setViewport({ width: 1240, height: 660, deviceScaleFactor: 3 });
+await page.setViewport({ width: 1180, height: 640, deviceScaleFactor: 3 });
 await page.setContent(html, { waitUntil: 'networkidle0' });
 await page.screenshot({ path: out });
 await browser.close();

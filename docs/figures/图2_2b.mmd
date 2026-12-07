@@ -1,0 +1,26 @@
+erDiagram
+    ADMIN_USER ||--o{ USER_BOOKMARK : "收藏"
+    ADMIN_USER ||--o{ USER_FOLLOW : "订阅"
+    ADMIN_USER {
+        bigint id PK
+        string username UK
+        string password
+        string role
+        tinyint enabled
+        string email UK
+        string phone UK
+    }
+    USER_BOOKMARK {
+        bigint id PK
+        string username
+        bigint news_id
+        datetime created_at
+    }
+    USER_FOLLOW {
+        bigint id PK
+        string username
+        string follow_type
+        string target_value
+        datetime created_at
+        datetime last_seen_at
+    }

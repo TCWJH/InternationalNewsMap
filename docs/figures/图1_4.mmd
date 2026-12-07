@@ -1,11 +1,12 @@
 flowchart TD
-    SYS["InternationalNewsMap全球新闻地图系统"] --> M1["新闻采集<br/>三通道并行RSS/GDELT/Google"]
-    SYS --> M2["智能分类<br/>三道漏斗词面→向量→LLM"]
-    SYS --> M3["事件聚类<br/>词面+语义双通道+对齐"]
-    SYS --> M4["地图可视化<br/>三级LOD+国家级聚焦"]
-    SYS --> M5["简报服务<br/>每日/每周快照冻结"]
-    SYS --> M6["数据分析<br/>概览/趋势/关联三视角"]
-    SYS --> M7["用户服务<br/>收藏/关注/已读云同步"]
-    SYS --> M8["管理与回放<br/>管理端五页+历史回放"]
-    M1 --> T["React19前端 ⇄ SpringBoot后端 ⇄ MySQL8存储"]
-    M8 --> T
+    SYS["InternationalNewsMap 全球新闻地图系统"]
+    subgraph G1[" "]
+        direction LR
+        M1["新闻采集<br/>三通道并行"] --- M2["智能分类<br/>词面到向量到模型"] --- M3["事件聚类<br/>词面与语义双通道"] --- M4["地图可视化<br/>三级 LOD"]
+    end
+    subgraph G2[" "]
+        direction LR
+        M5["简报服务<br/>每日与每周"] --- M6["数据分析<br/>概览趋势关联"] --- M7["用户服务<br/>收藏关注已读"] --- M8["管理与回放<br/>管理端与历史回看"]
+    end
+    SYS --> G1
+    SYS --> G2

@@ -2,12 +2,12 @@ sequenceDiagram
     autonumber
     participant U as 用户
     participant F as 前端
-    participant A as AuthController
-    participant D as MySQL/Security
-    U->>F: 输入用户名/口令/验证码
-    F->>A: POST /api/auth/login
-    A->>D: BCrypt校验口令散列
-    D-->>A: 返回用户记录与角色
-    A-->>F: 签发会话令牌(ROLE_USER/ADMIN)
-    F-->>U: 令牌写入请求头,跳转主界面
-    Note over A,D: 口令仅存BCrypt自适应散列,不可逆
+    participant C as AuthController
+    participant S as Security 与 MySQL
+    U->>F: 输入账号, 口令与图形验证码
+    F->>C: POST /api/auth/login
+    C->>S: 校验验证码并比对 BCrypt 散列
+    S-->>C: 用户记录与角色
+    C-->>F: 写入会话与 remember-me, 返回角色
+    F-->>U: 进入主界面, 顶栏显示当前账号
+    Note over C,S: 口令只保存 BCrypt 散列, 不可逆

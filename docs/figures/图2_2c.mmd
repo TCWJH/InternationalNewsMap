@@ -1,0 +1,28 @@
+erDiagram
+    DAILY_BRIEFING {
+        bigint id PK
+        date brief_date UK
+        text payload
+        datetime generated_at
+        int news_count
+        int event_count
+    }
+    WEEKLY_BRIEFING {
+        bigint id PK
+        date week_start UK
+        text payload
+        datetime generated_at
+    }
+    FETCH_ROUND {
+        bigint id PK
+        datetime started_at
+        int duration_ms
+        int media_new
+        int gdelt_new
+        int country_new
+        int total_new
+        int country_ok
+        int country_failed
+        tinyint gdelt_blocked
+        tinyint proxy_cooldown
+    }

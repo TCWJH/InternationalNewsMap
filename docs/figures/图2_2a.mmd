@@ -1,0 +1,41 @@
+erDiagram
+    COUNTRY ||--o{ NEWS_ITEM : "归属"
+    COUNTRY ||--o{ NEWS_EVENT : "归属"
+    NEWS_EVENT ||--o{ NEWS_ITEM : "归入"
+    COUNTRY {
+        bigint id PK
+        string code UK
+        string name_cn
+        string name_en
+        double center_lng
+        double center_lat
+        int sort_order
+    }
+    NEWS_ITEM {
+        bigint id PK
+        bigint country_id FK
+        string title
+        string summary
+        string time_desc
+        string tag
+        string severity
+        string source_url
+        blob embedding
+        bigint event_id FK
+        tinyint is_active
+        datetime published_at
+    }
+    NEWS_EVENT {
+        bigint id PK
+        bigint country_id FK
+        string title
+        string latest_title
+        string tag
+        string severity
+        string keywords
+        blob embedding
+        int news_count
+        datetime first_seen
+        datetime last_seen
+        string status
+    }
