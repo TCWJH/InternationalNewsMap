@@ -12,7 +12,8 @@
 
 | API 接口 | 功能 | 服务方法 |
 |---------|------|---------|
-| `GET /api/news` | 按国家分组获取所有活跃新闻 | `getAllNewsGroupedByCountry()` |
+| `GET /api/news?days=7&perCountry=30` | 首页新闻（**时间窗下发**：最近 days 天、每国最多 perCountry 条） | `getAllNewsGroupedByCountry(days, perCountry)` |
+| `GET /api/news/by-ids?ids=1,2,3` | 按 id 批量取新闻（收藏早于时间窗时回查） | `getNewsByIds()` |
 | `GET /api/news/paged?page=0&size=20` | 分页新闻列表 | 分页查询 |
 | `GET /api/news/{countryCode}` | 获取指定国家新闻（可带 tag/severity 参数） | `getNewsByCountry()` |
 | `GET /api/news/item/{id}` | 新闻详情 | 按 id 查询 |
@@ -27,14 +28,32 @@
 
 **默认显示顺序**：新闻按 `published_at` 降序排列（最新优先）
 
-**分组逻辑**：前端调用 `GET /api/news` 获取按国家代码分组的新闻 Map：
+**分组逻辑**：前端调用 `GET /api/news?days=7&perCountry=30` 获取按国家代码分组的新闻 Map。
+
+旧实现返回整表（`findAllActive()`，无上限）。news 只增不减，跑一个月就是上万条，而前端 9 个组件共用
+这份数据、每次推送抖动都要重传数 MB —— 因此改为时间窗 + 单国上限：
+
 ```java
-return newsItemRepository.findAllActive().stream()
-    .collect(Collectors.groupingBy(
-        item -> item.getCountry().getCode(),
-        Collectors.mapping(this::toDTO, Collectors.toList())
-    ));
+// 窗口内（默认 7 天）的活跃新闻，JOIN FETCH 国家避免 N+1
+Map<String, List<NewsItem>> grouped = newsItemRepository.findActiveSince(from).stream()
+    .collect(Collectors.groupingBy(n -> n.getCountry().getCode(),
+        LinkedHashMap::new, Collectors.toList()));
+
+// 按国家表顺序输出；窗口内没有新闻的国家回补最近 3 条，
+// 否则"最近没有报道"会变成"这个国家不存在"，用户无法区分两者
+for (Country country : countryRepository.findByCodeNotOrderBySortOrderAscIdAsc(Country.GLOBAL)) {
+    List<NewsItem> list = grouped.get(country.getCode());
+    if (list == null) {
+        list = newsItemRepository.findRecentByCountry(country.getCode(), PageRequest.of(0, 3));
+    }
+    if (list != null && !list.isEmpty()) {
+        result.put(country.getCode(), toLimitedDTOs(list, perCountry));
+    }
+}
 ```
+
+**窗口化的连带影响**：收藏中心不能再用首页数据兜底（收藏可能早于 7 天），超出窗口的 id 走
+`GET /api/news/by-ids` 回查；SSE 也从"每条新闻各推一次"改为轮末汇总一次的 `batch:CHINA=3,USA=5`。
 
 **过滤机制**：前端支持多种过滤条件组合：
 - 按标签过滤（TECH/ECONOMY/ENERGY）
@@ -450,7 +469,8 @@ https://news.google.com/rss/search?q={keyword}&hl=en&gl={ISO}&ceid={ISO}:en
           ▼
 ┌─────────────────────┐
 │ 调用 API 接口        │
-│ /api/news（分组全量） │
+│ /api/news?days=7    │
+│ &perCountry=30      │
 └─────────┬───────────┘
           │
           ▼
@@ -467,9 +487,10 @@ https://news.google.com/rss/search?q={keyword}&hl=en&gl={ISO}&ceid={ISO}:en
 
 **实时更新机制**：
 - SSE 连接监听 `/api/news/stream`
-- 收到 `news-update` 事件时，调用 `queryClient.invalidateQueries({ queryKey: ['news'] })`
-- TanStack Query 自动重新获取数据并更新 UI
-- SSE 失败时降级为 5 分钟轮询机制
+- 后端一轮采集只在轮末广播一条汇总事件 `batch:CHINA=3,USA=5`（不再每条新闻各推一次）
+- 前端 300ms 防抖后只失效受影响的部分：`['news','all']` + 每个国家的 `['news','country',code]` + `['news','statistics']`
+- 旧版载荷（`created:id` 等）仍兼容，走 `invalidateQueries({ queryKey: ['news'] })` 整组失效
+- **5 分钟轮询只在 SSE 重试耗尽后启动**，连接恢复（`onopen`）即停止
 
 ---
 
@@ -482,7 +503,7 @@ https://news.google.com/rss/search?q={keyword}&hl=en&gl={ISO}&ceid={ISO}:en
 | 静态 feed 配置 | `service/FetchFeedConfig.java` | 21 国检索参数、媒体源清单 |
 | 文本处理 | `service/NewsItemProcessor.java` | `detectTag()`, `detectSeverity()`, 摘要生成 |
 | 清洗工具 | `service/RssTextUtil.java` | `normalizeTitle()`, `formatTimeDesc()`, HTML 剥离 |
-| 新闻服务 | `service/NewsService.java` | `getAllNewsGroupedByCountry()`, `getNewsStatistics()`, `getNewsTrends()` |
+| 新闻服务 | `service/NewsService.java` | `getAllNewsGroupedByCountry(days, perCountry)`, `getNewsByIds()`, `getNewsStatistics()`, `getNewsTrends()` |
 | 新闻实体 | `entity/NewsItem.java` | 新闻数据模型 |
 | 国家推断 | `util/ContinentInference.java` / `util/CountryInference.java` | `continentOf()` / 文本归属推断 |
 | SSE 推送 | `config/SseBroadcaster.java` | `broadcastNewsUpdate()` |

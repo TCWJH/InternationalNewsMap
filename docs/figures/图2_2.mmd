@@ -1,61 +1,67 @@
 erDiagram
-    COUNTRY ||--o{ NEWS : "包含"
-    NEWS }o--o| NEWS_EVENT : "归入"
-    USER ||--o{ USER_BOOKMARK : "收藏"
-    USER_BOOKMARK }o--|| NEWS : "指向"
-    USER ||--o{ USER_FOLLOW : "订阅"
-    NEWS ||--o{ DAILY_BRIEFING : "汇总入"
-    NEWS ||--o{ WEEKLY_BRIEFING : "汇总入"
-    FETCH_ROUND ||--o{ NEWS : "产出"
+    COUNTRY ||--o{ NEWS_ITEM : "包含"
+    COUNTRY ||--o{ NEWS_EVENT : "归属"
+    NEWS_EVENT |o--o{ NEWS_ITEM : "归入"
+    ADMIN_USER ||--o{ USER_BOOKMARK : "收藏"
+    USER_BOOKMARK }o--|| NEWS_ITEM : "指向"
+    ADMIN_USER ||--o{ USER_FOLLOW : "订阅"
     COUNTRY {
-        string code PK
-        string name
-        string continent
-    }
-    NEWS {
         bigint id PK
-        string title UK
+        string code UK
+        string name_cn
+        string name_en
+        int sort_order
+    }
+    NEWS_ITEM {
+        bigint id PK
+        bigint country_id FK
+        string title
+        string summary
         string tag
         string severity
         blob embedding
         bigint event_id FK
+        tinyint is_active
     }
     NEWS_EVENT {
         bigint id PK
+        bigint country_id FK
         string title
-        string center
-        int member_count
+        string latest_title
+        string keywords
+        blob embedding
+        int news_count
     }
-    USER {
+    ADMIN_USER {
         bigint id PK
         string username UK
-        string password_hash
+        string password
         string role
+        tinyint enabled
     }
     USER_BOOKMARK {
         bigint id PK
-        bigint user_id FK
-        bigint news_id FK
+        string username
+        bigint news_id
     }
     USER_FOLLOW {
         bigint id PK
-        bigint user_id FK
-        string target_type
+        string username
+        string follow_type
         string target_value
     }
     DAILY_BRIEFING {
         bigint id PK
-        date briefing_date
-        string country_code FK
+        date brief_date UK
+        text payload
     }
     WEEKLY_BRIEFING {
         bigint id PK
-        int week_no
-        string country_code FK
+        date week_start UK
+        text payload
     }
     FETCH_ROUND {
         bigint id PK
         datetime started_at
-        int rss_added
-        int gdelt_added
+        int total_new
     }

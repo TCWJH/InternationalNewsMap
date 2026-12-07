@@ -616,7 +616,8 @@ curl -sL -o model.onnx $base/onnx/model.onnx
 
 | 方法 | 路径 | 说明 |
 |------|------|------|
-| GET | `/api/news` | 全部新闻列表 |
+| GET | `/api/news?days=7&perCountry=30` | 首页新闻（按国家分组，**时间窗下发**：默认最近 7 天、每国 30 条） |
+| GET | `/api/news/by-ids?ids=1,2,3` | 按 id 批量取新闻（收藏中心用，收藏可能早于时间窗） |
 | GET | `/api/news/paged` | 分页新闻列表 |
 | GET | `/api/news/{countryCode}` | 指定国家新闻（支持 tag/severity 过滤） |
 | GET | `/api/news/item/{id}` | 单条新闻详情 |
@@ -938,6 +939,14 @@ security:
 ---
 
 ## 更新日志
+
+### 2026-12-07 首页改时间窗下发 + SSE 由逐条改轮末汇总
+
+- **问题**：`GET /api/news` 返回整表（news 只增不减，README 自己的记录里底栏曾 5500+ 条），而地图/侧栏/底栏/新闻面板共 9 处共用这一份数据；采集每入库一条就 SSE 推一次 `created:id`，一轮 26 条即触发 26 次全量重拉；`useSSE` 还每 5 分钟无条件全量重拉一次。
+- **后端**：`GET /api/news` 新增 `days`（默认 7，clamp 1~365）与 `perCountry`（默认 30，clamp 1~200）；`NewsItemRepository` 新增 `findActiveSince` / `findRecentByCountry`；窗口内无新闻的国家回补最近 3 条，避免地图上整块国家消失。新增 `GET /api/news/by-ids`（≤200 条，按入参顺序返回，过滤软删）。
+- **SSE**：采集通道 `createNews(request, false)` 不再逐条广播；`NewsItemProcessor` 在本轮结束时汇总一次 `batch:CHINA=3,USA=5`。管理端手工创建/编辑仍逐条推送。
+- **前端**：`useAllNews` 走 `NEWS_WINDOW_DAYS = 7`；`useSSE` 解析 `batch:` 后 **300ms 防抖**，只失效 `['news','all']` + 受影响国家 + 统计，不再 `['news']` 全量失效；**5 分钟轮询仅在 SSE 重试耗尽后启动**，连接恢复即停。收藏中心对窗口外的收藏用 `useNewsByIds` 回查，避免"收藏的新闻过几天自己消失"。侧栏分类标题标注 `· 7D`。
+- **测试**：`NewsServiceTest` 新增 3 个用例（单国上限、窗口为空回补、by-ids 顺序与软删过滤）。
 
 ### 2026-12-07 底部新闻条国家级聚焦 + 右侧详情栏切换过渡
 
